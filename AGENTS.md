@@ -1,0 +1,103 @@
+# d4ario-std
+
+Personal standard library, published under the `@d4ario0` scope: `std`, the base toolset, plus specialized libraries that grow on their own release cycles.
+
+| Package | Path | Contract |
+| --- | --- | --- |
+| `@d4ario0/stdx` | `pkgs/@stdx` | The base toolset. Runs in every JS runtime, no runtime dependencies. |
+| `@d4ario0/pki` | `pkgs/@pki` | Certificates, keys, keystores and signatures. Own release cycle. Depends on std only: the noble cryptography libraries are vendored as shims (`pnpm vendor:noble`). Has its own docs site in `apps/pki`, separate from std's `apps/stdx`. |
+| `@d4ario0/barcode` | `pkgs/@barcode` | QR codes, 1D barcodes and their payload encodings (Base45): encoding, SVG and PNG rendering, QR decoding, and the browser `Scanner` and `Reader`. The QR encoder and decoder are ported from paulmillr/qr into `src/_internal/qr` (our code, see its README). Own release cycle. Depends on std. |
+
+`pkgs/_wasm-helpers` is not a package and is never published. It holds standalone Rust crates, each compiled on its own to one small WebAssembly module with no imports and no dependencies (we write the code, as with shims). A helper exists only for a step where it beats both TypeScript and the platform's native API, and holds only that step. Keep each module under 4 KB so browsers compile it synchronously and synchronous APIs stay synchronous. A package vendors one with `pnpm wasm:build <crate> <package dir>`, which writes `src/_internal/wasm/<crate name>/module.ts` and `VERSION`; `--check` fails if they drift from the source. The package's loader falls back to TypeScript where the runtime refuses to compile it (Cloudflare Workers).
+
+Each package versions independently. A module belongs in std unless it needs runtime dependencies or is a domain that will keep growing (PKI, barcodes); those become their own package, depending on std and nothing else from this repo unless they must.
+
+Unstable modules live under `src/@Unstable/`, imported from `@d4ario0/<pkg>/Unstable`. They are not covered by the package's semver: any release may break them. A module is promoted to the same path without `@Unstable/` or rejected; either way the unstable path is deprecated. Put a module in the package it would graduate to. Today only std has `src/@Unstable/`; a specialized package adds it (and its `exports` entries, mirroring std) with its first unstable module.
+
+## Modules
+
+- Module files use PascalCase: `Result.ts`, `Http/HttpClient.ts`.
+- Every public export is reachable from the package root (`import { HttpClient } from "@d4ario0/stdx"`) and from its subpath (`"@d4ario0/stdx/Http"`). Subpaths only organize code; they never expose something the root doesn't.
+- `src/@Unstable/` mirrors the `src/` layout (modules, `_internal/`, `@Runtime/<Runtime>/`) and is the second exception to root reachability: it is reachable from `@d4ario0/<pkg>/Unstable` and its subpaths, never from the package root. Stable code never imports `src/@Unstable/` or any `@d4ario0/<pkg>/Unstable` subpath (enforced by `check:runtime`). Unstable code imports stable modules by relative path (`../Result.ts`), not the package name.
+- An unstable module that wraps a third-party library (today `src/@Unstable/Kysely.ts`) imports it with `import type` only, lists it as an optional peerDependency and a devDependency, and stays out of the `Unstable` barrel: it is reachable only from its own subpath (`@d4ario0/stdx/Unstable/Kysely`), so projects without the library still type-check the barrel. Register it in `integrations` in `apps/stdx/reference.config.mjs`.
+- `src/_internal/` is private. Never import it from another package or reference it in docs.
+- `src/@Runtime/<Runtime>/` (std, pki, barcode) holds runtime-specific adapters for that package's ports; `src/@Unstable/@Runtime/<Runtime>/` holds them for unstable ports. The `@` on `@Runtime` and `@Unstable` only pins the folder in the file tree; export paths drop it. Each runtime is exported only from `@d4ario0/<pkg>/Runtime/<Runtime>` or `@d4ario0/<pkg>/Unstable/Runtime/<Runtime>` (one entry, no deep paths), never from the root or a folder barrel; this is an exception to root reachability. Rules, enforced by `scripts/check-runtime.sh` (`pnpm run check:runtime` at the root or in a package):
+  - Only `@Runtime/Node` folders may import `node:*`, and only `@Runtime/Cloudflare` folders may import `cloudflare:*`.
+  - Portable code never imports `@Runtime/` or any `@d4ario0/<pkg>/Runtime/*` or `@d4ario0/<pkg>/Unstable/Runtime/*` subpath.
+  - A runtime's adapters never import another runtime's adapters (Node, Browser and Cloudflare stay apart).
+  - Adapters may import portable code and the same runtime's adapters from other packages (`@Runtime/Node` may use `@d4ario0/stdx/Runtime/Node`; `@Unstable/@Runtime/Node` may use `../../../@Runtime/Node/`).
+  - Node code type-checks under each package's `tsconfig.node.json` (`pnpm run typecheck` runs both configs).
+  - Cloudflare adapters take bindings from `env` as arguments, typed with `import type` from `@cloudflare/workers-types` (importable module types, no globals). It is a devDependency and an optional peerDependency, and never a `types` entry in tsconfig, since its globals clash with DOM. Where DOM and workers-types declare the same web global differently (`Blob`, `Headers`), cast once at the binding call with a comment. Adapters type-check under the main tsconfig; add a `tsconfig.cloudflare.json` only when something imports `cloudflare:*`.
+  - Durable Object classes we ship use the `fetch` interface, not RPC, so they need no `cloudflare:workers` import; users re-export the class and bind it. Tests load them in miniflare from `test/@Unstable/support/worker.ts`, bundled by esbuild (`test/@Unstable/support/bundle-worker.ts`), since workerd runs JavaScript only.
+  - std has Node and Browser folders. pki has only `@Runtime/Node`, barcode only `@Runtime/Browser`. Other runtimes (Cloudflare) get a folder only where they have adapters; today that is std's `src/@Unstable/@Runtime/Cloudflare/`.
+- Graduation keeps paths. A module at `src/@Unstable/X.ts` with adapters at `src/@Unstable/@Runtime/<Runtime>/X.ts` moves to `src/X.ts` and `src/@Runtime/<Runtime>/X.ts`, adapters and tests (`test/@Unstable/` to `test/`) included. Relative imports of stable modules drop one `../`; imports between unstable modules stay as they are. Add the module to the package root and its folder barrel, and keep a deprecated re-export at the old `Unstable` path. Moving a module between packages follows the same rule; only the import specifiers between packages change.
+- Schema objects (`z.object`, `v.object`, ...) with more than one field put one field per line, in source, tests and doc examples. Same for the routes map of `HttpClient.make`.
+- Third-party code lives in `src/_internal/shims/<name>/` with its license, and is credited in the package `NOTICE`. Public modules wrap shims; consumers never see shim paths.
+
+## Dogfood
+
+Packages use std for anything std covers, adapters included: `Utf8`, `Utf16`, `Json`, `Hex`, `Base64`, `Bytes`, `BigInt`, `Crypto.Hash`, `Crypto.SecureRandom`, `Url`, and so on. Do not hand-roll hex loops, `TextEncoder`/`TextDecoder`, `JSON.parse`, `crypto.subtle` calls or `node:crypto` helpers where a std module does the job. If std is missing something an adapter needs, add it to std (or widen a signature, as `Bytes.fromBlob` was) instead of working around it. Exceptions need a reason in a comment (for example Latin-1 decoding of an ASN.1 TeletexString, which std does not cover).
+
+## Barcode package notes
+
+- QR code is ported, not vendored: edit `src/_internal/qr` freely, but the vector suite (`pnpm vectors:qr`, then `pnpm -s test` in `pkgs/@barcode`) must stay green and `test/fixtures/qr-detection-golden.json` must not be re-recorded to make a change pass. Details in `pkgs/@barcode/src/_internal/qr/README.md`.
+- Only the 1D encoders remain vendored (`src/_internal/shims/etiket`, `pnpm vendor:barcodes <etiket ref>`).
+- Exported `Result.fn` constants in packages that ship to browsers carry `/* @__PURE__ */` on both the outer call and the `Result.fn("name")` callee. Without it a bundler keeps the whole module (the QR decoder, for one) when only a sibling export is used.
+
+## Fallible vs infallible operations
+
+`Result` is the base type for every operation that can fail in an expected way. Import it from `Result.ts`:
+
+```ts
+import { Result, type AsyncResult } from "../Result.ts";
+```
+
+Fallible operations (parsing, validation, I/O, network, decoding untrusted input) return `Result<T, E>` or `AsyncResult<T, E>`. They do not throw for expected failures. `E` is a union of tagged errors.
+
+Infallible operations keep the plain contract: take values, return a value. This covers `Str`, `Num`, `Arr`, `Obj` and similar helpers, which mirror `String` and `Number` methods. Do not wrap a function in `Result` just for uniformity. If a helper only fails on caller bugs (broken invariants), it throws `Panic`.
+
+### Errors
+
+Errors come from the Data lineage (`Data/TaggedErrors.ts`), in the style of Effect:
+
+```ts
+import { TaggedError } from "./Data/TaggedErrors.ts";
+
+export class ParseError extends TaggedError("ParseError")<{ input: string; message: string }> {}
+```
+
+- One class per failure variant. `_tag` is the discriminant; handle unions with `error.match({...})`.
+- Errors can be yielded: `yield* new ParseError({...})` inside a Result generator returns that failure.
+- `Panic` means a defect, not an expected failure. It never appears in a `Result` error type.
+
+### Writing fallible operations: `Result.fn`
+
+Define fallible operations with `Result.fn`. The body is a generator, `yield*` unwraps a `Result` or stops at its failure, and the return type is inferred:
+
+```ts
+export const parsePort = Result.fn("parsePort")(function* (text: string) {
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 1 || n > 65535) {
+    return yield* new InvalidPort({ input: text, message: `${this.name}: out of range` });
+  }
+  return n;
+}); // (text: string) => Result<number, InvalidPort>
+
+export const loadConfig = Result.fn("loadConfig")(async function* (url: string) {
+  const body = yield* fetchText(url);   // AsyncResult<string, HttpError>
+  const raw = yield* Json.parse(body);  // Result<unknown, JsonError>
+  return yield* Schema.parse(Config, raw);
+}); // (url: string) => AsyncResult<Config, HttpError | JsonError | SchemaError | ValidatorError | AsyncSchemaError>
+```
+
+- Use `function*` for sync and `async function*` for async. The async form returns `AsyncResult`.
+- Pass a name (`Result.fn("Module.op")`) so stack traces and `this.name` are meaningful. A named generator (`Result.fn(function* op() {})`) also works.
+- Do not annotate the return type unless it is part of a public contract; let `yield*` infer the error union.
+- Use `Result.try` / `Result.wrap` only at the boundary with code that throws (native APIs, third-party libraries), and map the thrown value to a tagged error.
+- `Result.gen` is for one-off flows inside a function body. Exported operations use `Result.fn`.
+
+## Temporal
+
+`Temporal.ts` exports the native `globalThis.Temporal` when the runtime has it and falls back to the vendored `temporal-polyfill` otherwise. The fallback logic is in the polyfill's `full` entry. Types always come from the vendored `temporal-spec`.
+
+Update the polyfill with `pnpm vendor:temporal <version>`. Do not edit files under `src/_internal/shims/temporal-polyfill/` by hand.

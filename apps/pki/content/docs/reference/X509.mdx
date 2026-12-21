@@ -1,0 +1,581 @@
+---
+title: "X509"
+description: "Read X.509 certificates in DER or PEM, verify their signatures, and create new ones."
+---
+
+Read X.509 certificates in DER or PEM, verify their signatures, and create new ones.
+
+`parse` reads metadata and supported extensions without verifying the signature.
+`verify` checks one signature against an issuer's key. Neither establishes trust: that
+needs a chain to a trust anchor, validity checks and revocation. `create` signs a
+self-signed or CA-issued certificate.
+
+## Import
+
+```ts
+import { X509 } from "@d4ario0/pki";
+// or from the subpath
+import * as X509 from "@d4ario0/pki/X509";
+```
+
+## Example
+
+```ts twoslash
+import { X509 } from "@d4ario0/pki";
+
+async function checkSignature(pem: string, issuer: X509.Certificate) {
+  const cert = X509.parse(pem);
+  if (!cert.ok) return cert;
+  return X509.verify(cert.value, issuer); // Ok(false) for a mismatch
+}
+```
+
+## Functions
+
+### `signatureCache`
+
+```ts
+function signatureCache(): SignatureCache
+function signatureCache(options: CacheOptions): Result<SignatureCache, CryptoError>
+```
+
+Create a bounded signature cache to reuse across requests, such as one per Worker isolate.
+The least recently used entry is dropped when full.
+
+**Returns** A cache with no arguments. With options, a `Result` containing the cache or an
+`InvalidArgument` error if `maxEntries` is not an integer from 1 to 1,000,000.
+
+**Example**
+
+```ts twoslash
+import { X509 } from "@d4ario0/pki";
+// ---cut---
+const cache = X509.signatureCache({ maxEntries: 4096 }).getOrThrow();
+cache.size; // 0
+```
+
+### `parse`
+
+```ts
+function parse(input: Uint8Array | string): Result<Certificate, CryptoError>
+```
+
+Read one DER certificate or PEM CERTIFICATE block. Extensions this module understands are
+parsed into fields. Unknown extensions are kept in `extensions`, and unknown critical ones are
+listed in `unhandledCritical`.
+
+| Parameter | Description |
+| --- | --- |
+| `input` | DER bytes, or PEM text holding exactly one `CERTIFICATE` block. Text around the block is ignored. |
+
+**Returns** The certificate metadata, or a CryptoError with kind `InvalidCertificate` when the
+PEM, DER, certificate structure, public key or a known extension is invalid.
+
+**Example**
+
+```ts twoslash
+import { X509 } from "@d4ario0/pki";
+// ---cut---
+function isCA(der: Uint8Array) {
+  return X509.parse(der).map(cert => cert.basicConstraints?.ca === true);
+}
+```
+
+### `verify`
+
+```ts
+function verify(certificate: Certificate, issuer: Certificate | Key.PublicKey, options?: VerifyOptions): AsyncResult<boolean, CryptoError>
+```
+
+Check that `issuer`'s key signed `certificate`. Supports RSA PKCS#1 v1.5 and RSA-PSS (through
+Web Crypto) and ECDSA and Ed25519 (in pure TypeScript). Only the signature is checked: the
+issuer's name, KeyUsage, validity and trust are the caller's to check, or a chain validator's.
+
+| Parameter | Description |
+| --- | --- |
+| `certificate` | The certificate to check. |
+| `issuer` | The issuing certificate, or its public key. |
+
+**Returns** Ok(true) for a valid signature and Ok(false) for a mismatch. Fails with
+`UnsupportedAlgorithm` for other algorithms and for SHA-1 unless allowed, and `InvalidKey`
+when the issuer key cannot make this kind of signature.
+
+**Example**
+
+```ts twoslash
+import { X509 } from "@d4ario0/pki";
+// ---cut---
+async function signedBy(leaf: X509.Certificate, issuer: X509.Certificate) {
+  const valid = await X509.verify(leaf, issuer);
+  return valid.ok && valid.value;
+}
+```
+
+### `create`
+
+```ts
+function create(options: CreateOptions, issuer: Issuer): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Create and sign an X.509 v3 certificate: a self-signed root, or a certificate issued by a
+small internal CA. RSA (PKCS#1 v1.5 or PSS, through Web Crypto), RSA-PSS, ECDSA and Ed25519
+keys can sign. SHA-1 is never used.
+
+SubjectKeyIdentifier and AuthorityKeyIdentifier are added automatically. The issuer must be a
+CA whose KeyUsage, if present, allows `keyCertSign`, and whose path length allows another CA.
+The result is parsed and its signature verified before it is returned.
+
+This signs whatever it is given. Verify a CSR with `Csr.verify` and decide which of its names
+and extensions to copy before issuing.
+
+| Parameter | Description |
+| --- | --- |
+| `options` | Subject, key, validity and extensions. |
+| `issuer` | The signing key, and the CA certificate unless self-signing. |
+
+**Returns** The DER certificate. Fails with `InvalidArgument` for invalid fields, `InvalidKey`
+when the key does not belong to the issuer or cannot sign, `InvalidCertificate` when the
+issuer is not allowed to issue, and `UnsupportedAlgorithm` for X25519 signers.
+
+**Example**
+
+```ts twoslash
+import { Key, X509 } from "@d4ario0/pki";
+// ---cut---
+async function issueRoot(key: Key.PrivateKey) {
+  const now = Math.floor(Date.now() / 1000);
+  return X509.create({
+    subject: [{ type: "CN", value: "Example Root" }],
+    notBefore: now, notAfter: now + 365 * 86400,
+    basicConstraints: { ca: true }, keyUsage: ["keyCertSign", "cRLSign"],
+  }, { key });
+}
+```
+
+## Interfaces
+
+### `NameAttribute`
+
+```ts
+interface NameAttribute
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly type` | `string` | `CN`, `C`, `L`, `ST`, `STREET`, `O`, `OU`, `UID`, `DC`, or a dotted OID. |
+| `readonly value` | `string` | The attribute value. Must not be empty. |
+
+One attribute of a distinguished name.
+
+### `SignOptions`
+
+```ts
+interface SignOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly hash?` | `SignHash \| undefined` | Digest for RSA and ECDSA. Defaults to SHA-256 for RSA and P-256, SHA-384 for P-384 and SHA-512 for P-521. RSA-PSS keys with parameters always use their own digest. Ignored for Ed25519. |
+| `readonly pss?` | `boolean \| undefined` | Sign with an `"RSA"` key using RSA-PSS instead of PKCS#1 v1.5. The salt length equals the digest size. |
+| `readonly provider?` | `Crypto \| undefined` | Web Crypto provider for RSA. Defaults to `globalThis.crypto`. |
+
+How to sign a certificate or request. Defaults follow the key.
+
+### `ExtensionOptions`
+
+```ts
+interface ExtensionOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly basicConstraints?` | `{ readonly ca: boolean; readonly pathLength?: number; } \| undefined` | Written critical. |
+| `readonly keyUsage?` | `readonly ("digitalSignature" \| "nonRepudiation" \| "keyEncipherment" \| "dataEncipherment" \| "keyAgreement" \| "keyCertSign" \| "cRLSign" \| "encipherOnly" \| "decipherOnly")[] \| undefined` | Written critical. |
+| `readonly extendedKeyUsage?` | `readonly string[] \| undefined` | Purpose OIDs such as `X509.Purpose.serverAuth`. |
+| `readonly subjectAltName?` | `readonly GeneralName[] \| undefined` | Critical when the subject name is empty, as RFC 5280 requires. |
+| `readonly nameConstraints?` | `NameConstraints \| undefined` | Written critical. IP ranges use prefix notation, such as `"10.0.0.0/8"`. |
+| `readonly crlDistributionPoints?` | `readonly DistributionPoint[] \| undefined` | Where to fetch CRLs. Relative names are not supported. |
+| `readonly authorityInfoAccess?` | `AuthorityInfoAccess \| undefined` | OCSP responder and issuer certificate URIs. |
+| `readonly policies?` | `readonly Policy[] \| undefined` | CertificatePolicies with optional CPS URIs. |
+| `readonly extra?` | `readonly Extension[] \| undefined` | Further extensions, written as given after the ones above. `value` is the DER inside the OCTET STRING. |
+
+Extensions a new certificate or request can carry. Absent fields are not written.
+
+### `CacheOptions`
+
+```ts
+interface CacheOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly maxEntries?` | `number \| undefined` | Most signatures to remember, from 1 to 1,000,000. Defaults to 1,024. |
+
+Options for `signatureCache`.
+
+### `SignatureCache`
+
+```ts
+interface SignatureCache
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly maxEntries` | `number` | The bound given at creation. |
+| `readonly size` | `number` | Number of remembered signatures. |
+| `readonly clear` | `(): void` | Forget everything, for example after changing trust anchors. |
+
+A bounded record of signatures that verified, shared across calls through the `cache`
+option. Entries are keyed by a SHA-256 over the signed bytes, signature, algorithm and signer
+key, so a hit is exactly the same check. Only the signature is remembered: validity periods,
+freshness, nonces and every other condition are checked again on each call.
+
+### `Extension`
+
+```ts
+interface Extension
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly oid` | `string` | Extension OID. |
+| `readonly critical` | `boolean` | Whether a reader must understand the extension to use the certificate. |
+| `readonly value` | `Uint8Array<ArrayBufferLike>` | DER inside the extension's OCTET STRING. |
+
+An extension as written in the certificate. `value` is the DER inside the OCTET STRING.
+
+### `BasicConstraints`
+
+```ts
+interface BasicConstraints
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly ca` | `boolean` | Whether the subject is a CA. |
+| `readonly pathLength?` | `number \| undefined` | How many intermediate CAs may follow this one. Absent means no limit. |
+
+BasicConstraints (RFC 5280, section 4.2.1.9).
+
+### `AuthorityKeyId`
+
+```ts
+interface AuthorityKeyId
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly keyId?` | `Uint8Array<ArrayBufferLike> \| undefined` | Matches the issuer's `Certificate.subjectKeyId`. |
+| `readonly issuer?` | `readonly GeneralName[] \| undefined` | Names of the issuer's issuer, rarely present. |
+| `readonly serialNumber?` | `string \| undefined` | Decimal serial number of the issuer's certificate. |
+
+AuthorityKeyIdentifier (RFC 5280, section 4.2.1.1).
+
+### `DistributionPoint`
+
+```ts
+interface DistributionPoint
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly fullName?` | `readonly GeneralName[] \| undefined` | Where to fetch the CRL, usually one HTTP URI. |
+| `readonly relativeName?` | `Uint8Array<ArrayBufferLike> \| undefined` | DER of the relative RDN (SET) when the point is relative to its issuer. |
+| `readonly reasons?` | `readonly ("unused" \| "keyCompromise" \| "cACompromise" \| "affiliationChanged" \| "superseded" \| "cessationOfOperation" \| "certificateHold" \| "privilegeWithdrawn" \| "aACompromise")[] \| undefined` | Absent when the CRL covers every reason. |
+| `readonly crlIssuer?` | `readonly GeneralName[] \| undefined` | The CRL signer when it is not the certificate issuer. Indirect CRLs are unsupported. |
+
+One CRLDistributionPoints entry (RFC 5280, section 4.2.1.13).
+
+### `AuthorityInfoAccess`
+
+```ts
+interface AuthorityInfoAccess
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly ocsp` | `readonly string[]` | OCSP responders. |
+| `readonly caIssuers` | `readonly string[]` | Where to download the issuer's certificate. |
+
+AuthorityInfoAccess URIs (RFC 5280, section 4.2.2.1).
+
+### `Policy`
+
+```ts
+interface Policy
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly oid` | `string` | Policy OID. |
+| `readonly cps` | `readonly string[]` | Certification practice statement URIs. |
+
+One CertificatePolicies entry with its certification practice statement URIs.
+
+### `NameConstraints`
+
+```ts
+interface NameConstraints
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly permitted` | `readonly GeneralName[]` | Names subordinate certificates must fall under, per name type. |
+| `readonly excluded` | `readonly GeneralName[]` | Names subordinate certificates must not fall under. |
+
+NameConstraints (RFC 5280, section 4.2.1.10).
+
+### `QcStatement`
+
+```ts
+interface QcStatement
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly oid` | `string` | Statement OID, such as id-etsi-qcs-QcCompliance. |
+| `readonly info?` | `Uint8Array<ArrayBufferLike> \| undefined` | DER of statementInfo, when present. |
+
+One QCStatements entry (ETSI EN 319 412-5). `info` is the DER of statementInfo.
+
+### `Certificate`
+
+```ts
+interface Certificate
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly version` | `1 \| 2 \| 3` | Certificate version as written in documents (1, 2 or 3), not the encoded 0, 1 or 2. |
+| `readonly serialNumber` | `string` | Decimal, including serial numbers larger than a JavaScript safe integer. |
+| `readonly issuer` | `string` | Distinguished names in RFC 2253 order. |
+| `readonly subject` | `string` | May be empty when the certificate identifies its subject in SubjectAltName. |
+| `readonly issuerDer` | `Uint8Array<ArrayBufferLike>` | DER of the issuer name, for exact comparison with an issuer's `subjectDer`. |
+| `readonly subjectDer` | `Uint8Array<ArrayBufferLike>` | DER of the subject name. |
+| `readonly notBefore` | `number` | Inclusive validity bounds in Unix seconds. |
+| `readonly notAfter` | `number` | Last second the certificate is valid. |
+| `readonly signatureAlgorithm` | `string` | Signature algorithm as a dotted OID, e.g. `"1.2.840.113549.1.1.11"` for sha256WithRSAEncryption. |
+| `readonly signatureParameters?` | `Uint8Array<ArrayBufferLike> \| undefined` | DER of the signature algorithm parameters, when present. |
+| `readonly signature` | `Uint8Array<ArrayBufferLike>` | The signature bytes. ECDSA signatures are DER. |
+| `readonly tbs` | `Uint8Array<ArrayBufferLike>` | DER of the signed TBSCertificate. |
+| `readonly der` | `Uint8Array<ArrayBufferLike>` | The complete certificate DER, as parsed. |
+| `readonly publicKeyAlgorithm` | `string` | Subject key algorithm, e.g. `"1.2.840.113549.1.1.1"` for rsaEncryption. |
+| `readonly spki` | `Uint8Array<ArrayBufferLike>` | Complete SubjectPublicKeyInfo DER. |
+| `readonly publicKey?` | `Key.PublicKey \| undefined` | The subject key, absent for algorithms `Key` does not support (such as DSA or Ed448). |
+| `readonly extensions` | `readonly Extension[]` | Every extension in certificate order, understood or not. |
+| `readonly unhandledCritical` | `readonly string[]` | Critical extensions this module does not understand. RFC 5280 requires rejecting such a certificate. Parsing keeps it so it can be inspected; signer selection skips it. |
+| `readonly keyUsage?` | `readonly ("digitalSignature" \| "nonRepudiation" \| "keyEncipherment" \| "dataEncipherment" \| "keyAgreement" \| "keyCertSign" \| "cRLSign" \| "encipherOnly" \| "decipherOnly")[] \| undefined` | Absent when the certificate does not specify KeyUsage. |
+| `readonly extendedKeyUsage?` | `readonly string[] \| undefined` | Purpose OIDs. See `Purpose`. Absent when unrestricted. |
+| `readonly basicConstraints?` | `BasicConstraints \| undefined` | BasicConstraints: whether the subject is a CA, and its path length. |
+| `readonly subjectAltName?` | `readonly GeneralName[] \| undefined` | SubjectAltName: the DNS names, IP addresses, emails and URIs the certificate is for. |
+| `readonly issuerAltName?` | `readonly GeneralName[] \| undefined` | IssuerAltName. |
+| `readonly subjectKeyId?` | `Uint8Array<ArrayBufferLike> \| undefined` | SubjectKeyIdentifier. |
+| `readonly authorityKeyId?` | `AuthorityKeyId \| undefined` | AuthorityKeyIdentifier, to find the issuer's certificate. |
+| `readonly crlDistributionPoints?` | `readonly DistributionPoint[] \| undefined` | CRLDistributionPoints: where to fetch CRLs. Never fetched by this package. |
+| `readonly authorityInfoAccess?` | `AuthorityInfoAccess \| undefined` | AuthorityInfoAccess: OCSP responders and issuer certificate URLs. |
+| `readonly policies?` | `readonly Policy[] \| undefined` | CertificatePolicies. |
+| `readonly nameConstraints?` | `NameConstraints \| undefined` | NameConstraints that a CA places on certificates below it. |
+| `readonly qcStatements?` | `readonly QcStatement[] \| undefined` | QCStatements of EU qualified certificates. |
+| `readonly canSign` | `boolean` | Whether KeyUsage permits document signing, independent of validity and trust. |
+
+Metadata read from a certificate. Nothing here has been verified.
+Byte arrays are views into the parsed input. Copy them to keep them independently.
+
+### `VerifyOptions`
+
+```ts
+interface VerifyOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly allowSha1?` | `boolean \| undefined` | Accept SHA-1 RSA signatures, which are forgeable. Only for checking old archives. |
+| `readonly provider?` | `Crypto \| undefined` | Web Crypto provider for RSA, and for ECDSA with `ecdsa: "web"`. Defaults to `globalThis.crypto`. |
+| `readonly ecdsa?` | `"sync" \| "web" \| undefined` | Where to verify ECDSA: `"sync"` (default) in pure TypeScript, or `"web"` through Web Crypto, which is native and much faster on Workers. Both accept and reject the same signatures. |
+| `readonly cache?` | `SignatureCache \| undefined` | Remember valid signatures across calls. See `signatureCache`. |
+
+Options for `verify`.
+
+### `CreateOptions`
+
+```ts
+interface CreateOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly subject` | `Name` | May be empty (`[]`) only with a SubjectAltName, which is then written critical. |
+| `readonly publicKey?` | `Key.PublicKey \| undefined` | The subject key. Defaults to the signing key's public key, for a self-signed certificate. |
+| `readonly notBefore` | `number` | First valid second, in Unix seconds. |
+| `readonly notAfter` | `number` | Last valid second, in Unix seconds. |
+| `readonly serialNumber?` | `bigint \| undefined` | Positive, at most 20 bytes. Defaults to 159 random bits, as CA/Browser Forum rules expect. |
+| `readonly subjectKeyId?` | `Uint8Array<ArrayBufferLike> \| undefined` | SubjectKeyIdentifier. Defaults to the SHA-1 of the subject key bits (RFC 5280, method 1). |
+| `readonly signature?` | `SignOptions \| undefined` | Signature digest and scheme. Defaults follow the signing key. |
+| `readonly basicConstraints?` | `{ readonly ca: boolean; readonly pathLength?: number; } \| undefined` | Written critical. |
+| `readonly keyUsage?` | `readonly ("digitalSignature" \| "nonRepudiation" \| "keyEncipherment" \| "dataEncipherment" \| "keyAgreement" \| "keyCertSign" \| "cRLSign" \| "encipherOnly" \| "decipherOnly")[] \| undefined` | Written critical. |
+| `readonly extendedKeyUsage?` | `readonly string[] \| undefined` | Purpose OIDs such as `X509.Purpose.serverAuth`. |
+| `readonly subjectAltName?` | `readonly GeneralName[] \| undefined` | Critical when the subject name is empty, as RFC 5280 requires. |
+| `readonly nameConstraints?` | `NameConstraints \| undefined` | Written critical. IP ranges use prefix notation, such as `"10.0.0.0/8"`. |
+| `readonly crlDistributionPoints?` | `readonly DistributionPoint[] \| undefined` | Where to fetch CRLs. Relative names are not supported. |
+| `readonly authorityInfoAccess?` | `AuthorityInfoAccess \| undefined` | OCSP responder and issuer certificate URIs. |
+| `readonly policies?` | `readonly Policy[] \| undefined` | CertificatePolicies with optional CPS URIs. |
+| `readonly extra?` | `readonly Extension[] \| undefined` | Further extensions, written as given after the ones above. `value` is the DER inside the OCTET STRING. |
+
+What to put in a new certificate. See `create`.
+
+### `Issuer`
+
+```ts
+interface Issuer
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly key` | `Key.PrivateKey` | The signing private key. |
+| `readonly certificate?` | `Certificate \| undefined` | The CA certificate that belongs to `key`. |
+
+The signer of a new certificate. Omit `certificate` to self-sign with `key`.
+
+## Types
+
+### `SignHash`
+
+```ts
+type SignHash = "SHA-256" | "SHA-384" | "SHA-512";
+```
+
+Digests offered for new signatures. SHA-1 is never used to sign.
+
+### `Name`
+
+```ts
+type Name = Uint8Array | readonly (NameAttribute | readonly NameAttribute[])[];
+```
+
+A distinguished name, either DER (such as a parsed `subjectDer`) or attributes in encoding
+order, most significant first: `[{ type: "C", value: "US" }, { type: "CN", value: "example" }]`.
+An inner array is a multi-valued RDN.
+
+### `KeyUsage`
+
+```ts
+type KeyUsage = typeof usages[number];
+```
+
+Resolves to:
+
+```ts
+type KeyUsage =
+  | "digitalSignature"
+  | "nonRepudiation"
+  | "keyEncipherment"
+  | "dataEncipherment"
+  | "keyAgreement"
+  | "keyCertSign"
+  | "cRLSign"
+  | "encipherOnly"
+  | "decipherOnly";
+```
+
+Bits of the X.509 KeyUsage extension (RFC 5280, section 4.2.1.3), by name.
+
+### `RevocationReason`
+
+```ts
+type RevocationReason = typeof reasons[number];
+```
+
+Resolves to:
+
+```ts
+type RevocationReason =
+  | "unused"
+  | "keyCompromise"
+  | "cACompromise"
+  | "affiliationChanged"
+  | "superseded"
+  | "cessationOfOperation"
+  | "certificateHold"
+  | "privilegeWithdrawn"
+  | "aACompromise";
+```
+
+Revocation reasons a CRL distribution point covers.
+
+### `GeneralName`
+
+```ts
+type GeneralName =
+  | { readonly type: "dns"; readonly value: string }
+  | { readonly type: "email"; readonly value: string }
+  | { readonly type: "uri"; readonly value: string }
+  | { readonly type: "ip"; readonly value: string }
+  /** A distinguished name in RFC 2253 form, with its DER for exact comparison. */
+  | { readonly type: "directory"; readonly value: string; readonly der: Uint8Array }
+  | { readonly type: "registeredId"; readonly value: string }
+  /** An otherName such as a Microsoft UPN. `value` is the DER of the inner value. */
+  | { readonly type: "other"; readonly oid: string; readonly value: Uint8Array }
+  /** x400Address and ediPartyName, which are kept as DER. */
+  | { readonly type: "unsupported"; readonly der: Uint8Array };
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly type` | `"dns"` |  |
+| `readonly value` | `string` |  |
+
+A name from SubjectAltName, IssuerAltName, NameConstraints or another extension.
+IP addresses are text: `"192.0.2.1"` or `"2001:db8::1"`, and in name constraints a range
+such as `"10.0.0.0/8"`.
+
+## Constants
+
+### `Purpose`
+
+```ts
+const Purpose: Readonly<{ readonly serverAuth: "1.3.6.1.5.5.7.3.1"; readonly clientAuth: "1.3.6.1.5.5.7.3.2"; readonly codeSigning: "1.3.6.1.5.5.7.3.3"; readonly emailProtection: "1.3.6.1.5.5.7.3.4"; readonly timeSt
+```
+
+#### `Purpose.serverAuth`
+
+```ts
+Purpose.serverAuth: "1.3.6.1.5.5.7.3.1"
+```
+
+#### `Purpose.clientAuth`
+
+```ts
+Purpose.clientAuth: "1.3.6.1.5.5.7.3.2"
+```
+
+#### `Purpose.codeSigning`
+
+```ts
+Purpose.codeSigning: "1.3.6.1.5.5.7.3.3"
+```
+
+#### `Purpose.emailProtection`
+
+```ts
+Purpose.emailProtection: "1.3.6.1.5.5.7.3.4"
+```
+
+#### `Purpose.timeStamping`
+
+```ts
+Purpose.timeStamping: "1.3.6.1.5.5.7.3.8"
+```
+
+#### `Purpose.ocspSigning`
+
+```ts
+Purpose.ocspSigning: "1.3.6.1.5.5.7.3.9"
+```
+
+#### `Purpose.any`
+
+```ts
+Purpose.any: "2.5.29.37.0"
+```
+
+Common ExtendedKeyUsage purposes, as OIDs to compare with `Certificate.extendedKeyUsage`.

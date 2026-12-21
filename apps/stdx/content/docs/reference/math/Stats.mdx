@@ -1,0 +1,111 @@
+---
+title: "Stats"
+description: "Measure spread, find percentiles and modes, or compare two series with covariance and correlation."
+---
+
+Measure spread, find percentiles and modes, or compare two series with covariance and correlation.
+Use `Num.average` and `Num.median` in core for the mean and median.
+
+Each operation consumes its iterable once. A non-finite value gives `InvalidInput`.
+Too few observations give `EmptyInput`: sample statistics require two, all others at least one.
+
+## Import
+
+```ts
+import { Stats } from "@d4ario0/stdx";
+// or from the subpath
+import * as Stats from "@d4ario0/stdx/Math/Stats";
+```
+
+## Example
+
+```ts twoslash
+import { Stats } from "@d4ario0/stdx";
+
+Stats.stdDev([2, 4, 4, 4, 5, 5, 7, 9]).getOrThrow(); // 2
+Stats.percentile([1, 2, 3, 4, 5], 90).getOrThrow();   // 4.6
+```
+
+## Functions
+
+### `variance`
+
+```ts
+function variance(values: Iterable<number>): Result<number, MathError>
+```
+
+Compute population variance using `n` as the divisor.
+
+### `sampleVariance`
+
+```ts
+function sampleVariance(values: Iterable<number>): Result<number, MathError>
+```
+
+Estimate variance using `n - 1` as the divisor.
+
+**Returns** The sample variance, or `EmptyInput` for fewer than two observations.
+
+**Example**
+
+```ts twoslash
+import { Stats } from "@d4ario0/stdx";
+// ---cut---
+const variance = Stats.sampleVariance([42]);
+if (!variance.ok) console.log(variance.error.kind); // "EmptyInput"
+```
+
+### `stdDev`
+
+```ts
+function stdDev(values: Iterable<number>): Result<number, MathError>
+```
+
+Compute the square root of the population variance.
+
+### `sampleStdDev`
+
+```ts
+function sampleStdDev(values: Iterable<number>): Result<number, MathError>
+```
+
+Compute the square root of the sample variance. Requires at least two values.
+
+### `percentile`
+
+```ts
+function percentile(values: Iterable<number>, p: number): Result<number, MathError>
+```
+
+Find percentile `p` by linear interpolation between adjacent ranks.
+`percentile(v, 50)` equals the median.
+
+**Returns** The percentile, `EmptyInput` for no values, or `InvalidInput` for non-finite data or `p` outside `[0, 100]`.
+
+### `mode`
+
+```ts
+function mode(values: Iterable<number>): Result<number[], MathError>
+```
+
+Return all values tied for the highest frequency, in ascending order.
+
+### `covariance`
+
+```ts
+function covariance(xs: Iterable<number>, ys: Iterable<number>): Result<number, MathError>
+```
+
+Compute population covariance for paired observations.
+
+**Returns** The covariance, `EmptyInput` for an empty series or `InvalidInput` for unequal lengths or non-finite values.
+
+### `correlation`
+
+```ts
+function correlation(xs: Iterable<number>, ys: Iterable<number>): Result<number, MathError>
+```
+
+Compute the Pearson correlation of two equal-length series.
+
+**Returns** The coefficient, `EmptyInput` for an empty series or `InvalidInput` for a constant series, unequal lengths or non-finite values.

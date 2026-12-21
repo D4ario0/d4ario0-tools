@@ -1,0 +1,18 @@
+{
+  "title": "Crypto reference",
+  "pages": [
+    "Aead",
+    "Cipher",
+    "CryptoError",
+    "Hash",
+    "Kdf",
+    "KeyAgreement",
+    "KeyFormat",
+    "KeyWrap",
+    "Mac",
+    "Password",
+    "SecureRandom",
+    "Signature",
+    "WebCrypto"
+  ]
+}

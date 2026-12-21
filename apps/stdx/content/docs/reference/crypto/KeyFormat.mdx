@@ -1,0 +1,99 @@
+---
+title: "KeyFormat"
+description: "Import and export native `CryptoKey`s in the formats other systems use: `raw` bytes, `spki` public keys, `pkcs8` private keys, `jwk`, and `pem`."
+---
+
+Import and export native `CryptoKey`s in the formats other systems use: `raw` bytes, `spki` public
+keys, `pkcs8` private keys, `jwk`, and `pem`. PEM here is unencrypted PKCS#8 for private keys and SPKI for
+public keys.
+
+Export needs an extractable key, so create it with `extractable: true`. Import needs to know what the key
+is for, so `decode` takes the `algorithm` and the allowed `usages`. For encrypted private keys, certificates
+and keystores use `@d4ario0/pki`.
+
+## Import
+
+```ts
+import { Crypto } from "@d4ario0/stdx"; // used as Crypto.KeyFormat
+// or from the folder subpath
+import { KeyFormat } from "@d4ario0/stdx/Crypto";
+```
+
+## Example
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+import { KeyFormat, Signature } from "@d4ario0/stdx/Crypto";
+
+const result = await Result.gen(async function* () {
+  const keys = yield* Signature.generateKey();
+  const pem = yield* KeyFormat.encode(keys.publicKey, "pem");
+  return KeyFormat.decode(pem, "pem", { algorithm: "Ed25519", usages: ["verify"] });
+});
+if (!result.ok) console.warn(result.error.reason._tag);
+```
+
+## Functions
+
+### `encode`
+
+```ts
+function encode<F extends Format>(key: CryptoKey, format: F, provider?: Crypto): AsyncResult<ExtractValue<Result.Ok<Encoded[F]>> | ExtractValue<Awaited<[Encoded[F]] extends [Generator<unknown, any, any> | AsyncGenerator<unknown, any, any>] ? AsyncResult<InferGeneratorReturn<Encoded[F]>, CryptoError | InferGeneratorError<Encoded[F]>> : [Encoded[F]] extends [Promise<infer PValue>] ? PValue extends Awaited<Encoded[F]> ? AsyncResult<ExtractValue<Awaited<Encoded[F]>>, CryptoError | ExtractError<Awaited<Encoded[F]>>> : never : Encoded[F] extends Awaited<Encoded[F]> ? AsyncResult<ExtractValue<Awaited<Encoded[F]>>, CryptoError | ExtractError<Awaited<Encoded[F]>>> : never>>, CryptoError | InferError<Awaited<[Encoded[F]] extends [Generator<unknown, any, any> | AsyncGenerator<unknown, any, any>] ? AsyncResult<InferGeneratorReturn<Encoded[F]>, CryptoError | InferGeneratorError<Encoded[F]>> : [Encoded[F]] extends [Promise<infer PValue>] ? PValue extends Awaited<Encoded[F]> ? AsyncResult<ExtractValue<Awaited<Encoded[F]>>, CryptoError | ExtractError<Awaited<Encoded[F]>>> : never : Encoded[F] extends Awaited<Encoded[F]> ? AsyncResult<ExtractValue<Awaited<Encoded[F]>>, CryptoError | ExtractError<Awaited<Encoded[F]>>> : never>>>
+```
+
+Export a key. PEM is available for public and private keys only.
+
+**Returns** The encoded key or a `CryptoError`, including `InvalidKey` for a non-extractable key or a secret key in PEM.
+
+### `decode`
+
+```ts
+function decode<F extends Format>(value: Encoded[NoInfer<F>], format: F, options: ImportOptions): AsyncResult<CryptoKey, CryptoError>
+```
+
+Import one key. Supply the expected algorithm and usages even for JWK and PEM.
+
+**Returns** A non-extractable key by default, or a `CryptoError` for malformed input or incompatible import options.
+
+## Interfaces
+
+### `Encoded`
+
+```ts
+interface Encoded
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `raw` | `Uint8Array<ArrayBufferLike>` |  |
+| `spki` | `Uint8Array<ArrayBufferLike>` |  |
+| `pkcs8` | `Uint8Array<ArrayBufferLike>` |  |
+| `pem` | `string` |  |
+| `jwk` | `JsonWebKey` |  |
+
+Type of the encoded key in each format.
+
+### `ImportOptions`
+
+```ts
+interface ImportOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `algorithm` | `AlgorithmIdentifier \| RsaHashedImportParams \| EcKeyImportParams \| HmacImportParams` |  |
+| `usages` | `readonly KeyUsage[]` |  |
+| `extractable?` | `boolean \| undefined` | Allow export or wrapping of the secret or private key. Defaults to false. |
+| `provider?` | `Crypto \| undefined` | Override the platform provider for this call. |
+
+Native import parameters and permitted operations for the restored key.
+
+## Types
+
+### `Format`
+
+```ts
+type Format = "raw" | "spki" | "pkcs8" | "pem" | "jwk";
+```
+
+Supported wire formats. Binary public and private keys use DER.

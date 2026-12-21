@@ -1,0 +1,511 @@
+---
+title: Guide
+description: "A tour of @d4ario0/pki, module by module: bytes, keys, certificates, keystores, trust, revocation, signatures and time-stamps."
+---
+
+```npm
+npm i @d4ario0/pki @d4ario0/stdx
+```
+
+This page walks through the modules in the order you meet them, from raw bytes to time-stamps. Each section has one runnable sample and links to its API reference. The samples continue each other: names such as `root`, `leaf` and `signer` come from earlier blocks. Operations that can fail return a `Result` from `@d4ario0/stdx`; parsing is synchronous, while key generation, signing and verifying are asynchronous.
+
+## Asn1, Der and Pem
+
+Every format in this package is ASN.1 encoded as DER, usually wrapped in PEM text. `Asn1` describes a value, `Der.encode` turns it into bytes, `Pem.encode` wraps the bytes in a labeled block and `Der.parse` reads them back as a tree:
+
+```ts twoslash
+import { Asn1, Der, Pem } from "@d4ario0/pki";
+import { Console } from "@d4ario0/stdx";
+
+const encoded = Der.encode(
+  Asn1.sequence(Asn1.oid("1.2.840.113549.1.1.11"), Asn1.integer(42), Asn1.utf8String("hi")),
+).getOrThrow();
+const text = Pem.encode("DATA", encoded).getOrThrow();
+Console.log(text);
+
+const tree = Der.parse(Pem.decode(text, "DATA").getOrThrow()).getOrThrow();
+const [algorithm, number] = Der.children(tree).getOrThrow();
+Console.log(Der.oid(algorithm).getOrThrow(), Der.integer(number).getOrThrow());
+```
+
+```text title="Output"
+-----BEGIN DATA-----
+MBIGCSqGSIb3DQEBCwIBKgwCaGk=
+-----END DATA-----
+
+1.2.840.113549.1.1.11 42n
+```
+
+`Pem.decode` expects exactly one block with the label you name. `Pem.decodeAll` reads a bundle. You rarely need `Asn1` and `Der` directly. They matter for an extension the package does not model, which you can pass to `X509.create` as raw DER. Reference: [`Asn1`](/docs/reference/Asn1), [`Der`](/docs/reference/Der), [`Pem`](/docs/reference/Pem).
+
+## Key
+
+`Key.generate` makes a key pair: `RSA` (2048, 3072 or 4096 bits), `EC` (`P-256`, `P-384`, `P-521`), `Ed25519` or `X25519`. A private key at rest is an encrypted PKCS#8 file, which `Key.encryptPkcs8` writes and `Key.readPrivate` reads:
+
+```ts twoslash
+import { Key } from "@d4ario0/pki";
+import { Console } from "@d4ario0/stdx";
+
+const pair = (await Key.generate({ type: "EC", curve: "P-256" })).getOrThrow();
+
+const pkcs8 = Key.encryptPkcs8(pair, "secret", { iterations: 10_000 }).getOrThrow();
+const restored = Key.readPrivate(pkcs8, { password: "secret" }).getOrThrow();
+Console.log(Key.matches(pair.publicKey, restored.publicKey));
+
+const wrong = Key.readPrivate(pkcs8, { password: "wrong" });
+Console.log(wrong.ok ? "ok" : wrong.error.reason._tag);
+```
+
+```text title="Output"
+true
+DecryptionFailed
+```
+
+The default is 600,000 PBKDF2 iterations. The sample lowers it only to run fast. `Key.readPrivate` also accepts plain PKCS#8, PKCS#1 and SEC1, as DER bytes or PEM text. The private bytes are in `.secret`: zero them with `pair.secret.fill(0)` when you are done. Reference: [`Key`](/docs/reference/Key).
+
+## X509
+
+A certificate binds a name to a public key, and a CA signs it. `X509.create` returns DER bytes. With only a `key` as the issuer it self-signs, which is how a root CA is made:
+
+```ts twoslash
+import { Key, X509 } from "@d4ario0/pki";
+import { Result, Console } from "@d4ario0/stdx";
+
+const now = Math.floor(Date.now() / 1000);
+const year = 365 * 86400;
+
+const makeRoot = Result.fn("makeRoot")(async function* () {
+  const key = yield* await Key.generate({ type: "EC", curve: "P-256" });
+  const der = yield* await X509.create(
+    {
+      subject: [{ type: "O", value: "Example" }, { type: "CN", value: "Example Root CA" }],
+      notBefore: now,
+      notAfter: now + 10 * year,
+      basicConstraints: { ca: true, pathLength: 1 },
+      keyUsage: ["keyCertSign", "cRLSign"],
+    },
+    { key },
+  );
+  return { key, certificate: yield* X509.parse(der) };
+});
+
+const root = (await makeRoot()).getOrThrow();
+Console.log(root.certificate.subject);
+Console.log(root.certificate.basicConstraints);
+Console.log(root.certificate.keyUsage);
+```
+
+```text title="Output"
+CN=Example Root CA,O=Example
+{ ca: true, pathLength: 1 }
+[ 'keyCertSign', 'cRLSign' ]
+```
+
+`X509.parse` takes DER or PEM and returns a `Certificate`. Names are RFC 2253 strings, times are Unix seconds and serial numbers are decimal strings. Extensions are fields: `keyUsage`, `extendedKeyUsage`, `subjectAltName`, `basicConstraints` and more. `X509.create` also adds the subject and authority key identifiers. It refuses to issue unless the issuer is a CA, its KeyUsage allows `keyCertSign` and its path length allows another CA. `X509.verify` checks one certificate's signature against an issuer's key. Reference: [`X509`](/docs/reference/X509).
+
+## Csr
+
+A device or a person should not hand a CA its private key. It sends a certificate signing request: its name and public key, signed with its own private key. The CA checks the request, then chooses what to put in the certificate. `Csr.verify` proves the sender holds the key. It does not decide that the name or extensions are acceptable, so copy only what you accept:
+
+```ts twoslash
+import { Csr, Key, X509 } from "@d4ario0/pki";
+import { Result, TaggedError, Console } from "@d4ario0/stdx";
+declare const root: { key: Key.PrivateKey; certificate: X509.Certificate };
+declare const now: number;
+declare const year: number;
+// ---cut---
+class RejectedRequest extends TaggedError("RejectedRequest")<{ message: string }> {}
+
+// On the CA: accept a request and issue a one-year signing certificate.
+const issueFor = Result.fn("issueFor")(async function* (request: Uint8Array) {
+  const csr = yield* Csr.parse(request);
+  const proven = yield* await Csr.verify(csr);
+  if (!proven || !csr.publicKey) return yield* new RejectedRequest({ message: "request signature is invalid" });
+  const der = yield* await X509.create(
+    {
+      subject: [{ type: "CN", value: "Alice" }],
+      publicKey: csr.publicKey,
+      notBefore: now,
+      notAfter: now + year,
+      keyUsage: ["digitalSignature"],
+    },
+    root,
+  );
+  return yield* X509.parse(der);
+});
+
+// On the device: generate a key and ask.
+const key = (await Key.generate({ type: "EC", curve: "P-256" })).getOrThrow();
+const request = (await Csr.create({ subject: [{ type: "CN", value: "Alice" }] }, key)).getOrThrow();
+
+const certificate = (await issueFor(request)).getOrThrow();
+const leaf = { key, certificate };
+Console.log(certificate.issuer);
+Console.log(certificate.subject);
+Console.log(certificate.keyUsage);
+```
+
+```text title="Output"
+CN=Example Root CA,O=Example
+CN=Alice
+[ 'digitalSignature' ]
+```
+
+The issuer argument is the root's `{ key, certificate }` pair. Reference: [`Csr`](/docs/reference/Csr).
+
+## Pkcs12
+
+A PKCS#12 file (`.p12` or `.pfx`) carries a private key and its certificates under one password. `Pkcs12.create` writes one and checks that the key matches the first certificate. `Pkcs12.identity` reads one and selects the signing identity: the certificate must match exactly one key, allow signing in KeyUsage, have no unhandled critical extension and be valid at the time you pass in:
+
+```ts twoslash
+import { Key, Pkcs12, X509 } from "@d4ario0/pki";
+import { Result, Console } from "@d4ario0/stdx";
+declare const root: { key: Key.PrivateKey; certificate: X509.Certificate };
+declare const leaf: { key: Key.PrivateKey; certificate: X509.Certificate };
+// ---cut---
+const pfx = Pkcs12.create(
+  { key: leaf.key, certificates: [leaf.certificate.der, root.certificate.der], friendlyName: "Alice", iterations: 10_000 },
+  "secret",
+).getOrThrow();
+
+const open = Result.fn("open")(function* (bytes: Uint8Array, password: string) {
+  const identity = yield* Pkcs12.identity(bytes, password, Date.now() / 1000);
+  const key = yield* Key.readPrivate(identity.privateKeyPkcs8);
+  const certificate = yield* X509.parse(identity.certificateDer);
+  identity.privateKeyPkcs8.fill(0);
+  return { key, certificate };
+});
+
+const signer = open(pfx, "secret").getOrThrow();
+Console.log(signer.certificate.subject);
+Console.log(open(pfx, "wrong").fold(() => "opened", error => error.reason._tag));
+```
+
+```text title="Output"
+CN=Alice
+IntegrityFailed
+```
+
+A wrong password and a damaged file both fail with `IntegrityFailed`, before anything is decrypted. Reading is limited to 16 MiB and 2,000,000 iterations, so an untrusted file cannot stall the thread. Other failures use a different `reason._tag`, such as `InvalidCertificate` when no single valid signing certificate matches. `Pkcs12.parse` reads every key and certificate without choosing one. Reference: [`Pkcs12`](/docs/reference/Pkcs12).
+
+## Chain
+
+Parsing a certificate and verifying a signature each prove something narrow. Neither proves you should believe the certificate. `Chain.validate` does: it finds a signed path from the certificate to one of the trust anchors you gave, and checks dates, CA flags, KeyUsage, path length and name constraints along it. The anchors are certificates you decide to trust, never taken from the chain you are checking:
+
+```ts twoslash
+import { Chain, Key, X509 } from "@d4ario0/pki";
+import { Console } from "@d4ario0/stdx";
+declare const root: { key: Key.PrivateKey; certificate: X509.Certificate };
+declare const leaf: { key: Key.PrivateKey; certificate: X509.Certificate };
+declare const now: number;
+declare const year: number;
+// ---cut---
+const path = await Chain.validate(leaf.certificate, { trustAnchors: [root.certificate] });
+Console.log(path.ok ? path.value.map(c => c.subject) : path.error.reason);
+
+// A certificate that does not chain to your anchors is untrusted.
+const stranger = await Chain.validate(root.certificate, { trustAnchors: [leaf.certificate] });
+Console.log(stranger.ok ? "trusted" : [stranger.error.reason, stranger.error.depth]);
+
+// `now` is Unix seconds. Check the same certificate two years from now, past its one year of validity.
+const later = await Chain.validate(leaf.certificate, { trustAnchors: [root.certificate], now: now + 2 * year });
+Console.log(later.ok ? "trusted" : [later.error.reason, later.error.depth]);
+```
+
+```text title="Output"
+[ 'CN=Alice', 'CN=Example Root CA,O=Example' ]
+[ 'Untrusted', 0 ]
+[ 'Expired', 0 ]
+```
+
+`error.reason` says why validation failed and `error.depth` says where in the path, with 0 the certificate you passed in. An anchor supplies a trusted name and key: its own signature and dates are not checked, but CA restrictions on it are.
+
+Real CAs sign leaves with an intermediate, not the root. Pass those as `intermediates`. They are candidates for finding a path, never trusted on their own, and the order does not matter:
+
+```ts twoslash
+import { Chain, Key, X509 } from "@d4ario0/pki";
+import { Result, Console } from "@d4ario0/stdx";
+declare const root: { key: Key.PrivateKey; certificate: X509.Certificate };
+declare const leaf: { key: Key.PrivateKey; certificate: X509.Certificate };
+declare const now: number;
+declare const year: number;
+// ---cut---
+const makeIssued = Result.fn("makeIssued")(async function* () {
+  const caKey = yield* await Key.generate({ type: "EC", curve: "P-256" });
+  const caDer = yield* await X509.create(
+    {
+      subject: [{ type: "CN", value: "Example Issuing CA" }],
+      publicKey: caKey.publicKey,
+      notBefore: now,
+      notAfter: now + 5 * year,
+      basicConstraints: { ca: true, pathLength: 0 },
+      keyUsage: ["keyCertSign", "cRLSign"],
+    },
+    root,
+  );
+  const issuing = { key: caKey, certificate: yield* X509.parse(caDer) };
+  const bobDer = yield* await X509.create(
+    {
+      subject: [{ type: "CN", value: "Bob" }],
+      publicKey: leaf.key.publicKey,
+      notBefore: now,
+      notAfter: now + year,
+      keyUsage: ["digitalSignature"],
+    },
+    issuing,
+  );
+  return { issuing: issuing.certificate, bob: yield* X509.parse(bobDer) };
+});
+
+const { issuing, bob } = (await makeIssued()).getOrThrow();
+const anchors = [root.certificate];
+
+const without = await Chain.validate(bob, { trustAnchors: anchors });
+Console.log(without.ok ? "trusted" : [without.error.reason, without.error.depth]);
+
+const withIssuing = await Chain.validate(bob, { trustAnchors: anchors, intermediates: [issuing] });
+Console.log(withIssuing.ok ? withIssuing.value.map(c => c.subject) : withIssuing.error.reason);
+```
+
+```text title="Output"
+[ 'Untrusted', 0 ]
+[ 'CN=Bob', 'CN=Example Issuing CA', 'CN=Example Root CA,O=Example' ]
+```
+
+The root was issued with `pathLength: 1`, which allows one CA below it. The issuing CA has `pathLength: 0`, so it cannot issue another CA, and `X509.create` refuses to try.
+
+A valid chain leaves four things to you. Purpose: check `keyUsage` and `extendedKeyUsage` for your use. Identity: check that `subject` or `subjectAltName` is the party you expect. Revocation: it is off unless you pass evidence, as the next two sections show. Time: a signature is valid at a moment, and `signingTime` is only what the signer claims. A time-stamp, covered last, fixes it. Reference: [`Chain`](/docs/reference/Chain).
+
+## Crl
+
+A certificate revocation list is a signed list of serial numbers its CA no longer vouches for. `Crl.parse` reads one, `Crl.verify` checks the CA's signature and that the list is fresh, and `Crl.lookup` finds a serial number. This package makes no network requests: you fetch the list from the certificate's `crlDistributionPoints` yourself. The sample uses a CRL from a CA that issued two certificates and revoked one for key compromise:
+
+```ts twoslash
+import { Chain, Crl, X509 } from "@d4ario0/pki";
+import { Console } from "@d4ario0/stdx";
+declare const crlPem: string; // fetched from the CA's distribution point
+declare const revocationCa: X509.Certificate;
+declare const goodCert: X509.Certificate;
+declare const badCert: X509.Certificate;
+// ---cut---
+const list = Crl.parse(crlPem).getOrThrow();
+Console.log(list.entries.size);
+Console.log((await Crl.verify(list, revocationCa)).getOrThrow(), Crl.appliesTo(list, badCert));
+Console.log(Crl.lookup(list, badCert.serialNumber)?.reason);
+Console.log(Crl.lookup(list, goodCert.serialNumber));
+
+// Hand the list to Chain.validate as revocation evidence.
+for (const cert of [goodCert, badCert]) {
+  const result = await Chain.validate(cert, { trustAnchors: [revocationCa], revocation: { crls: [list] } });
+  Console.log(cert.subject, result.ok ? "valid" : [result.error.reason, result.error.depth]);
+}
+const noEvidence = await Chain.validate(goodCert, { trustAnchors: [revocationCa], revocation: {} });
+Console.log(noEvidence.ok ? "valid" : [noEvidence.error.reason, noEvidence.error.depth]);
+```
+
+```text title="Output"
+1
+true true
+1
+undefined
+CN=good valid
+CN=bad [ 'Revoked', 0 ]
+[ 'RevocationUnknown', 0 ]
+```
+
+`Crl.lookup` alone authenticates nothing: call `Crl.verify` and `Crl.appliesTo` first. In `Chain.validate` each list is authenticated and scoped for you. The default mode is hard-fail: with `revocation` set, every certificate below the anchor needs conclusive evidence, so an empty `revocation: {}` fails with `RevocationUnknown`. `mode: "soft-fail"` tolerates missing evidence but never accepts a verified revocation. Reference: [`Crl`](/docs/reference/Crl).
+
+## Ocsp
+
+OCSP answers for one certificate at a time, so the evidence is fresher and smaller than a CRL. `Ocsp.request` builds the request bytes, you POST them to the responder (the certificate's `authorityInfoAccess` lists it) as `application/ocsp-request`, and `Ocsp.parse` and `Ocsp.verify` check the answer. A random nonce ties the response to your request:
+
+```ts twoslash
+import { Chain, Ocsp, X509 } from "@d4ario0/pki";
+import { Console } from "@d4ario0/stdx";
+declare const revocationCa: X509.Certificate;
+declare const goodCert: X509.Certificate;
+declare function post(request: Uint8Array): Promise<Uint8Array>; // POST to the responder
+// ---cut---
+const nonce = crypto.getRandomValues(new Uint8Array(16));
+const request = Ocsp.request(goodCert, revocationCa, { nonce }).getOrThrow();
+const response = Ocsp.parse(await post(request)).getOrThrow();
+
+const status = (await Ocsp.verify(response, goodCert, revocationCa, { nonce })).getOrThrow();
+Console.log(status.status, status.hash);
+
+const later = await Ocsp.verify(response, goodCert, revocationCa, { nonce, now: Date.now() / 1000 + 2 * 86400 });
+Console.log(later.ok ? "ok" : later.error.reason);
+
+const path = await Chain.validate(goodCert, { trustAnchors: [revocationCa], revocation: { responses: [response], nonce } });
+Console.log(path.ok ? "valid" : [path.error.reason, path.error.depth]);
+```
+
+```text title="Output"
+good SHA-256
+Stale
+valid
+```
+
+`status.status` is `good`, `revoked` or `unknown`. A response is signed by the issuer or by a delegated responder the issuer certified for OCSP signing. A delegate that is not embedded in the response goes in `responders`. Reference: [`Ocsp`](/docs/reference/Ocsp).
+
+## Cms
+
+`Cms.sign` signs content as CMS SignedData with CAdES-BES attributes: content type, message digest, signing time and a reference to the signer's certificate, which is bundled in the result. `detached: true` leaves the content out, for a `.p7s` file next to the original. `Cms.verify` checks every signer against the content:
+
+```ts twoslash
+import { Cms, Key, X509 } from "@d4ario0/pki";
+import { Result, Console } from "@d4ario0/stdx";
+declare const signer: { key: Key.PrivateKey; certificate: X509.Certificate };
+// ---cut---
+const sign = Result.fn("sign")(async function* (content: string) {
+  return yield* await Cms.sign(content, signer, { detached: true });
+});
+
+const check = Result.fn("check")(async function* (p7s: Uint8Array, content: string) {
+  const signed = yield* Cms.parse(p7s);
+  return yield* await Cms.verify(signed, { content, cades: true });
+});
+
+const p7s = (await sign("pay Bob 10")).getOrThrow();
+const signers = (await check(p7s, "pay Bob 10")).getOrThrow();
+Console.log(signers.map(s => s.certificate.subject));
+Console.log(typeof signers[0].signingTime);
+
+const tampered = await check(p7s, "pay Bob 1000");
+Console.log(tampered.ok ? "valid" : tampered.error.reason);
+```
+
+```text title="Output"
+[ 'CN=Alice' ]
+number
+Digest
+```
+
+`cades: true` requires the signing-certificate attribute that `Cms.sign` writes. A signature that verifies proves the content has not changed and that someone holding the certificate's key signed it. It does not prove who that is. `signers[0].certificate` is not yet trusted: pass it to `Chain.validate`. `Cms.bundle` writes a `.p7b` certificate bundle. Reference: [`Cms`](/docs/reference/Cms).
+
+## Tsp
+
+An RFC 3161 time-stamp is a signed statement by a time-stamping authority (TSA) that it saw a hash at a given time. It fixes when a signature existed, which the signer's own `signingTime` cannot. `Tsp.request` hashes your data, the TSA answers, and `Tsp.verifyResponse` checks the answer against the request. The TSA certificate must carry a critical ExtendedKeyUsage of `timeStamping` and nothing else, which `X509.create` writes through `extra` with `Asn1` and `Der`. This sample runs its own small TSA with `Tsp.respond`. With a public TSA you POST `request.der` as `application/timestamp-query` and parse the reply:
+
+```ts twoslash
+import { Asn1, Chain, Der, Key, Tsp, X509 } from "@d4ario0/pki";
+import { Result, Console } from "@d4ario0/stdx";
+declare const root: { key: Key.PrivateKey; certificate: X509.Certificate };
+declare const now: number;
+declare const year: number;
+// ---cut---
+const makeAuthority = Result.fn("makeAuthority")(async function* () {
+  const key = yield* await Key.generate({ type: "EC", curve: "P-256" });
+  const timeStamping = yield* Der.encode(Asn1.sequence(Asn1.oid(X509.Purpose.timeStamping)));
+  const der = yield* await X509.create(
+    {
+      subject: [{ type: "CN", value: "Example TSA" }],
+      publicKey: key.publicKey,
+      notBefore: now,
+      notAfter: now + year,
+      keyUsage: ["digitalSignature"],
+      extra: [{ oid: "2.5.29.37", critical: true, value: timeStamping }],
+    },
+    root,
+  );
+  return { key, certificate: yield* X509.parse(der), policy: "1.2.3.4.1" };
+});
+const authority = (await makeAuthority()).getOrThrow();
+
+const stamp = Result.fn("stamp")(async function* (data: string) {
+  const request = yield* Tsp.request(data, { hash: "SHA-256" });
+  const reply = yield* await Tsp.respond(request.der, authority, { accuracy: 1 });
+  return yield* await Tsp.verifyResponse(yield* Tsp.parseResponse(reply), request);
+});
+
+const stamped = (await stamp("contract v3")).getOrThrow();
+Console.log(stamped.certificate.subject, stamped.policy, Math.abs(stamped.time - now) < 5);
+
+// The TSA certificate still needs a trust decision.
+const path = await Chain.validate(stamped.certificate, { trustAnchors: [root.certificate] });
+Console.log(path.ok ? path.value.map(c => c.subject) : path.error.reason);
+
+// A token binds one hash: other data fails with Imprint.
+const request = Tsp.request("contract v3").getOrThrow();
+const token = Tsp.parseResponse((await Tsp.respond(request.der, authority)).getOrThrow()).getOrThrow().token!;
+const other = await Tsp.verify(token, { data: "contract v4" });
+Console.log(other.ok ? "ok" : other.error.reason);
+```
+
+```text title="Output"
+CN=Example TSA 1.2.3.4.1 true
+[ 'CN=Example TSA', 'CN=Example Root CA,O=Example' ]
+Imprint
+```
+
+`Tsp.signatureTimestamps` reads the time-stamps already attached to a CMS signature and `Tsp.attach` adds one, which makes a CAdES-T signature. Reference: [`Tsp`](/docs/reference/Tsp).
+
+## Runtimes
+
+The portable functions run on Web Crypto and TypeScript in every runtime. Two things change by runtime.
+
+On Node, `NodeKey` and `NodePkcs12` from `@d4ario0/pki/Runtime/Node` run the synchronous password functions on `node:crypto`. They take the same arguments and return the same results and errors:
+
+```ts twoslash
+import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+import { Console } from "@d4ario0/stdx";
+declare const pfx: Uint8Array;
+// ---cut---
+const identity = NodePkcs12.identity(pfx, "secret", Date.now() / 1000);
+Console.log(identity.ok ? identity.value.issuerName : identity.error.reason._tag);
+```
+
+```text title="Output"
+CN=Example Root CA,O=Example
+```
+
+On Cloudflare Workers, use the `Async` password functions (`Pkcs12.identityAsync`, `Key.readPrivateAsync` and the others), which run PBKDF2 on Web Crypto. Build the trust store and signature cache once per isolate, and verify ECDSA through Web Crypto:
+
+```ts twoslash
+import { Chain, Key, X509 } from "@d4ario0/pki";
+import { Console } from "@d4ario0/stdx";
+declare const root: { key: Key.PrivateKey; certificate: X509.Certificate };
+declare const leaf: { key: Key.PrivateKey; certificate: X509.Certificate };
+// ---cut---
+// Module scope: runs once per isolate.
+const anchors = Chain.trustStore([root.certificate]);
+const cache = X509.signatureCache();
+
+async function isTrusted(certificate: X509.Certificate) {
+  const path = await Chain.validate(certificate, { trustAnchors: anchors, ecdsa: "web", cache });
+  return path.ok;
+}
+
+Console.log(await isTrusted(leaf.certificate), await isTrusted(leaf.certificate), cache.size);
+```
+
+```text title="Output"
+true true 1
+```
+
+The cache remembers only that a signature verified. Dates, revocation and every other condition are checked again on each call.
+
+The README reports these local medians (Intel i7-1165G7, Node 26.15). They are measurements on one machine, not guarantees:
+
+| Operation | Portable | Node |
+| --- | --- | --- |
+| Encrypted PKCS#8 read, 600,000 iterations | 882 ms | 122 ms |
+| PKCS#12 identity, AES-256, 2,048 iterations | 8.0 ms | 3.1 ms |
+| PKCS#12 create with a key, 600,000 iterations | 1.4 s | 0.38 s |
+
+Legacy RC2 and 3DES keystores gain almost nothing on Node. Reference: [`NodeKey`](/docs/reference/NodeKey), [`NodePkcs12`](/docs/reference/NodePkcs12).
+
+## Errors
+
+Failures are tagged errors on the `error` side of a `Result`, so a branch can read the cause without parsing a message:
+
+| Module | Error | Read | Reasons |
+| --- | --- | --- | --- |
+| `Key`, `X509`, `Csr`, `Pkcs12` | `CryptoError` | `error.reason._tag` | `IntegrityFailed`, `DecryptionFailed`, `InvalidCertificate`, `InvalidKey`, `InvalidArgument`, `UnsupportedAlgorithm`, `ProviderUnavailable` and others |
+| `Cms` | `CmsError` | `error.reason` | `InvalidArgument`, `InvalidKey`, `Signature`, `Malformed`, `Unsupported`, `CertificateNotFound`, `ContentType`, `Digest`, `SigningCertificate` |
+| `Tsp` | `TspError` | `error.reason` | `InvalidArgument`, `Signature`, `Malformed`, `Unsupported`, `Nonce`, `Rejected`, `Imprint`, `Policy`, `TsaCertificate` |
+| `Crl`, `Ocsp` | `RevocationError` | `error.reason` | `Signature`, `Malformed`, `Unsupported`, `ResponderError`, `WrongIssuer`, `Unauthorized`, `Stale`, `Nonce`, `NoMatch` |
+| `Chain` | `ValidationError` | `error.reason`, `error.depth` | `InvalidTime`, `NotYetValid`, `Expired`, `Untrusted`, `NotCA`, `KeyUsage`, `PathLength`, `NameConstraints`, `CriticalExtension`, `Signature`, `SearchLimit`, `Revoked`, `RevocationUnknown` |
+| `Der`, `Pem` | `MalformedDer`, `InvalidPem` | `error.message` | |
+
+The `CryptoError` reasons in that row come from `@d4ario0/stdx`. Each module's reference page lists the reasons its functions return, and the full list for `CryptoError` is in the `@d4ario0/stdx` reference.

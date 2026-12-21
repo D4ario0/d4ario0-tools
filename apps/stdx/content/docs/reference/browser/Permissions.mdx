@@ -1,0 +1,124 @@
+---
+title: "Permissions"
+description: "The Permissions API (`navigator.permissions`) with failures as values."
+---
+
+The Permissions API (`navigator.permissions`) with failures as values. Read whether a feature is
+`granted`, `denied` or still at `prompt` without triggering the prompt, once with `query`
+or live with `watch`.
+
+Supported names differ per browser. A name the browser does not know rejects with a `TypeError`
+and becomes `UnsupportedPermission`; `clipboard-read` and `clipboard-write`, for example,
+are Chromium-only.
+
+## Import
+
+```ts
+import { Permissions } from "@d4ario0/stdx/Runtime/Browser";
+```
+
+## Example
+
+```ts twoslash
+import { Geolocation, Permissions } from "@d4ario0/stdx/Runtime/Browser";
+
+const geo = Permissions.watch("geolocation"); // Svelte: {#if $geo?.ok && $geo.value === "prompt"}
+const stop = geo.subscribe(r => {
+  if (r?.ok && r.value === "granted") void Geolocation.current({ timeout: 10_000 });
+});
+```
+
+## Functions
+
+### `query`
+
+```ts
+function query(descriptor: Descriptor): AsyncResult<PermissionState, Unsupported | UnsupportedPermission | Failed>
+```
+
+Read the current state once. Never shows a prompt.
+
+### `watch`
+
+```ts
+function watch(descriptor: Descriptor): Ref.ReadonlyRef<Result<PermissionState, PermissionsError> | undefined>
+```
+
+Track the state as a ref: `undefined` until the first query settles, then the state or the
+query's error. The query and the `change` listener run only while the ref has subscribers.
+
+## Classes
+
+### `Unsupported`
+
+```ts
+class Unsupported extends TaggedError("Permissions.Unsupported")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Permissions.Unsupported"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+`navigator.permissions` is missing: a non-browser runtime or an old browser.
+
+### `UnsupportedPermission`
+
+```ts
+class UnsupportedPermission extends TaggedError("Permissions.UnsupportedPermission")<{
+  permission: Name;
+  message: string;
+  cause: unknown;
+}>
+new (props: { permission: Name; message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Permissions.UnsupportedPermission"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `permission` | `Name` |  |
+| `cause` | `unknown` |  |
+
+This browser does not know the permission name (the query rejected with a `TypeError`).
+
+### `Failed`
+
+```ts
+class Failed extends TaggedError("Permissions.Failed")<{ message: string; cause: unknown }>
+new (props: { message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Permissions.Failed"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+Any other rejection, such as `InvalidStateError` from a detached document.
+
+## Types
+
+### `Name`
+
+```ts
+type Name = PermissionName | "clipboard-read" | "clipboard-write";
+```
+
+A permission name. The DOM library's `PermissionName` plus the Chromium clipboard names.
+
+### `Descriptor`
+
+```ts
+type Descriptor = Name | { readonly name: Name; readonly userVisibleOnly?: boolean; readonly sysex?: boolean };
+```
+
+A name, or a descriptor for permissions that take options: `{ name: "push", userVisibleOnly: true }`
+or `{ name: "midi", sysex: true }`.
+
+### `PermissionsError`
+
+```ts
+type PermissionsError = Unsupported | UnsupportedPermission | Failed;
+```

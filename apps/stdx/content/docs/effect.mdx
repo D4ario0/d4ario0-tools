@@ -1,0 +1,120 @@
+---
+title: "@d4ario0/stdx and Effect"
+description: "How @d4ario0/stdx compares with Effect, what each is good at, and how to use both in one codebase."
+---
+
+[Effect](https://effect.website/) is the closest well-known relative of `@d4ario0/stdx`, and `@d4ario0/stdx` borrows from it on purpose: expected failures belong in the return type, and generators let a chain of fallible steps read top to bottom. What `@d4ario0/stdx` leaves out is just as deliberate. It has no runtime, no fibers, no layers and no large combinator vocabulary, because code a new teammate can read without training is worth more than a more powerful abstraction.
+
+This page compares the two so you can pick the right tool, or use both.
+
+## The same task in both
+
+Read a JSON body, validate it against an order schema, and fail with a typed error for each way it can go wrong. Both versions below define everything they use.
+
+In Effect, the schema is Effect's own `Schema`, `JSON.parse` throws so it is wrapped in `Effect.try` with an error class you declare, and a runtime runs the program:
+
+```ts twoslash
+import { Data, Effect, Schema } from "effect";
+
+const Order = Schema.Struct({
+  id: Schema.String,
+  quantity: Schema.Number.check(Schema.isInt(), Schema.isGreaterThan(0)),
+});
+
+class JsonParseError extends Data.TaggedError("JsonParseError")<{ cause: unknown }> {}
+
+const parseJson = (text: string) =>
+  Effect.try({
+    try: () => JSON.parse(text) as unknown,
+    catch: cause => new JsonParseError({ cause }),
+  });
+
+const readOrder = (body: string) =>
+  Effect.gen(function* () {
+    const data = yield* parseJson(body);
+    return yield* Schema.decodeUnknownEffect(Order)(data);
+  });
+// Effect<{ id: string; quantity: number }, JsonParseError | SchemaError, never>
+
+const order = await Effect.runPromise(readOrder('{"id":"A1","quantity":2}'));
+```
+
+In `@d4ario0/stdx`, `Json.parse` already returns a typed `JsonError`, and `Schema.parse` takes the validator you already use (Zod here):
+
+```ts twoslash
+import { Json, Result, Schema } from "@d4ario0/stdx";
+import * as z from "zod";
+
+const Order = z.object({
+  id: z.string(),
+  quantity: z.number().int().positive(),
+});
+
+const readOrder = Result.fn("readOrder")(function* (body: string) {
+  const data = yield* Json.parse(body);
+  return yield* Schema.parse(Order, data);
+});
+// Result<{ id: string; quantity: number }, JsonError | SchemaError | AsyncSchemaError | ValidatorError>
+
+const order = readOrder('{"id":"A1","quantity":2}');
+```
+
+The control flow is nearly identical. What differs is what you write and what you learn around it:
+
+- **Effect describes the work, `@d4ario0/stdx` does it.** `readOrder` in Effect returns a description of a program, and nothing happens until a runtime runs it with `Effect.runPromise`. In `@d4ario0/stdx`, a `Result.fn` function runs right away and returns the outcome.
+- **Wrapping what throws.** In the Effect version you wrap `JSON.parse` with `Effect.try` and declare the error class yourself. `@d4ario0/stdx` ships `Json.parse` for that. Both have a shorter route when the schema does the parsing: Effect has `Schema.fromJsonString`, and `@d4ario0/stdx` has `Json.decode(schema, text)`.
+- **The schema.** In Effect the schema is Effect's own `Schema`, a vocabulary you learn along with the rest of Effect (`Struct`, `check`, `isInt`). `@d4ario0/stdx` accepts any [Standard Schema](https://standardschema.dev/) validator, so the Zod, Valibot or ArkType schema you already wrote is the schema.
+- **Requirements, not parameters.** An `Effect` has a third type parameter for the services it needs, provided through layers. `@d4ario0/stdx` has no equivalent: a function that needs a database takes one as an argument.
+- **Effect brings its own async model, `@d4ario0/stdx` uses yours.** Effect runs work on fibers that you can interrupt, race and supervise. An async `@d4ario0/stdx` function returns an `AsyncResult<T, E>`, which you `await` like a promise to get a `Result`.
+
+None of this makes Effect's approach worse for a codebase that uses it throughout. The extra definitions are what let it track requirements, interruption and resources in the type.
+
+## Side by side
+
+| | Effect | `@d4ario0/stdx` |
+| --- | --- | --- |
+| Main type | `Effect<A, E, R>`: a lazy program | `Result<T, E>`: a finished outcome |
+| When code runs | When a runtime runs it | When you call the function |
+| Async | Fibers, interruption, structured concurrency | Promises, `AbortSignal`, `Semaphore`, `Deferred` and `Queue` |
+| Dependencies | Context and layers in the type | Function parameters, or a `Service` class |
+| Expected errors | Typed `E` channel, `Data.TaggedError` | Typed `E`, the `TaggedError` of `@d4ario0/stdx` |
+| Bugs | Defects, reported with the cause | Thrown, not returned. A callback that throws inside some `@d4ario0/stdx` helpers is rethrown as a `Panic` that keeps the original cause |
+| Resources | `Scope`, `acquireRelease` | `try`/`finally`, `using`, `await using` |
+| Retries | `Schedule`, built in | `Schedule` retries `Result` operations with fixed or exponential delays and optional jitter |
+| Validation | Effect Schema | Any [Standard Schema](https://standardschema.dev/): Zod, Valibot, ArkType |
+| Streams | `Stream`, with backpressure and concurrency | Async iterables of Results (`AsyncIter`) |
+| Observability | Tracing, metrics and logging built in | `Logger` is included. Tracing is left to you |
+| Adopting it | Works best when much of the app uses it | Works one function at a time |
+
+## When to choose Effect
+
+Choose Effect when the hard parts of your application are coordination problems: many concurrent tasks that must be cancelled together, resources that must always be released, services you want to swap in tests. Effect solves these consistently, and the benefit grows the more of your application uses it.
+
+That consistency costs something. Your team learns a new way to write TypeScript, and every boundary with code outside Effect needs a decision about where to run the program. For a team ready to make that investment, it pays off.
+
+## When to choose `@d4ario0/stdx`
+
+Choose `@d4ario0/stdx` when you want typed failures for everyday work, such as parsing a CSV, reading a date or calling an API, without changing how the rest of the application is written. A `Result` is an ordinary value. A function returning one works with `async`/`await`, with any framework, and with code that has never heard of `@d4ario0/stdx`. You can adopt it in one route and stop there.
+
+The trade-off is that `@d4ario0/stdx` gives you less. There is no built-in interruption across a tree of tasks, no dependency injection and no tracing. If you find yourself rebuilding those by hand, that is the signal to look at Effect.
+
+## Use both
+
+Lift a `Result` into an Effect with a few lines:
+
+```ts twoslash
+import { Effect } from "effect";
+import { Csv, type Result } from "@d4ario0/stdx";
+
+const fromResult = <T, E>(result: Result<T, E>): Effect.Effect<T, E> =>
+  result.ok ? Effect.succeed(result.value) : Effect.fail(result.error);
+
+declare const upload: string;
+
+const program = Effect.gen(function* () {
+  const rows = yield* fromResult(Csv.parse(upload, { headers: true }));
+  return rows.length;
+});
+```
+
+In the other direction, run an Effect at the edge of your program and turn its outcome into a `Result` for code that uses `@d4ario0/stdx`. Functions that already return `Result`s move over easily if you later need Effect's runtime.

@@ -1,0 +1,207 @@
+---
+title: "HttpBody"
+description: "Read a `Request` or `Response` as text, bytes, form data or JSON, validate JSON against a schema or stream byte chunks."
+---
+
+Read a `Request` or `Response` as text, bytes, form data or JSON, validate JSON
+against a schema or stream byte chunks. Clone the message before reading if you
+need to consume the body twice.
+
+Failures to read become `ReadError`. Invalid JSON becomes a `JsonError`, and schema
+issues become a `SchemaError`. Validator exceptions become a `ValidatorError`.
+
+## Import
+
+```ts
+import { HttpBody } from "@d4ario0/stdx";
+// or from the subpath
+import * as HttpBody from "@d4ario0/stdx/Http/HttpBody";
+```
+
+## Example
+
+```ts twoslash
+import { HttpBody } from "@d4ario0/stdx";
+
+const data = await HttpBody.json(Response.json({ ready: true }));
+if (data.ok) console.log(data.value); // { ready: true }
+else console.error(data.error._tag);
+```
+
+## Functions
+
+### `formData`
+
+```ts
+function formData(v: Request | Response): AsyncResult<FormData, ReadError>
+```
+
+Consume multipart or URL-encoded form fields, preserving repeated names.
+
+**Returns** The parsed form or a `ReadError` if the body is unreadable or not valid form data.
+
+### `text`
+
+```ts
+function text(v: Request | Response): AsyncResult<string, ReadError>
+```
+
+Consume the body as UTF-8 text, using the native Fetch decoding.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The request or response whose body to read. |
+
+**Returns** `Ok` with the text, or `Err` with a `ReadError`.
+
+**Example**
+
+```ts twoslash
+import { HttpBody } from "@d4ario0/stdx";
+// ---cut---
+const res = new Response("<p>Hi</p>");
+const html = await HttpBody.text(res).then(r => r.getOrDefault(""));
+```
+
+### `bytes`
+
+```ts
+function bytes(v: Request | Response): AsyncResult<Uint8Array<ArrayBuffer>, ReadError>
+```
+
+Consume the body as raw bytes.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The request or response whose body to read. |
+
+**Returns** `Ok` with a `Uint8Array`, or `Err` with a `ReadError`.
+
+**Example**
+
+```ts twoslash
+import { HttpBody } from "@d4ario0/stdx";
+// ---cut---
+const res = new Response("Hi");
+const bytes = await HttpBody.bytes(res); // Result<Uint8Array, ReadError>
+```
+
+### `json`
+
+```ts
+function json(v: Request | Response): AsyncResult<unknown, JsonError | ReadError>
+```
+
+Consume the body and parse it as JSON, without assuming a shape. Use `decode` to validate.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The request or response whose body to read. |
+
+**Returns** `Ok` with the parsed value typed `unknown`, or `Err` with a `ReadError` or `JsonError`.
+
+**Example**
+
+```ts twoslash
+import { HttpBody } from "@d4ario0/stdx";
+// ---cut---
+const res = Response.json({ id: 42 });
+const value = await HttpBody.json(res); // Result<unknown, ReadError | JsonError>
+```
+
+### `decode`
+
+```ts
+function decode<S extends StandardSchemaV1>(schema: S, v: Request | Response): AsyncResult<InferValue<Awaited<Ok<StandardSchemaV1.InferOutput<S>>>>, SchemaError | ValidatorError | JsonError | ReadError | InferError<Awaited<Ok<StandardSchemaV1.InferOutput<S>>>>>
+```
+
+Consume the body, parse it as JSON, and validate it with a Standard Schema (Zod, Valibot,
+and others). Asynchronous schemas are supported.
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | The Standard Schema that describes the expected value. |
+| `v` | The request or response whose body to read. |
+
+**Returns** The validated value, `ReadError` for an unreadable body, `JsonError` for invalid JSON,
+`SchemaError` for reported issues or `ValidatorError` if validation throws or rejects.
+
+**Example**
+
+```ts twoslash
+import { HttpBody } from "@d4ario0/stdx";
+// ---cut---
+import { z } from "zod";
+
+const schema = z.object({ id: z.number() });
+const user = await HttpBody.decode(schema, Response.json({ id: 42 }));
+if (user.ok) console.log(user.value.id); // 42
+```
+
+### `stream`
+
+```ts
+function stream(v: Request | Response): AsyncGenerator<Result<Uint8Array, ReadError>>
+```
+
+Read the body on demand as a stream of byte chunks. Stopping early (`break`, `return`) cancels
+the underlying reader, so unread data is not downloaded further. A body that is absent
+(`null`) yields no chunks.
+
+A read error is yielded as an `Err` and ends the stream.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The request or response whose body to stream. |
+
+**Returns** An async generator of `Result<Uint8Array, ReadError>` chunks.
+
+**Example**
+
+```ts twoslash
+import { HttpBody } from "@d4ario0/stdx";
+// ---cut---
+const res = new Response("Hi");
+for await (const chunk of HttpBody.stream(res)) {
+  if (!chunk.ok) break;
+  console.log(chunk.value.byteLength);
+}
+```
+
+## Classes
+
+### `JsonError`
+
+```ts
+class JsonError extends TaggedError("Json.JsonError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Json.JsonError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+Parsing or serializing JSON failed.
+
+### `ReadError`
+
+```ts
+class ReadError extends TaggedError("HttpBody.ReadError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpBody.ReadError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The body could not be read: the stream errored, was aborted, or was already consumed.

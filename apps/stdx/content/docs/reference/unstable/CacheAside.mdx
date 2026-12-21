@@ -1,0 +1,95 @@
+---
+title: "CacheAside"
+description: "Read through a `KeyValueStore`: return the cached value, or run a loader and cache its result."
+---
+
+<Callout type="warn" title="Unstable">
+  Not covered by semver: any release may change or remove this module.
+</Callout>
+
+Read through a `KeyValueStore`: return the cached value, or run a loader and cache
+its result. Store and loader failures come back as typed `Result` errors. Values pass through
+a codec to strings, `jsonCodec` by default. A `NotPresentError` from the store is a cache miss.
+
+Concurrent misses for the same key each run `load` unless the calls share a
+`SingleFlight`. Single-flight only coalesces within one process.
+
+## Import
+
+```ts
+import { CacheAside } from "@d4ario0/stdx/Unstable";
+```
+
+## Example
+
+```ts twoslash
+import { cacheAside, defineKey, KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/Unstable";
+
+const store = KeyValueStore.make("Profiles", MemoryAdapter());
+const profile = defineKey<[id: string], { name: string }>({ namespace: "user", name: "profile", ttlSeconds: 60 });
+const result = await cacheAside(store, profile("42"), async () => ({ name: "Ada" }));
+if (result.ok) console.log(result.value.name); // "Ada"
+else console.error(result.error._tag);
+```
+
+## Functions
+
+### `cacheAside`
+
+```ts
+function cacheAside<T, Stored extends string = string>(store: KeyValueStore, key: BoundKey<T> | string, load: () => Promise<T>, options?: CacheAsideOptions<T, Stored>): AsyncResult<T, CacheStoreError | CacheLoadError>
+```
+
+Return the cached value for `key`, or call `load`, store its result and return it.
+A decode failure counts as a miss. A failed write is reported to `observer.onSetError`
+and does not fail the call. `undefined` results are returned but never cached.
+
+**Returns** `CacheStoreError` when the read fails, or `CacheLoadError` when `load` throws.
+
+## Classes
+
+### `SingleFlight`
+
+```ts
+class SingleFlight
+new ()
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `run` | `<T>(key: string, fn: () => Promise<T>): Promise<T>` | Run `fn` unless a call for `key` is already pending, and resolve its outcome. |
+
+Coalesces concurrent calls by key: while a call for a key is pending, later calls
+receive the same promise. The entry is removed when the promise settles.
+
+## Interfaces
+
+### `CacheObserver`
+
+```ts
+interface CacheObserver
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `onHit?` | `((key: string) => void) \| undefined` |  |
+| `onMiss?` | `((key: string, reason: "absent" \| "decode", error?: CacheDecodeError) => void) \| undefined` | `reason` is `"decode"` when an entry existed but its codec rejected it. |
+| `onSet?` | `((key: string, ttlSeconds: number \| undefined) => void) \| undefined` |  |
+| `onSetError?` | `((error: CacheStoreError) => void) \| undefined` | A failed write after a successful load. The loaded value is still returned. |
+
+Callbacks for metrics or logs. Exceptions thrown by observers propagate to the caller.
+
+### `CacheAsideOptions`
+
+```ts
+interface CacheAsideOptions<T, Stored extends string = string>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly ttlSeconds?` | `number \| undefined` | Overrides the bound key's TTL. Omit both to store without expiry. |
+| `readonly codec?` | `CacheCodec<T, Stored> \| undefined` | Defaults to `jsonCodec`. |
+| `readonly observer?` | `CacheObserver \| undefined` |  |
+| `readonly singleFlight?` | `SingleFlight \| undefined` | Share one instance across calls to coalesce concurrent misses per key. |
+
+Options for `cacheAside`.

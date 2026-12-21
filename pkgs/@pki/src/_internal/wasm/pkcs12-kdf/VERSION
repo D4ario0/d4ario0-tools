@@ -1,0 +1,4 @@
+crate pkgs/_wasm-helpers/pkcs12 (pkcs12-kdf)
+sources sha256 ff52a075e08a40b17729138cd85c5c0bf64bcc99df9661724bd768793675775c
+module sha256 c4a68211afe8f36b30c6cd8429089ad5ff1d9082369eaef38bca55a0e40e1ff2 (3104 bytes)
+toolchain rustc 1.98.0 (88d9e12ae 2026-08-18); wasm-opt version 133 (version_133)

@@ -1,0 +1,133 @@
+---
+title: "EmailMessage"
+description: "Validate and normalize an outgoing email before any adapter sees it."
+---
+
+<Callout type="warn" title="Unstable">
+  Not covered by semver: any release may change or remove this module.
+</Callout>
+
+Validate and normalize an outgoing email before any adapter sees it. `EmailMessage.parse`
+parses every address, requires a recipient and a body, rejects line breaks in the subject and
+headers (header injection) and copies the input, so adapters receive one shape and never
+re-validate. `EmailClient.make` calls it for you; call it directly when writing a client of
+your own.
+
+## Import
+
+```ts
+import { EmailMessage } from "@d4ario0/stdx/Unstable";
+```
+
+## Example
+
+```ts twoslash
+import { EmailMessage } from "@d4ario0/stdx/Unstable";
+
+const message = EmailMessage.parse({
+  from: "Tickets <tickets@example.com>",
+  to: ["ada@example.com", "Bob <bob@example.com>"],
+  subject: "Your ticket",
+  text: "Attached.",
+  attachments: [
+    {
+      filename: "ticket.pdf",
+      content: new Uint8Array([37, 80, 68, 70]),
+      contentType: "application/pdf",
+    },
+  ],
+}); // Ok(EmailMessage) with every address parsed
+```
+
+## Interfaces
+
+### `EmailAttachmentInput`
+
+```ts
+interface EmailAttachmentInput
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly filename` | `string` |  |
+| `readonly content` | `ArrayBuffer \| Uint8Array<ArrayBufferLike>` |  |
+| `readonly contentType` | `string` | A media type such as `application/pdf`. |
+| `readonly disposition?` | `"attachment" \| "inline" \| undefined` |  |
+| `readonly contentId?` | `string \| undefined` |  |
+
+An attachment as the caller supplies it. `disposition` defaults to `"attachment"`; an
+`"inline"` attachment needs a `contentId` for the HTML to reference as `cid:<contentId>`.
+
+### `EmailMessageInput`
+
+```ts
+interface EmailMessageInput
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly from` | `string \| EmailAddress` |  |
+| `readonly to?` | `string \| readonly string[] \| undefined` |  |
+| `readonly cc?` | `string \| readonly string[] \| undefined` |  |
+| `readonly bcc?` | `string \| readonly string[] \| undefined` |  |
+| `readonly replyTo?` | `string \| EmailAddress \| undefined` |  |
+| `readonly subject` | `string` |  |
+| `readonly text?` | `string \| undefined` |  |
+| `readonly html?` | `string \| undefined` |  |
+| `readonly headers?` | `Readonly<Record<string, string>> \| undefined` | Extra headers. Names covered by a field above (`From`, `To`, `Subject`, ...) are rejected. |
+| `readonly attachments?` | `readonly EmailAttachmentInput[] \| undefined` |  |
+
+The message accepted by `EmailMessage.parse` and `EmailClient.send`. At least one of
+`to`, `cc` and `bcc`, and at least one of `text` and `html`, are required.
+
+### `EmailMessage`
+
+```ts
+interface EmailMessage
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly from` | `EmailAddress` |  |
+| `readonly to` | `readonly EmailAddress[]` |  |
+| `readonly cc` | `readonly EmailAddress[]` |  |
+| `readonly bcc` | `readonly EmailAddress[]` |  |
+| `readonly replyTo?` | `EmailAddress \| undefined` |  |
+| `readonly subject` | `string` |  |
+| `readonly text?` | `string \| undefined` |  |
+| `readonly html?` | `string \| undefined` |  |
+| `readonly headers` | `Readonly<Record<string, string>>` |  |
+| `readonly attachments` | `readonly EmailAttachment[]` |  |
+
+A validated message, as adapters receive it. Lists are present and possibly empty.
+Validate outgoing messages.
+
+## Types
+
+### `EmailAttachment`
+
+```ts
+type EmailAttachment =
+  | {
+      readonly filename: string;
+      readonly content: Uint8Array;
+      readonly contentType: string;
+      readonly disposition: "attachment";
+    }
+  | {
+      readonly filename: string;
+      readonly content: Uint8Array;
+      readonly contentType: string;
+      readonly disposition: "inline";
+      readonly contentId: string;
+    };
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly filename` | `string` |  |
+| `readonly content` | `Uint8Array<ArrayBufferLike>` |  |
+| `readonly contentType` | `string` |  |
+| `readonly disposition` | `"attachment"` |  |
+
+A normalized attachment.

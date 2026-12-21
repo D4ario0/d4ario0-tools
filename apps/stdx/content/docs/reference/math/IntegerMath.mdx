@@ -1,0 +1,256 @@
+---
+title: "IntegerMath"
+description: "Count combinations, factor integers, compute modular powers and divide whole units fairly."
+---
+
+Count combinations, factor integers, compute modular powers and divide whole units fairly.
+
+Use safe integers from `-Number.MAX_SAFE_INTEGER` through `Number.MAX_SAFE_INTEGER`.
+Except for `isPrime`, each function returns a `Result`. Invalid arguments and
+results outside the safe range return `MathError` with kind `InvalidInput`.
+
+## Import
+
+```ts
+import { IntegerMath } from "@d4ario0/stdx";
+// or from the subpath
+import * as IntegerMath from "@d4ario0/stdx/Math/IntegerMath";
+```
+
+## Example
+
+```ts twoslash
+import { IntegerMath } from "@d4ario0/stdx";
+
+// How many ways can we choose a team of three?
+function teamCount(players: number) {
+  const count = IntegerMath.binomial(players, 3);
+  if (!count.ok) return count.error.message;
+  return String(count.value);
+}
+
+teamCount(12); // "220"
+```
+
+## Functions
+
+### `largestRemainderShares`
+
+```ts
+function largestRemainderShares(exact: readonly number[], divisor: number, total: number): Result<number[], MathError>
+```
+
+Split a total into whole units. Each share starts at the floor of `exact[i] / divisor`.
+Give the remaining units to the largest fractional parts, breaking ties by input order.
+
+For proportional weights, multiply each weight by the total to get its numerator.
+Use the sum of the weights as the divisor. Each product must be a safe integer.
+
+| Parameter | Description |
+| --- | --- |
+| `exact` | Non-negative numerators in recipient order. |
+| `divisor` | Positive denominator shared by all recipients. |
+| `total` | Non-negative number of whole units to distribute. |
+
+**Returns** Shares in input order that sum to `total`. Returns `InvalidInput` if the total is below the sum of the floors or above the sum of the ceilings.
+
+**Example**
+
+```ts twoslash
+import { IntegerMath } from "@d4ario0/stdx";
+// ---cut---
+// Split 7 seats in the ratio 5:3:2.
+IntegerMath.largestRemainderShares([35, 21, 14], 10, 7).getOrThrow(); // [4, 2, 1]
+// Split 100 cents equally. The first recipient wins the tie.
+IntegerMath.largestRemainderShares([100, 100, 100], 3, 100).getOrThrow(); // [34, 33, 33]
+IntegerMath.largestRemainderShares([10, 10], 10, 3).ok; // false
+```
+
+### `factorial`
+
+```ts
+function factorial(n: number): Result<number, MathError>
+```
+
+Count the ways to arrange all `n` distinct items in order. For unordered subsets use [binomial](#binomial).
+
+**Returns** The factorial, or `InvalidInput` unless `n` is an integer from 0 to 18. `19!` exceeds the safe integer range.
+
+**Example**
+
+```ts twoslash
+import { IntegerMath } from "@d4ario0/stdx";
+// ---cut---
+IntegerMath.factorial(0).getOrThrow(); // 1
+IntegerMath.factorial(5).getOrThrow(); // 120
+IntegerMath.factorial(19).ok; // false
+```
+
+### `binomial`
+
+```ts
+function binomial(n: number, k: number): Result<number, MathError>
+```
+
+Count the ways to choose `k` distinct items from `n` without replacement. Order does not matter.
+The calculation avoids factorials, so the count can fit even when `n!` is too large.
+
+| Parameter | Description |
+| --- | --- |
+| `n` | Number of available items, at least zero. |
+| `k` | Number of items to choose, from zero through `n`. |
+
+**Returns** The exact count, or `InvalidInput` for an invalid selection size or an unsafe count.
+
+**Example**
+
+```ts twoslash
+import { IntegerMath } from "@d4ario0/stdx";
+// ---cut---
+IntegerMath.binomial(52, 5).getOrThrow(); // 2598960 five-card hands
+IntegerMath.binomial(52, 0).getOrThrow(); // 1 empty hand
+IntegerMath.binomial(3, 4).ok; // false
+```
+
+### `extendedGcd`
+
+```ts
+function extendedGcd(v: number, other: number): Result<{ gcd: number; x: number; y: number; }, MathError>
+```
+
+Find Bézout coefficients that express the greatest common divisor as a linear combination.
+Use `Num.gcd` from `@d4ario0/stdx` if you only need the divisor.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Integer multiplied by `x`. |
+| `other` | Integer multiplied by `y`. Either argument can be negative or zero. |
+
+**Returns** A non-negative `gcd` and coefficients satisfying `v * x + other * y === gcd` in exact arithmetic. Two zeros give a gcd of zero.
+
+**Example**
+
+```ts twoslash
+import { IntegerMath } from "@d4ario0/stdx";
+// ---cut---
+const { gcd, x, y } = IntegerMath.extendedGcd(240, 46).getOrThrow();
+240 * x + 46 * y === gcd; // true, because 240 × (−9) + 46 × 47 = 2
+```
+
+### `modInverse`
+
+```ts
+function modInverse(v: number, modulus: number): Result<number, MathError>
+```
+
+Find the number that undoes multiplication by `v` modulo `modulus`.
+An inverse exists exactly when the two inputs have a greatest common divisor of one.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Integer to invert, which may be negative. |
+| `modulus` | Integer greater than one. |
+
+**Returns** The unique inverse from zero through `modulus - 1`, or `InvalidInput` if the inputs are invalid or no inverse exists.
+
+**Example**
+
+```ts twoslash
+import { IntegerMath } from "@d4ario0/stdx";
+// ---cut---
+IntegerMath.modInverse(3, 11).getOrThrow(); // 4, since 3 × 4 leaves remainder 1
+IntegerMath.modInverse(6, 9).ok; // false, both are divisible by 3
+```
+
+### `moduloComplement`
+
+```ts
+function moduloComplement(sum: number, modulus: number): Result<number, MathError>
+```
+
+Smallest non-negative integer to add to `sum` to reach a multiple of `modulus`.
+Useful for check digits, where the digit completes a weighted sum.
+
+| Parameter | Description |
+| --- | --- |
+| `sum` | Safe integer of either sign. |
+| `modulus` | Positive safe integer. |
+
+**Returns** `Ok` with the amount to add, zero for an exact multiple. Invalid inputs give `InvalidInput`.
+
+**Example**
+
+```ts twoslash
+import { IntegerMath } from "@d4ario0/stdx";
+// ---cut---
+IntegerMath.moduloComplement(27, 10).getOrThrow(); // 3
+IntegerMath.moduloComplement(-27, 10).getOrThrow(); // 7
+IntegerMath.moduloComplement(30, 10).getOrThrow(); // 0
+```
+
+### `modPow`
+
+```ts
+function modPow(base: number, exponent: number, modulus: number): Result<number, MathError>
+```
+
+Compute the remainder of a power without constructing the full power. Intermediate
+products use exact integer arithmetic even when the power exceeds the safe range.
+
+| Parameter | Description |
+| --- | --- |
+| `base` | Integer to raise to a power, which may be negative. |
+| `exponent` | Non-negative integer. An exponent of zero gives one before reduction. |
+| `modulus` | Positive integer. |
+
+**Returns** The residue from zero through `modulus - 1`. A modulus of one always gives zero.
+
+**Example**
+
+```ts twoslash
+import { IntegerMath } from "@d4ario0/stdx";
+// ---cut---
+IntegerMath.modPow(-2, 5, 7).getOrThrow(); // 3, since −32 = −5 × 7 + 3
+IntegerMath.modPow(2, 1000, 10).getOrThrow(); // 6, the last decimal digit
+```
+
+### `isPrime`
+
+```ts
+function isPrime(v: number): boolean
+```
+
+Test whether an integer has exactly two positive divisors. Use [primeFactors](#primefactors) to find the divisors that are prime.
+
+**Returns** A plain boolean. Values below two, fractions and unsafe integers return `false`.
+
+**Example**
+
+```ts twoslash
+import { IntegerMath } from "@d4ario0/stdx";
+// ---cut---
+IntegerMath.isPrime(97); // true
+IntegerMath.isPrime(1); // false
+IntegerMath.isPrime(49); // false
+```
+
+### `primeFactors`
+
+```ts
+function primeFactors(v: number): Result<number[], MathError>
+```
+
+Write a positive safe integer as a product of primes. For a yes-or-no primality check,
+[isPrime](#isprime) avoids trial division, which can take O(√v) steps for two large prime factors.
+
+**Returns** Prime factors in ascending order, including repeats. One gives an empty array. Zero and negative integers give `InvalidInput`.
+
+**Example**
+
+```ts twoslash
+import { IntegerMath } from "@d4ario0/stdx";
+// ---cut---
+IntegerMath.primeFactors(84).getOrThrow(); // [2, 2, 3, 7]
+IntegerMath.primeFactors(97).getOrThrow(); // [97]
+IntegerMath.primeFactors(1).getOrThrow(); // []
+```

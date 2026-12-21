@@ -1,0 +1,276 @@
+---
+title: Logging
+description: Log with one call, configure level and format once, take a named logger per module, and keep secrets out of output.
+---
+
+Most programs need four things: `Logger.info` and the other level methods, `Logger.configure`, `Logger.get` and `with`. This page covers those, then redaction.
+
+## Log
+
+Call a level method directly. With no setup, `Logger` writes pretty text to the console at `info` and above. Name fields in braces to put them in the message. They stay available as structured fields too:
+
+```ts twoslash
+import { Logger } from "@d4ario0/stdx";
+
+Logger.info("Saved {rows} rows", { rows: 4 });
+Logger.with({ requestId: "r1" }).warn("Slow request", { ms: 250 });
+Logger.debug("Not written: below Info");
+```
+
+```text title="Output"
+2026-… [INFO] Saved 4 rows {"rows":4}
+2026-… [WARN] Slow request {"requestId":"r1","ms":250}
+```
+
+The levels are `trace`, `debug`, `info`, `warn`, `error` and `fatal`. `with` returns a logger that adds its fields to every message. Write `{{` and `}}` for literal braces. A name with no matching field stays as written.
+
+### What pretty output looks like
+
+`"pretty"` is the default format. Each message is one line: time, level, category in brackets, the message, then the fields as JSON. An error in a field is printed below the line with its stack, as the runtime would print it. On a terminal the level is colored, unless `NO_COLOR` is set:
+
+```ts twoslash
+import { Logger } from "@d4ario0/stdx";
+
+const log = Logger.make({ level: "debug" });
+
+log.debug("Cache miss for {key}", { key: "user:1" });
+log.child("billing").info("Charged {cents}", { cents: 500, customer: { id: "c1", plan: "pro" } });
+log.warn("Slow request", { ms: 250 });
+log.error("Upload failed", { file: "a.png", error: new Error("disk full") });
+```
+
+```text title="Output"
+2026-… [DEBUG] Cache miss for user:1 {"key":"user:1"}
+2026-… [INFO] [billing] Charged 500 {"cents":500,"customer":{"id":"c1","plan":"pro"}}
+2026-… [WARN] Slow request {"ms":250}
+2026-… [ERROR] Upload failed {"file":"a.png"}
+    Error: disk full
+        at file:///app/upload.ts:6:52
+        at …
+```
+
+Put errors in an `error` field like this. In `"json"` and `"logfmt"` they become an object with `name`, `message`, their own fields, `stack` and `cause`.
+
+## Errors and results
+
+`failure` turns a logger into a `tapError` callback. It logs the failure under `error`, at `warn` unless you pass a level, and returns nothing, so the result goes on unchanged:
+
+```ts twoslash
+import { Logger, TaggedError, type AsyncResult } from "@d4ario0/stdx";
+
+class Unreachable extends TaggedError("Unreachable")<{ host: string; cause: unknown }> {}
+class SyncFailed extends TaggedError("SyncFailed")<{ account: string; message: string; cause: unknown }> {}
+declare function sync(account: string): AsyncResult<number, SyncFailed>;
+
+const log = Logger.get("jobs");
+
+const synced = await sync("acme").tapError(log.with({ job: "nightly" }).failure("Sync failed"));
+//    ^?
+```
+
+```text title="Output"
+2026-… [WARN] [jobs] Sync failed {"job":"nightly"}
+    SyncFailed: sync aborted {"account":"acme"}
+        at sync (file:///app/jobs.ts:9:20)
+        at …
+    Caused by: Unreachable {"host":"api.example.com"}
+        at …
+    Caused by: Error: ECONNRESET
+        at …
+```
+
+A tagged error keeps its payload in every format: after the header line in `"pretty"`, and as fields next to `_tag` in `"json"` and `"logfmt"`. Each error in the `cause` chain is printed too. `redact` reaches into the payload and the causes, so a `token` field three causes deep is still masked. A `Result` in a field logs as `{ ok: true, value }` or `{ ok: false, error }`.
+
+`Logger.failure("…")` does the same with the default logger. Use `log.failure("…", "error")` when the failure needs attention, and keep `warn` for failures the code handles.
+
+## Configure once
+
+The application calls `Logger.configure` once, at its entry point. It sets the level, the format (`"pretty"`, `"json"` or `"logfmt"`) and the field names to mask:
+
+```ts twoslash
+import { Logger } from "@d4ario0/stdx";
+
+Logger.configure({ level: "debug", format: "json", redact: ["password", /token$/i] });
+Logger.info("Signed in", { user: "ada", password: "hunter2", accessToken: "t-1" });
+```
+
+```text title="Output"
+{"timestamp":"2026-…","level":"INFO","message":"Signed in","user":"ada","password":"[Redacted]","accessToken":"[Redacted]"}
+```
+
+Fields sit next to `timestamp`, `level` and `message`. A field with one of the reserved names (`timestamp`, `level`, `category`, `message`, `cause`) is written as `fields.<name>`. The `fields` setting adds fields to every message, such as a service name. `Logger.reset()` undoes the configuration.
+
+## Fields per request
+
+`context` adds fields for the code that is running now, such as a request id. On Node, and on Workers with `nodejs_compat` (on by default from compatibility date 2026-08-04), `NodeLogContext` keeps them in `AsyncLocalStorage`, so they survive `await`:
+
+```ts twoslash
+import { Logger } from "@d4ario0/stdx";
+import { NodeLogContext } from "@d4ario0/stdx/Runtime/Node";
+
+Logger.configure({ format: "json", context: NodeLogContext.current });
+
+export async function handle(request: Request) {
+  return NodeLogContext.run({ requestId: request.headers.get("cf-ray") ?? crypto.randomUUID() }, async () => {
+    Logger.info("Loaded"); // every message inside carries requestId
+    return new Response("ok");
+  });
+}
+```
+
+Context fields override `fields`, and `with` and a message's own fields override them.
+
+## A logger per module
+
+Take a named logger with `Logger.get` at module level. It follows `configure` from the next message, so the order of imports does not matter, and `child` goes one category deeper:
+
+```ts twoslash
+import { Logger } from "@d4ario0/stdx";
+
+const log = Logger.get("billing");
+
+export function charge(cents: number) {
+  log.debug("Charging {cents}", { cents });
+  log.child("invoices").info("Invoice sent");
+}
+
+charge(500); // nothing yet: logging is not configured
+Logger.configure({ level: "debug", format: "json" });
+charge(500);
+```
+
+```text title="Output"
+{"timestamp":"2026-…","level":"DEBUG","category":["billing"],"message":"Charging 500","cents":500}
+{"timestamp":"2026-…","level":"INFO","category":["billing","invoices"],"message":"Invoice sent"}
+```
+
+A logger from `get` writes nothing until the application calls `configure`. That is what makes it safe in a library: the library logs freely, and the application decides whether anything is shown. A library must never call `configure` itself.
+
+## Keep secrets out
+
+Three tools, from widest to narrowest:
+
+- `redact` in `configure` masks values by field name, at any depth, before any output sees them.
+- `Redactable` lets one of your types choose what it logs, so a field added to the class later does not leak.
+- `Redacted` wraps one secret you hold, such as an API key.
+
+```ts twoslash
+import { Logger, Redactable, Redacted } from "@d4ario0/stdx";
+
+class User implements Redactable.Redactable {
+  id = "u1";
+  email = "a@example.com";
+  password = "hunter2";
+  [Redactable.symbol]() {
+    return { id: this.id };
+  }
+}
+
+const apiKey = Redacted.make("sk-123", { label: "api" });
+Logger.info("Signed in", { user: new User(), apiKey });
+Redacted.value(apiKey); // "sk-123", for the code that needs it
+```
+
+```text title="Output"
+2026-… [INFO] Signed in {"user":{"id":"u1"},"apiKey":"REDACTED:api"}
+```
+
+A `Redactable` method that throws, or never settles on a plain value, logs `[Redacted]`, never the original. A `{password}` placeholder in a message is filled in before masking, so keep secrets in fields, not in message text.
+
+<Callout type="warn">
+  Redaction reduces accidental leaks. It does not stop code that can call `Redacted.value`.
+</Callout>
+
+## Your own output and tests
+
+`sink` replaces the console with your own function, or a list of them. `Logger.make` builds an independent logger that `configure` does not touch, which is what tests want:
+
+```ts twoslash
+import { Console, Log, Logger } from "@d4ario0/stdx";
+
+const sink = Log.Sink.memory();
+const log = Logger.make({ level: "debug", sink });
+
+log.debug("Cache miss for {key}", { key: "user:1" });
+Console.log(sink.records[0]?.message, sink.records[0]?.fields);
+```
+
+```text title="Output"
+Cache miss for user:1 { key: 'user:1' }
+```
+
+A library can also accept a `Logger` from the application: it is an interface, so a test can pass any object with the level methods. `Log.Sink` has file and batched sinks, and `Log.Formatter` turns a record into text if you write your own. A sink that throws is a defect and causes a `Panic`.
+
+On Cloudflare Workers, log objects rather than JSON text. Workers Logs indexes the keys of an object passed to the console, while `format: "json"` writes a string that stays message text. `Formatter.structured` returns the object, and the console sink passes it on unchanged:
+
+```ts twoslash
+import { Log, Logger } from "@d4ario0/stdx";
+
+Logger.configure({ sink: Log.Sink.console({ formatter: Log.Formatter.structured }) });
+Logger.warn("Slow request", { ms: 250 }); // console.warn({ timestamp, level, message, ms })
+```
+
+## Taking over a library's logs
+
+Many libraries accept a log function. Route it into a named logger, and the library's messages get your level, format and redaction like everything else. [Better Auth](https://better-auth.com/docs/reference/options#logger), for example, calls `logger.log(level, message, ...args)` with lowercase levels:
+
+```ts twoslash
+import { betterAuth } from "better-auth";
+import { Logger } from "@d4ario0/stdx";
+
+const log = Logger.get("better-auth");
+
+export const auth = betterAuth({
+  logger: {
+    level: "debug", // pass everything on and let Logger.configure decide
+    log: (level, message, ...args) =>
+      log.log(level, message.replace("[better-auth] ", ""), args.length ? { args } : undefined),
+  },
+});
+```
+
+```text title="Output"
+2026-… [WARN] [better-auth] Base URL is not set. Set the baseURL option or BETTER_AUTH_URL env, …
+2026-… [DEBUG] [better-auth] Schema validation is not available for adapter "memory". Skipping …
+```
+
+The level names are the same as ours, so they pass straight through. The `replace` drops the prefix Better Auth adds to some messages, since the category already says it. Extra arguments, such as an error, go in an `args` field.
+
+[Drizzle](https://orm.drizzle.team/docs/goodies#logging) takes a `logger` object with one method, `logQuery(query, params)`. Pass it a small object that writes to a named logger:
+
+```ts twoslash
+import { eq } from "drizzle-orm";
+import type { Logger as DrizzleLogger } from "drizzle-orm/logger";
+import { drizzle } from "drizzle-orm/sqlite-proxy";
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { Logger } from "@d4ario0/stdx";
+
+const log = Logger.get("db");
+
+const queries: DrizzleLogger = {
+  logQuery(query, params) {
+    log.debug(query, { params });
+  },
+};
+
+const users = sqliteTable("users", { id: integer("id").primaryKey(), email: text("email") });
+
+// sqlite-proxy hands each query to this function instead of a database, which keeps the sample
+// runnable. Every Drizzle driver takes the same `logger` option.
+const db = drizzle(async () => ({ rows: [] }), { logger: queries });
+
+Logger.configure({ level: "debug" });
+await db.select().from(users).where(eq(users.email, "ada@example.com"));
+await db.insert(users).values({ email: "bob@example.com" });
+```
+
+```text title="Output"
+2026-… [DEBUG] [db] select "id", "email" from "users" where "users"."email" = ? {"params":["ada@example.com"]}
+2026-… [DEBUG] [db] insert into "users" ("id", "email") values (null, ?) {"params":["bob@example.com"]}
+```
+
+Queries are logged at `debug`, so production at `info` skips them without a check in your code. The parameters are values, not named fields, so `redact` cannot mask them: if they can hold passwords or tokens, leave `params` out or log them at `trace`. The query is the message, so a `{params}` inside the SQL text would be filled in. Other braces are left alone.
+
+## Reference
+
+[`Logger`](/docs/reference/logging/Logger), [`Sink`](/docs/reference/logging/Sink), [`Formatter`](/docs/reference/logging/Formatter), [`Redacted`](/docs/reference/logging/Redacted), [`Redactable`](/docs/reference/logging/Redactable)

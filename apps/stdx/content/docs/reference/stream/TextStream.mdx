@@ -1,0 +1,100 @@
+---
+title: "TextStream"
+description: "Turn byte streams into lines."
+---
+
+Turn byte streams into lines. `decode` converts UTF-8 chunks into text and `lines` splits text into
+lines, both correctly across chunk boundaries, even in the middle of a multi-byte character or a line. The
+source can be an array, an async iterable or a `ReadableStream` such as `response.body`. Invalid UTF-8 is a
+`TextStream.DecodeError`, not a replacement character.
+
+Both functions yield `Result`s, and a stream ends after its first `Err`. Combine them with `AsyncIter` to map,
+batch or collect lines.
+
+## Import
+
+```ts
+import { TextStream } from "@d4ario0/stdx";
+// or from the subpath
+import * as TextStream from "@d4ario0/stdx/Stream/TextStream";
+```
+
+## Example
+
+```ts twoslash
+import { AsyncIter, TextStream, Utf8 } from "@d4ario0/stdx";
+
+const chunks = [Utf8.encode("one\nt"), Utf8.encode("wo")];
+const lines = TextStream.lines(TextStream.decode(chunks));
+await AsyncIter.collectResult(lines); // Ok(["one", "two"])
+```
+
+## Functions
+
+### `decode`
+
+```ts
+function decode(chunks: Source<Uint8Array>): AsyncGenerator<Result<string, DecodeError>, void, undefined>
+```
+
+Decode UTF-8 chunks to strings. Multi-byte characters split across chunks are handled, and
+invalid or truncated UTF-8 is a `DecodeError` (never silently replaced). A leading BOM is
+dropped. The stream ends after the first `Err`.
+
+| Parameter | Description |
+| --- | --- |
+| `chunks` | Byte chunks of any size (a `ReadableStream\<Uint8Array>`, a file stream, an array). |
+
+**Example**
+
+```ts twoslash
+import { Utf8, AsyncIter, TextStream } from "@d4ario0/stdx";
+// ---cut---
+const bytes = Utf8.encode("héllo");
+const parts = [bytes.slice(0, 2), bytes.slice(2)]; // cuts "é" in half
+(await AsyncIter.collectResult(TextStream.decode(parts))).getOrThrow().join("");
+```
+
+### `lines`
+
+```ts
+function lines<E>(v: Source<Result<string, E>>): AsyncGenerator<Result<string, E>, void, undefined>
+```
+
+Split text into lines on `\n`, `\r\n` or `\r`, across chunk boundaries (a `\r` at the end of a
+chunk waits for the next one to see whether a `\n` follows). The last line is emitted without a
+terminator; input ending in a terminator does not produce an extra empty line. On `Err`, the
+partial line is dropped and the `Err` is yielded.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream of text chunks, typically from `decode`. For plain strings, lift them first with `AsyncIter.ok`. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter, TextStream } from "@d4ario0/stdx";
+// ---cut---
+const out = await AsyncIter.collectResult(TextStream.lines(AsyncIter.ok(["a\nb", "c\n"])));
+out.getOrThrow(); // ["a", "bc"]
+```
+
+## Classes
+
+### `DecodeError`
+
+```ts
+class DecodeError extends TaggedError("TextStream.DecodeError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"TextStream.DecodeError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+A chunk was not valid UTF-8, or the input ended in the middle of a character.

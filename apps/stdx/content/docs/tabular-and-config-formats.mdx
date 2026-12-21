@@ -1,0 +1,42 @@
+---
+title: Data Formats at a Glance
+description: Pick the module for CSV, JSON, TOML, YAML, XML and PNG, and see how each reports failure.
+---
+
+Every parser returns a `Result` and every writer returns one too, because a value can be unserializable. Pick the module for your format:
+
+| Format | Module | Recipe |
+|---|---|---|
+| JSON | `Json` | [Validating input](/docs/validating-input) |
+| CSV | `Csv` | [Reading and writing CSV](/docs/csv) |
+| XML | `Xml` | [Reading and writing XML](/docs/xml) |
+| TOML | `Toml` | below |
+| YAML | `Yaml` | below |
+| PNG | `Png` | [`Png` reference](/docs/reference/encoding/Png) |
+| UTF-8, UTF-16 | `Utf8`, `Utf16` | [Encoding bytes and text](/docs/encoding-bytes) |
+
+## JSON
+
+```ts twoslash
+import { Json } from "@d4ario0/stdx";
+
+Json.parse("{ nope"); // Err(JsonError)
+Json.stringify({ port: 8080 }); // Ok('{"port":8080}')
+```
+
+To validate the shape too, see [Validating input](/docs/validating-input).
+
+## TOML and YAML
+
+`parse` returns a `Result`, and `stringify` writes text back:
+
+```ts twoslash
+import { Toml, Yaml } from "@d4ario0/stdx";
+
+const toml = Toml.parse('name = "std"\nport = 8080');
+const yaml = Yaml.parse("name: std\nport: 8080");
+```
+
+## Reference
+
+[`Json`](/docs/reference/encoding/Json), [`Csv`](/docs/reference/encoding/Csv), [`Xml`](/docs/reference/encoding/Xml), [`Toml`](/docs/reference/encoding/Toml), [`Yaml`](/docs/reference/encoding/Yaml), [`Png`](/docs/reference/encoding/Png)

@@ -1,0 +1,253 @@
+---
+title: Making HTTP Requests
+description: Fetch JSON with typed failures, validate responses, define named routes and handle cookies.
+---
+
+Use these recipes to call HTTP APIs, read request bodies and handle cookies without `try`/`catch`.
+
+Two layers sit on the native `fetch`. Both return an `AsyncResult` with a distinct error for each problem: network failure, cancellation, timeout, a bad URL, an error status or invalid JSON. Await it to get a `Result`, or `yield*` it inside an async `Result.fn` body.
+
+- `Fetch` sends one request. Every HTTP status is `Ok`, the body is never read, and only failures to get a response are errors.
+- `HttpClient.make` builds named routes on a base URL. A route can validate its request body with `input` and its response with `output`, and checks the status for you.
+
+## Send one request
+
+`Fetch` takes the same arguments as `fetch`, plus `params`, `query`, `auth`, `retry` and `timeout`. Compose `HttpStatus.check` to accept only 2xx, and an `HttpBody` reader for the body:
+
+```ts twoslash
+import { Fetch, HttpBody, HttpStatus } from "@d4ario0/stdx";
+import * as z from "zod";
+
+const User = z.object({
+  id: z.number(),
+  name: z.string(),
+});
+
+const result = await Fetch("https://example.com/users/{id}", { params: { id: 1 }, timeout: 5000 })
+  .flatMap(HttpStatus.check)
+  .flatMap(response => HttpBody.decode(User, response));
+
+result.fold(
+  user => console.log(user.name),
+  error => console.error(error._tag, error.message),
+);
+```
+
+A 404 arrives as `HttpStatus.NotFoundError`. Status errors keep the response unread, so you can still read the error body. `HttpBody.text`, `bytes`, `json` and `decode` each read a body once. To read it incrementally, iterate over `HttpBody.stream(response)`; leaving the loop early cancels the download.
+
+The same steps inside a `Result.fn` body:
+
+```ts twoslash
+import { Fetch, HttpBody, HttpStatus, Result } from "@d4ario0/stdx";
+
+const readText = Result.fn("readText")(async function* (url: URL) {
+  const response = yield* Fetch(url, { timeout: 5000 });
+  const ok = yield* HttpStatus.check(response);
+  return yield* HttpBody.text(ok);
+});
+```
+
+`timeout` covers every attempt, the waits between them and reading the body, since the body stream shares the request's signal.
+
+## URL parameters, query, authentication and retries
+
+These options work on `Fetch`, on a client and on a single route or call:
+
+```ts twoslash
+import { Fetch } from "@d4ario0/stdx";
+
+const getToken = async () => "token";
+
+const items = await Fetch("https://api.example.org/v1/projects/{id}/items", {
+  params: { id: "demo" },
+  query: { page: 1, tag: ["red", "blue"] },
+  auth: { type: "bearer", token: getToken },
+  retry: { attempts: 3 },
+  timeout: 5000,
+});
+```
+
+- `params` fills `{name}` placeholders in the path, percent-encoded. A missing, empty, `.` or `..` value, a placeholder in the query or fragment, or an unparseable URL fails with `Fetch.BadUrlError` before anything is sent. Write a literal brace as `%7B` or `%7D`.
+- `query` merges into the URL's query. Arrays repeat the key, `null` removes it, `undefined` leaves it alone, and keys already in the URL are replaced.
+- `auth` is `{ type: "bearer", token }` or `{ type: "basic", username, password }`. A token function runs on every attempt. An `Authorization` header already on the request wins.
+- Retries are off by default. `retry: { attempts }` counts the first request. Delays default to exponential from 250 ms, capped at 30 seconds, with full jitter; set `type` (`"fixed"`, `"linear"`, `"exponential"`), `delay` and `jitter` to change them. By default a network failure or status 408, 429, 500, 502, 503 or 504 retries; `shouldRetry(response)` replaces the status rule. Only GET, HEAD, OPTIONS, PUT and DELETE retry, or any method with an `Idempotency-Key` header, and never a `ReadableStream` body. An invalid policy fails with `Schedule.InvalidPolicy` before any request.
+- `fetch` swaps in another implementation, for a framework or a test.
+
+## Define named routes
+
+`HttpClient.make(baseURL, { routes, ...defaults })` builds a client with one function per route. Build a route with a verb helper (`get`, `post`, `put`, `patch`, `delete`, `head`, `options`, `query`) or with `{ route: HttpClient.path(method, path) }`. `{name}` path segments become required `params` on the call:
+
+```ts twoslash
+import { HttpClient } from "@d4ario0/stdx";
+import * as z from "zod";
+
+const User = z.object({
+  id: z.number(),
+  name: z.string(),
+});
+
+const api = HttpClient.make("https://example.com/api", {
+  headers: { authorization: "Bearer token" },
+  timeout: 5000,
+  retry: { attempts: 3 },
+  routes: {
+    getUser: HttpClient.get("/users/{id}", { output: User }),
+    createUser: HttpClient.post("/users", {
+      input: z.object({ name: z.string() }),
+      output: User,
+      retry: undefined,
+    }),
+    health: { route: HttpClient.path("HEAD", "/health") },
+  },
+});
+
+const user = await api.getUser({ params: { id: 1 } });
+const created = await api.createUser({ body: { name: "Ada" } });
+```
+
+- `input` validates and types `body` before it is sent. It describes the shape only: an object schema for JSON, `z.instanceof(FormData.Native)` for a form.
+- A plain object or array body is sent as JSON with `content-type: application/json` unless you set another. Native bodies such as `FormData`, `Blob` or a string pass through unchanged.
+- `output` as a schema: a non-2xx status is an `HttpStatus` error, otherwise the JSON body is read and validated.
+- `output` as a callback `(response) => Result | AsyncResult` gets the response whatever its status and decides. The call returns its value and errors. Use `HttpStatus.check` inside it when the status matters.
+- Without `output`, the call returns the unread `Response` after the same status check.
+- Options apply in order client, route, call, and later ones win. `headers` and `query` merge per key. Other options replace the earlier value whole, so `retry: undefined` on a route turns the client's retry off.
+
+An `output` callback reads formats other than JSON:
+
+```ts twoslash
+import { HttpBody, HttpClient, HttpStatus, Result } from "@d4ario0/stdx";
+
+const pages = HttpClient.make("https://example.com", {
+  routes: {
+    home: HttpClient.get("/", {
+      output: response =>
+        Result.gen(async function* () {
+          const ok = yield* HttpStatus.check(response);
+          return yield* HttpBody.text(ok);
+        }),
+    }),
+  },
+});
+
+const html = await pages.home();
+```
+
+## Abort requests
+
+Pass a standard `AbortSignal`. Aborting stops the request, any retries and the wait between them, and the result is an `AbortError`. If `timeout` fires first, it is a `TimeoutError` instead:
+
+```ts twoslash
+import { Fetch } from "@d4ario0/stdx";
+
+const controller = new AbortController();
+const pending = Fetch("https://example.com/slow", { signal: controller.signal });
+controller.abort();
+
+const result = await pending;
+if (!result.ok) console.log(result.error._tag);
+```
+
+A client from `HttpClient.make` takes a `signal` too. One controller then aborts every call of that client, in flight or not yet made. A `signal` passed to a route or a single call is combined with it, so any of them aborts that call:
+
+```ts twoslash
+import { HttpClient } from "@d4ario0/stdx";
+
+const shutdown = new AbortController();
+
+const api = HttpClient.make("https://api.example.com", {
+  signal: shutdown.signal,
+  routes: { ping: HttpClient.get("/ping") },
+});
+
+const own = new AbortController();
+const call = api.ping({ signal: own.signal }); // aborts if `own` or `shutdown` aborts
+
+shutdown.abort(); // every pending and later call of `api` fails with AbortError
+```
+
+## Check a Content-Type
+
+Use `MediaType` constants with native headers and framework response builders. The helpers inspect a single Content-Type value and leave the body unread:
+
+```ts twoslash
+import { MediaType } from "@d4ario0/stdx";
+
+const headers = new Headers({ "Content-Type": MediaType.xml });
+const contentType = headers.get("content-type");
+MediaType.isXml(contentType); // true
+MediaType.isJson("application/problem+json"); // true
+MediaType.parse("text/csv; charset=UTF-8").getOrThrow().parameters.charset; // "UTF-8"
+```
+
+Missing or malformed values return `Err(MediaType.ParseError)` from `parse` and `false` from the predicates. For XML, read the body with `HttpBody.text` and pass the resulting string to [`Xml.parse`](/docs/xml).
+
+## Send and read forms
+
+Pass a native form as the request body. Fetch sets the multipart boundary, so leave the Content-Type header unset:
+
+```ts twoslash
+import { Fetch, FormData } from "@d4ario0/stdx";
+
+function upload(files: File[]) {
+  const body = FormData.fromRecord({ title: "Notes", attachment: files });
+  return Fetch("/uploads", { method: "POST", body });
+}
+```
+
+On the server, read the body once with `HttpBody.formData(request)`. After checking the result, use `FormData.getString(form, "title")` and `FormData.getFiles(form, "attachment")`. The single-value getters return the first matching type or `undefined`.
+
+`FormData.decode(schema, form)` and `decodeAsync` validate the same grouped fields as `toRecord`. Each present key holds an array, even for one value. `set`, `append` and `remove` return copies. `merge` concatenates forms in order and keeps duplicate names.
+
+## Read and write cookies
+
+A `CookieJar` reads the incoming `Cookie` header and records the cookies you set or delete. `applyTo(headers)` then validates every change and appends one `Set-Cookie` header per cookie, so you never build header strings. The jar is per request and keeps nothing between requests.
+
+| Task | Call |
+| --- | --- |
+| Read one or all incoming cookies | `jar.get(name)`, `jar.getAll()` |
+| Set a cookie | `jar.set(name, value, options?)` |
+| Expire a cookie | `jar.delete(name, options?)` |
+| Write the response headers | `jar.applyTo(headers)` |
+
+### Read a preference
+
+`CookieJar.fromRequest(request)` reads the `Cookie` header. A missing cookie returns `undefined`, so `??` supplies a default, while a cookie set to an empty string is kept. If a name appears twice, the first value wins. Values are percent-decoded:
+
+```ts twoslash
+import { Cookies } from "@d4ario0/stdx";
+
+function readTheme(request: Request) {
+  return Cookies.CookieJar.fromRequest(request).get("theme") ?? "light";
+}
+```
+
+If your runtime gives you the header as a string, use `CookieJar.fromHeader(header)`, which also accepts `null`.
+
+### Set and expire cookies in one response
+
+This handler saves a theme for one hour and clears an outdated cookie. Reads see the jar's own changes, and the last change for a name wins. `applyTo` returns a `Result`: on a bad name, value or attribute it appends nothing and `error.reason._tag` names the problem:
+
+```ts twoslash
+import { Cookies } from "@d4ario0/stdx";
+
+function saveTheme(request: Request, theme: "dark" | "light") {
+  const jar = Cookies.CookieJar.fromRequest(request);
+  const scope = { path: "/" };
+  jar.set("theme", theme, { ...scope, maxAge: 3600, sameSite: "lax" });
+  jar.delete("oldTheme", scope);
+
+  const headers = new Headers();
+  return jar.applyTo(headers).fold(
+    () => new Response(null, { status: 204, headers }),
+    error => new Response(`Could not save theme: ${error.reason._tag}`, { status: 500 }),
+  );
+}
+```
+
+### Use a framework's cookies
+
+Frameworks already own request cookies. `CookieJar.make(adapter)` wraps an object with `get`, `set` and `delete` so the same code runs against it.
+
+## Reference
+
+[`Fetch`](/docs/reference/http/Fetch), [`HttpClient`](/docs/reference/http/HttpClient), [`HttpBody`](/docs/reference/http/HttpBody), [`Cookies`](/docs/reference/http/Cookies), [`FormData`](/docs/reference/http/FormData), [`MediaType`](/docs/reference/http/MediaType), [`HttpStatus`](/docs/reference/http/HttpStatus)

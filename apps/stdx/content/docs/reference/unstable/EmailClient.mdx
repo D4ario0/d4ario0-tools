@@ -1,0 +1,292 @@
+---
+title: "EmailClient"
+description: "Send email over callbacks an adapter injects (Cloudflare Email Service, an HTTP provider, SMTP)."
+---
+
+<Callout type="warn" title="Unstable">
+  Not covered by semver: any release may change or remove this module.
+</Callout>
+
+Send email over callbacks an adapter injects (Cloudflare Email Service, an HTTP provider, SMTP).
+Build a client with `EmailClient.make`; every operation validates its messages with
+`EmailMessage.parse`, hands the adapter the normalized result and returns a `Result`.
+
+`send` is the only required callback. `sendBatch`, `schedule` and `cancel` exist on the client
+only when the adapter provides them, and `send` accepts an `idempotencyKey` only when the adapter
+declares `idempotencyKeys: true`, so a client never offers what its provider cannot do.
+Adapters classify provider failures by throwing `EmailRejectedError`, `EmailRateLimitedError`
+or `EmailUnavailableError`; anything else they throw arrives as a plain `Error`.
+`MemoryEmailAdapter` is the in-process reference adapter and provides every capability.
+
+Retries, rate limits and logging compose around the client (`Schedule.retry` with
+`isTransientEmailError`, `RateLimiter`); the client does none of them.
+
+## Import
+
+```ts
+import { EmailClient } from "@d4ario0/stdx/Unstable";
+```
+
+## Example
+
+```ts twoslash
+// A Worker with `"send_email": [{ "name": "EMAIL" }]` in its Wrangler config.
+import type { SendEmail } from "@cloudflare/workers-types";
+import { EmailClient, InvalidEmailAddressError, isTransientEmailError } from "@d4ario0/stdx/Unstable";
+import { EmailAdapterWorkers } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+
+export default {
+  async fetch(request: Request, env: { EMAIL: SendEmail }) {
+    const mail = EmailClient.make("Transactional", EmailAdapterWorkers(env.EMAIL), {
+      from: "Tickets <tickets@example.com>",
+    });
+    const { email } = (await request.json()) as { email: string };
+    const sent = await mail.send({
+      to: email,
+      subject: "Your ticket",
+      text: "See you there.",
+      html: "<p>See you there.</p>",
+    });
+    if (sent.ok) return Response.json({ messageId: sent.value.messageId });
+    if (sent.error instanceof InvalidEmailAddressError) return Response.json({ error: sent.error.message }, { status: 400 });
+    // Rate limits and outages: let the caller retry. Anything else is a bug or a refused message.
+    return new Response(sent.error.message, { status: isTransientEmailError(sent.error) ? 503 : 502 });
+  },
+};
+```
+
+## Interfaces
+
+### `EmailReceipt`
+
+```ts
+interface EmailReceipt
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly messageId` | `string` | The provider's id for the message, for logs, delivery lookups and `cancel`. |
+
+What the provider returned for an accepted message.
+
+### `EmailAdapterOptions`
+
+```ts
+interface EmailAdapterOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly signal?` | `AbortSignal \| undefined` |  |
+| `readonly idempotencyKey?` | `string \| undefined` |  |
+
+What an adapter callback receives besides the message. `signal` is the caller's, passed through
+as is. `idempotencyKey` is set only when the adapter declares `idempotencyKeys: true` and the
+caller gave one.
+
+### `EmailClientDefaults`
+
+```ts
+interface EmailClientDefaults
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly from?` | `string \| EmailAddress \| undefined` |  |
+| `readonly replyTo?` | `string \| EmailAddress \| undefined` |  |
+
+Values applied to every message that omits them.
+
+### `EmailSendOptions`
+
+```ts
+interface EmailSendOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly signal?` | `AbortSignal \| undefined` |  |
+
+Options every client operation accepts. `signal` reaches the adapter unchanged.
+
+### `EmailIdempotentSendOptions`
+
+```ts
+interface EmailIdempotentSendOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly idempotencyKey?` | `string \| undefined` |  |
+| `readonly signal?` | `AbortSignal \| undefined` |  |
+
+Options of a client whose adapter declares `idempotencyKeys: true`. Calls repeated with the same
+key are deduplicated by the provider, so a retry after a timeout cannot send twice. The key's
+lifetime is the provider's (24 hours on Resend).
+
+## Types
+
+### `EmailClientArgs`
+
+```ts
+type EmailClientArgs = {
+  send: SendFn;
+  sendBatch?: SendBatchFn;
+  schedule?: ScheduleFn;
+  cancel?: CancelFn;
+  /** `true` when the provider deduplicates calls by `idempotencyKey`. */
+  idempotencyKeys?: true;
+};
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `send` | `(message: EmailMessage, options: EmailAdapterOptions): Promise<EmailReceipt>` |  |
+| `sendBatch?` | `SendBatchFn \| undefined` |  |
+| `schedule?` | `ScheduleFn \| undefined` |  |
+| `cancel?` | `CancelFn \| undefined` |  |
+| `idempotencyKeys?` | `true \| undefined` | `true` when the provider deduplicates calls by `idempotencyKey`. |
+
+Callbacks an adapter provides. `send` is required; `sendBatch`, `schedule` and `cancel` are
+optional, and `EmailClient.make` removes the matching methods from the client type when
+they are omitted. Set `idempotencyKeys: true` only when the provider deduplicates by key, so
+a retried call with the same key never sends twice.
+
+Callbacks throw `EmailRejectedError`, `EmailRateLimitedError` or `EmailUnavailableError` to
+classify a failure. Build an adapter with `satisfies EmailClientArgs`, not a type annotation:
+the annotation widens away the optional callbacks and the client loses their methods.
+
+**Example**
+
+```ts twoslash
+// A send-only adapter over the Resend SDK (`resend` on npm).
+import { Resend } from "resend";
+import {
+  EmailAddress,
+  EmailClient,
+  EmailRateLimitedError,
+  EmailRejectedError,
+  type EmailClientArgs,
+} from "@d4ario0/stdx/Unstable";
+
+const ResendAdapter = (resend: Resend) =>
+  ({
+    send: async message => {
+      const { data, error } = await resend.emails.send({
+        from: EmailAddress.format(message.from),
+        to: message.to.map(EmailAddress.format),
+        subject: message.subject,
+        // EmailMessage.parse guarantees text, html or both.
+        ...(message.html === undefined ? { text: message.text ?? "" } : { html: message.html, text: message.text }),
+      });
+      if (!error) return { messageId: data.id };
+      const fields = { message: error.message, code: error.name };
+      throw error.statusCode === 429 ? new EmailRateLimitedError(fields) : new EmailRejectedError(fields);
+    },
+  }) satisfies EmailClientArgs;
+
+const mail = EmailClient.make("Mail", ResendAdapter(new Resend("re_123")), { from: "Acme <hi@acme.example>" });
+await mail.send({
+  to: "ada@example.com",
+  subject: "Welcome",
+  text: "Hi Ada",
+});
+```
+
+### `EmailSendInput`
+
+```ts
+type EmailSendInput<D extends EmailClientDefaults = {}> = D extends { from: string | EmailAddress }
+  ? Omit<EmailMessageInput, "from"> & { readonly from?: string | EmailAddress }
+  : EmailMessageInput;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly from?` | `string \| EmailAddress \| undefined` |  |
+| `readonly to?` | `string \| readonly string[] \| undefined` |  |
+| `readonly cc?` | `string \| readonly string[] \| undefined` |  |
+| `readonly bcc?` | `string \| readonly string[] \| undefined` |  |
+| `readonly replyTo?` | `string \| EmailAddress \| undefined` |  |
+| `readonly subject` | `string` |  |
+| `readonly text?` | `string \| undefined` |  |
+| `readonly html?` | `string \| undefined` |  |
+| `readonly headers?` | `Readonly<Record<string, string>> \| undefined` | Extra headers. Names covered by a field above (`From`, `To`, `Subject`, ...) are rejected. |
+| `readonly attachments?` | `readonly EmailAttachmentInput[] \| undefined` |  |
+
+The message the client accepts: `from` turns optional when the client has a default one.
+
+### `EmailClient`
+
+```ts
+type EmailClient<
+  Tag extends string = string,
+  A extends EmailClientArgs = EmailClientArgs,
+  D extends EmailClientDefaults = {},
+> = Core<Tag, A, D> &
+  (A extends { sendBatch: SendBatchFn }
+    ? {
+        /**
+         * Validate every message, then send them all or none. An invalid message fails the whole
+         * call before the adapter runs; its error names it as `messages[i]`. An empty list
+         * succeeds without calling the adapter.
+         */
+        sendBatch(
+          messages: readonly EmailSendInput<D>[],
+          options?: Options<A>,
+        ): AsyncResult<readonly EmailReceipt[], InvalidInput | Failure>;
+      }
+    : {}) &
+  (A extends { schedule: ScheduleFn }
+    ? {
+        /** Validate a message and have the provider deliver it at `at`. */
+        schedule(
+          message: EmailSendInput<D>,
+          at: Temporal.Instant,
+          options?: Options<A>,
+        ): AsyncResult<EmailReceipt, InvalidInput | Failure>;
+      }
+    : {}) &
+  (A extends { cancel: CancelFn }
+    ? {
+        /** Stop a scheduled message by the `messageId` of its receipt. */
+        cancel(messageId: string, options?: EmailSendOptions): AsyncResult<void, Failure>;
+      }
+    : {});
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly _tag` | `Tag` |  |
+| `send` | `(message: EmailSendInput<D>, options?: Options<A> \| undefined): AsyncResult<EmailReceipt, InvalidInput \| Failure>` | Validate and send one message. |
+
+The client returned by `EmailClient.make`, typed by its tag, the adapter args and the defaults.
+Build a client from a tag, adapter callbacks and optional defaults. The tag becomes `_tag`, so
+distinct clients have distinct types. An invalid message never reaches the adapter.
+
+**Example**
+
+```ts twoslash
+import type { SendEmail } from "@cloudflare/workers-types";
+import { EmailClient } from "@d4ario0/stdx/Unstable";
+import { EmailAdapterWorkers } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+
+declare const env: { EMAIL: SendEmail };
+
+// The binding only sends: this client has no sendBatch, schedule or cancel, and no
+// idempotencyKey option. Without defaults every message names its sender.
+const mail = EmailClient.make("Mail", EmailAdapterWorkers(env.EMAIL));
+await mail.send({
+  from: "Billing <billing@example.com>",
+  to: ["ada@example.com", "Bob <bob@example.com>"],
+  subject: "Invoice 1042",
+  text: "Attached.",
+  attachments: [
+    {
+      filename: "invoice-1042.pdf",
+      content: new Uint8Array([37, 80, 68, 70]),
+      contentType: "application/pdf",
+    },
+  ],
+});
+```

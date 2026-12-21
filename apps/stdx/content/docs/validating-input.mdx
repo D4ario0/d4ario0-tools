@@ -1,0 +1,49 @@
+---
+title: Validating Input
+description: Check unknown data against any Standard Schema validator and get a Result.
+---
+
+`Schema.parse` accepts a validator from any library that implements [Standard Schema](https://standardschema.dev), such as Zod, Valibot or ArkType:
+
+```ts twoslash
+import { Schema } from "@d4ario0/stdx";
+import * as z from "zod";
+
+const User = z.object({ name: z.string(), age: z.number().int() });
+
+const result = Schema.parse(User, { name: "Ada", age: 36 });
+if (result.ok) console.log(result.value.name);
+else console.log(result.error._tag);
+```
+
+An invalid value fails with a `SchemaError` that keeps the validator's issues.
+
+## Validators that return a promise
+
+Use `parseAsync`. Exceptions and rejections from the validator become a `ValidatorError`:
+
+```ts twoslash
+import { Schema } from "@d4ario0/stdx";
+import * as z from "zod";
+
+const result = await Schema.parseAsync(z.string(), 42);
+```
+
+## JSON text
+
+`Json.decode` parses and validates in one step. Invalid JSON and a wrong shape are different errors:
+
+```ts twoslash
+import { Json } from "@d4ario0/stdx";
+import * as z from "zod";
+
+const Config = z.object({ port: z.number().int() });
+
+const ok = Json.decode(Config, '{"port":8080}'); // Ok({ port: 8080 })
+const wrongShape = Json.decode(Config, '{"port":"x"}'); // Err(SchemaError)
+const broken = Json.decode(Config, "{ nope"); // Err(JsonError)
+```
+
+## Reference
+
+[`Schema`](/docs/reference/core/Schema), [`Json`](/docs/reference/encoding/Json)

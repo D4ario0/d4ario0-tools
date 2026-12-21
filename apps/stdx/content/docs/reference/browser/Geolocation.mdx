@@ -1,0 +1,119 @@
+---
+title: "Geolocation"
+description: "The Geolocation API (`navigator.geolocation`) with failures as values."
+---
+
+The Geolocation API (`navigator.geolocation`) with failures as values.
+
+Browsers expose it only in secure contexts and ask the user before the first fix. Without a
+`timeout` option the browser may wait forever, so pass one for anything user-facing.
+
+## Import
+
+```ts
+import { Geolocation } from "@d4ario0/stdx/Runtime/Browser";
+```
+
+## Example
+
+```ts twoslash
+import { Geolocation } from "@d4ario0/stdx/Runtime/Browser";
+
+const here = await Geolocation.current({ timeout: 10_000 });
+if (here.ok) console.log(here.value.coords.latitude, here.value.coords.longitude);
+
+const position = Geolocation.watch({ enableHighAccuracy: true }); // Svelte: {$position}
+const stop = position.subscribe(r => r?.ok && console.log(r.value.coords)); // starts watchPosition
+stop(); // last subscriber gone: clearWatch
+```
+
+## Functions
+
+### `current`
+
+```ts
+function current(options?: PositionOptions | undefined): AsyncResult<GeolocationPosition, GeolocationError>
+```
+
+Get one position fix.
+
+### `watch`
+
+```ts
+function watch(options?: PositionOptions): Ref.ReadonlyRef<Result<GeolocationPosition, GeolocationError> | undefined>
+```
+
+Watch the position as a ref: `undefined` until the first fix, then the latest fix or error.
+`watchPosition` runs only while the ref has subscribers; the last unsubscribe clears it, so
+Svelte's `$position` and React's `useSyncExternalStore(ref.subscribe, ref.get)` clean up on
+unmount. Errors update the ref without ending the watch.
+
+## Classes
+
+### `Unsupported`
+
+```ts
+class Unsupported extends TaggedError("Geolocation.Unsupported")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Geolocation.Unsupported"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+`navigator.geolocation` is missing: an insecure context, a non-browser runtime or an old browser.
+
+### `PermissionDenied`
+
+```ts
+class PermissionDenied extends TaggedError("Geolocation.PermissionDenied")<{
+  message: string;
+}>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Geolocation.PermissionDenied"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The user or a permissions policy refused location access.
+
+### `PositionUnavailable`
+
+```ts
+class PositionUnavailable extends TaggedError("Geolocation.PositionUnavailable")<{
+  message: string;
+}>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Geolocation.PositionUnavailable"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The device could not determine a position.
+
+### `Timeout`
+
+```ts
+class Timeout extends TaggedError("Geolocation.Timeout")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Geolocation.Timeout"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+No position arrived within the `timeout` option.
+
+## Types
+
+### `GeolocationError`
+
+```ts
+type GeolocationError = Unsupported | PermissionDenied | PositionUnavailable | Timeout;
+```

@@ -1,0 +1,128 @@
+---
+title: "NodeCrypto.Cipher"
+description: "Block and authenticated ciphers on `node:crypto`: AES-CBC (PKCS#7 padding) and AES-GCM or ChaCha20-Poly1305 AEAD."
+---
+
+Block and authenticated ciphers on `node:crypto`: AES-CBC (PKCS#7 padding) and AES-GCM or
+ChaCha20-Poly1305 AEAD. The AEAD output is `{ iv, ciphertext }` with the tag appended, the same
+shape as `Crypto.Aead`, so either side can open what the other sealed with the same key bytes.
+
+## Import
+
+```ts
+import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+```
+
+## Example
+
+```ts twoslash
+import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+
+const key = NodeCrypto.SecureRandom.randomBytes(32).getOrThrow();
+const sealed = NodeCrypto.Cipher.aead("AES-GCM", key).seal("secret");
+```
+
+## Functions
+
+### `hasTripleDes`
+
+```ts
+function hasTripleDes(): boolean
+```
+
+Whether this Node build has the Triple DES ciphers. Workers with `nodejs_compat` and OpenSSL builds
+without legacy ciphers may not.
+
+### `aead`
+
+```ts
+function aead(algorithm: AeadAlgorithm, key: Uint8Array): { seal: (data: Input, options?: { additionalData?: Input; }) => Result<{ iv: Uint8Array<ArrayBuffer>; ciphertext: Uint8Array<ArrayBuffer>; }, CryptoError>; open: (sealed: Sealed, options?: { additionalData?: Input; }) => Result<Uint8Array<ArrayBuffer>, CryptoError>; }
+```
+
+Create an authenticated cipher. AES-GCM accepts 16, 24 or 32 bytes; ChaCha20-Poly1305 requires 32.
+Each `seal` draws a fresh 12-byte IV.
+
+**Returns** A cipher whose `seal` and `open` operations report invalid key lengths as `InvalidKey`.
+
+## Interfaces
+
+### `Sealed`
+
+```ts
+interface Sealed
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly iv` | `Uint8Array<ArrayBufferLike>` |  |
+| `readonly ciphertext` | `Uint8Array<ArrayBufferLike>` |  |
+
+A nonce and a ciphertext with the 16-byte tag appended.
+
+### `Cbc`
+
+```ts
+interface Cbc
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `encrypt` | `(key: Uint8Array, iv: Uint8Array, data: Input): Result<Uint8Array<ArrayBuffer>, CryptoError>` |  |
+| `decrypt` | `(key: Uint8Array, iv: Uint8Array, data: Uint8Array): Result<Uint8Array<ArrayBuffer>, CryptoError>` |  |
+
+Encrypt and decrypt with a CBC-mode block cipher.
+
+## Types
+
+### `AeadAlgorithm`
+
+```ts
+type AeadAlgorithm = "AES-GCM" | "ChaCha20-Poly1305";
+```
+
+Authenticated cipher names.
+
+## Constants
+
+### `aesCbc`
+
+```ts
+const aesCbc: Cbc
+```
+
+#### `aesCbc.encrypt`
+
+```ts
+aesCbc.encrypt(key: Uint8Array, iv: Uint8Array, data: Input): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+#### `aesCbc.decrypt`
+
+```ts
+aesCbc.decrypt(key: Uint8Array, iv: Uint8Array, data: Uint8Array): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+AES-CBC with a 16, 24 or 32 byte key and a 16 byte IV. Unauthenticated: add a MAC.
+
+### `tripleDesCbc`
+
+```ts
+const tripleDesCbc: Cbc
+```
+
+#### `tripleDesCbc.encrypt`
+
+```ts
+tripleDesCbc.encrypt(key: Uint8Array, iv: Uint8Array, data: Input): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+#### `tripleDesCbc.decrypt`
+
+```ts
+tripleDesCbc.decrypt(key: Uint8Array, iv: Uint8Array, data: Uint8Array): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Triple DES in CBC mode (PKCS#7 padding) with a 16 byte (two-key) or 24 byte (three-key) key and an
+8 byte IV. Legacy: it exists for old PKCS#12 and PKCS#8 files. Unauthenticated, and not available on
+every OpenSSL build; check `hasTripleDes`. Without support the operations fail with
+`UnsupportedAlgorithm`.

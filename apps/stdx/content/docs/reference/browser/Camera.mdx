@@ -1,0 +1,168 @@
+---
+title: "Camera"
+description: "Open a camera into a `<video>` element with failures as values."
+---
+
+Open a camera into a `<video>` element with failures as values. Pair it with `Reader` or
+`Scanner` from `@d4ario0/barcode/Runtime/Browser` to read codes, and with `Permissions.watch("camera")` to
+show UI before the browser prompt.
+
+Browsers expose cameras only in secure contexts (HTTPS or localhost); on iOS Safari plain
+`http:` and `file:` never work.
+
+## Import
+
+```ts
+import { Camera } from "@d4ario0/stdx/Runtime/Browser";
+```
+
+## Example
+
+```ts twoslash
+import { Camera } from "@d4ario0/stdx/Runtime/Browser";
+
+async function scan(video: HTMLVideoElement) {
+  const camera = await Camera.start(video, { facing: "environment" });
+  if (!camera.ok) return console.warn(camera.error.message);
+  // ...
+  camera.value.stop();
+}
+```
+
+## Functions
+
+### `start`
+
+```ts
+function start(video: HTMLVideoElement, options?: StartOptions | undefined): AsyncResult<Running, CameraError>
+```
+
+Open a camera and play it in `video` (muted, inline, as iOS requires for autoplay).
+A stale `deviceId` or an unmet constraint falls back to `facing`, then to any camera; permission
+and in-use errors fail at once.
+
+### `devices`
+
+```ts
+function devices(): AsyncResult<MediaDeviceInfo[], Unsupported | PermissionDenied | NoCamera | InUse | Failed>
+```
+
+List cameras. Labels are empty until the user has granted camera access once.
+
+## Classes
+
+### `Unsupported`
+
+```ts
+class Unsupported extends TaggedError("Camera.Unsupported")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Camera.Unsupported"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+`navigator.mediaDevices` is missing: an insecure context, a non-browser runtime or an old browser.
+
+### `PermissionDenied`
+
+```ts
+class PermissionDenied extends TaggedError("Camera.PermissionDenied")<{
+  message: string;
+  cause: unknown;
+}>
+new (props: { message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Camera.PermissionDenied"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The user or a permissions policy refused camera access (`NotAllowedError`, `SecurityError`).
+
+### `NoCamera`
+
+```ts
+class NoCamera extends TaggedError("Camera.NoCamera")<{ message: string; cause: unknown }>
+new (props: { message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Camera.NoCamera"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+No camera matches: none attached, or none with the requested `deviceId` (`NotFoundError`,
+`OverconstrainedError`).
+
+### `InUse`
+
+```ts
+class InUse extends TaggedError("Camera.InUse")<{ message: string; cause: unknown }>
+new (props: { message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Camera.InUse"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The camera exists but could not start, usually because another app holds it (`NotReadableError`).
+
+### `Failed`
+
+```ts
+class Failed extends TaggedError("Camera.Failed")<{ message: string; cause: unknown }>
+new (props: { message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Camera.Failed"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+Any other failure, including `video.play()` rejecting.
+
+## Interfaces
+
+### `StartOptions`
+
+```ts
+interface StartOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly facing?` | `"environment" \| "user" \| undefined` | Preferred camera: `environment` (rear, default) for scanning, `user` for the selfie camera. |
+| `readonly deviceId?` | `string \| undefined` | A specific camera from `devices`. Overrides `facing`. |
+| `readonly width?` | `number \| undefined` | Preferred resolution. Defaults to 1280x720, enough for scanning without wasting CPU. |
+| `readonly height?` | `number \| undefined` |  |
+
+Options for `start`.
+
+### `Running`
+
+```ts
+interface Running
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly stream` | `MediaStream` |  |
+| `stop` | `(): void` | Stop every track and detach the stream from the video. Safe to call twice. |
+
+A running camera.
+
+## Types
+
+### `CameraError`
+
+```ts
+type CameraError = Unsupported | PermissionDenied | NoCamera | InUse | Failed;
+```

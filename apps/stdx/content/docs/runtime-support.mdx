@@ -1,0 +1,23 @@
+---
+title: Runtime Support
+description: Supported Node, Workers, browser and Deno versions, and how Temporal is chosen.
+---
+
+| Runtime | Supported | Temporal |
+|---|---|---|
+| Node.js | 22 and later | Native where Node ships it (Node 26 does), polyfilled before that |
+| Cloudflare Workers | Compatibility date `2026-12-01` or later recommended | Native from `2026-12-01` (or with the `temporal` flag); earlier dates fall back to the polyfill |
+| Chrome and Edge | 122 and later | Native from 144 |
+| Firefox | 131 and later | Native from 139 |
+| Safari and iOS Safari | 18.4 and later | Native from Safari 27.3; polyfilled on iOS Safari |
+| Deno | 1.39 and later (not tested) | Native where Deno ships it |
+
+The minimums come from the newest built-ins `@d4ario0/stdx` calls without a fallback: iterator helpers (`Iterator.from`, `.take`, `.map`), `Object.groupBy`, `String.prototype.isWellFormed` and `AbortSignal.any`. Base64 and hex use the native `Uint8Array` methods when present and fall back otherwise.
+
+The full test suite runs on Node 26 and Node 22. A smaller set runs inside workerd (through miniflare) on compatibility dates `2026-12-01` and `2025-01-01`: Temporal selection, the storage and rate-limit adapters, Durable Objects and logging. Browser and Deno minimums come from MDN's compatibility data and are not exercised in CI.
+
+## Temporal
+
+`Temporal` from `@d4ario0/stdx` is the runtime's own `globalThis.Temporal` when it exists, and the bundled temporal-polyfill otherwise. Your code imports the same `Temporal` everywhere.
+
+The choice happens at runtime, so bundles always include the polyfill (about 250 KB unminified) even on targets that never use it. A build-time switch is not safe: Cloudflare Workers enables native Temporal per compatibility date, not per runtime version, so a bundler cannot know whether a Worker has it.

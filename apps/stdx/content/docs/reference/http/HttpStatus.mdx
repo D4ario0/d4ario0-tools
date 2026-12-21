@@ -1,0 +1,576 @@
+---
+title: "HttpStatus"
+description: "Use named HTTP status codes and convert responses to tagged errors for matching by `_tag`."
+---
+
+Use named HTTP status codes and convert responses to tagged errors for matching
+by `_tag`. `fromResponse` creates an error even for a 2xx status; use
+`check` to pass successful responses through.
+
+## Import
+
+```ts
+import { HttpStatus } from "@d4ario0/stdx";
+// or from the subpath
+import * as HttpStatus from "@d4ario0/stdx/Http/HttpStatus";
+```
+
+## Example
+
+```ts twoslash
+import { HttpStatus } from "@d4ario0/stdx";
+
+const err = HttpStatus.fromResponse(new Response(null, { status: 404 }));
+const handled = err._tag === "HttpStatus.NotFoundError" ? "missing" : err;
+```
+
+## Functions
+
+### `fromResponse`
+
+```ts
+function fromResponse(response: Response): ResponseError
+```
+
+Build the tagged error for a response's status: a specific class for 400, 401, 403, 404, 409, 422,
+429, 502, 503 and 504, otherwise `StatusError`. The response is kept unread. This does not check
+whether the status is an error: use `check` for that.
+
+| Parameter | Description |
+| --- | --- |
+| `response` | The response to describe. |
+
+**Returns** The error carrying that response.
+
+**Example**
+
+```ts twoslash
+import { HttpStatus } from "@d4ario0/stdx";
+// ---cut---
+const err = HttpStatus.fromResponse(new Response(null, { status: 429 }));
+if (err._tag === "HttpStatus.TooManyRequestsError") err.response.headers.get("retry-after");
+```
+
+### `check`
+
+```ts
+function check(response: Response): Result<Response, ResponseError>
+```
+
+Pass a 2xx response through, or fail with its `ResponseError`. Neither path reads the body.
+
+**Example**
+
+```ts twoslash
+import { HttpStatus } from "@d4ario0/stdx";
+// ---cut---
+const res = HttpStatus.check(new Response(null, { status: 404 }));
+if (!res.ok) console.log(res.error._tag); // "HttpStatus.NotFoundError"
+```
+
+## Classes
+
+### `BadRequestError`
+
+```ts
+class BadRequestError extends TaggedError("HttpStatus.BadRequestError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.BadRequestError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `400` | The status code, 400. |
+| `response` | `Response` | The unread response. |
+
+The server rejected the request as malformed (400).
+
+### `UnauthorizedError`
+
+```ts
+class UnauthorizedError extends TaggedError("HttpStatus.UnauthorizedError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.UnauthorizedError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `401` | The status code, 401. |
+| `response` | `Response` | The unread response. |
+
+Authentication is missing or invalid (401).
+
+### `ForbiddenError`
+
+```ts
+class ForbiddenError extends TaggedError("HttpStatus.ForbiddenError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.ForbiddenError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `403` | The status code, 403. |
+| `response` | `Response` | The unread response. |
+
+The caller is authenticated but not allowed (403).
+
+### `NotFoundError`
+
+```ts
+class NotFoundError extends TaggedError("HttpStatus.NotFoundError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.NotFoundError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `404` | The status code, 404. |
+| `response` | `Response` | The unread response. |
+
+The resource does not exist (404).
+
+### `ConflictError`
+
+```ts
+class ConflictError extends TaggedError("HttpStatus.ConflictError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.ConflictError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `409` | The status code, 409. |
+| `response` | `Response` | The unread response. |
+
+The request conflicts with the current state of the resource (409).
+
+### `UnprocessableContentError`
+
+```ts
+class UnprocessableContentError extends TaggedError("HttpStatus.UnprocessableContentError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.UnprocessableContentError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `422` | The status code, 422. |
+| `response` | `Response` | The unread response. |
+
+The request was well-formed but semantically invalid (422).
+
+### `TooManyRequestsError`
+
+```ts
+class TooManyRequestsError extends TaggedError("HttpStatus.TooManyRequestsError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.TooManyRequestsError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `429` | The status code, 429. |
+| `response` | `Response` | The unread response. |
+
+The caller is rate limited (429). Check `response.headers.get("retry-after")`.
+
+### `BadGatewayError`
+
+```ts
+class BadGatewayError extends TaggedError("HttpStatus.BadGatewayError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.BadGatewayError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `502` | The status code, 502. |
+| `response` | `Response` | The unread response. |
+
+An upstream server returned an invalid response (502). Usually safe to retry.
+
+### `ServiceUnavailableError`
+
+```ts
+class ServiceUnavailableError extends TaggedError("HttpStatus.ServiceUnavailableError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.ServiceUnavailableError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `503` | The status code, 503. |
+| `response` | `Response` | The unread response. |
+
+The server is overloaded or down for maintenance (503). Check `retry-after`; usually safe to retry.
+
+### `GatewayTimeoutError`
+
+```ts
+class GatewayTimeoutError extends TaggedError("HttpStatus.GatewayTimeoutError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.GatewayTimeoutError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `504` | The status code, 504. |
+| `response` | `Response` | The unread response. |
+
+An upstream server did not answer in time (504). Usually safe to retry.
+
+### `StatusError`
+
+```ts
+class StatusError extends TaggedError("HttpClient.StatusError")<{
+  /** The unread response. Read it with `HttpBody` helpers if needed. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpClient.StatusError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `status` | `number` | The status code of the response. |
+| `response` | `Response` | The unread response. Read it with `HttpBody` helpers if needed. |
+
+Any other non-2xx response: unmapped 4xx, 3xx, 5xx, and so on. Read the code from
+`response.status`.
+
+## Types
+
+### `ResponseError`
+
+```ts
+type ResponseError =
+  | BadRequestError | UnauthorizedError | ForbiddenError | NotFoundError
+  | ConflictError | UnprocessableContentError | TooManyRequestsError
+  | BadGatewayError | ServiceUnavailableError | GatewayTimeoutError | StatusError;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly status` | `400` | The status code, 400. |
+| `response` | `Response` | The unread response. |
+
+Every error `HttpStatus.fromResponse` can produce.
+
+## Constants
+
+### `Continue`
+
+```ts
+const Continue: 100
+```
+
+HTTP 100.
+
+### `SwitchingProtocols`
+
+```ts
+const SwitchingProtocols: 101
+```
+
+HTTP 101.
+
+### `EarlyHints`
+
+```ts
+const EarlyHints: 103
+```
+
+HTTP 103.
+
+### `OK`
+
+```ts
+const OK: 200
+```
+
+HTTP 200.
+
+### `Created`
+
+```ts
+const Created: 201
+```
+
+HTTP 201.
+
+### `Accepted`
+
+```ts
+const Accepted: 202
+```
+
+HTTP 202.
+
+### `NoContent`
+
+```ts
+const NoContent: 204
+```
+
+HTTP 204.
+
+### `PartialContent`
+
+```ts
+const PartialContent: 206
+```
+
+HTTP 206.
+
+### `MovedPermanently`
+
+```ts
+const MovedPermanently: 301
+```
+
+HTTP 301.
+
+### `Found`
+
+```ts
+const Found: 302
+```
+
+HTTP 302.
+
+### `SeeOther`
+
+```ts
+const SeeOther: 303
+```
+
+HTTP 303.
+
+### `NotModified`
+
+```ts
+const NotModified: 304
+```
+
+HTTP 304.
+
+### `TemporaryRedirect`
+
+```ts
+const TemporaryRedirect: 307
+```
+
+HTTP 307.
+
+### `PermanentRedirect`
+
+```ts
+const PermanentRedirect: 308
+```
+
+HTTP 308.
+
+### `BadRequest`
+
+```ts
+const BadRequest: 400
+```
+
+HTTP 400.
+
+### `Unauthorized`
+
+```ts
+const Unauthorized: 401
+```
+
+HTTP 401.
+
+### `Forbidden`
+
+```ts
+const Forbidden: 403
+```
+
+HTTP 403.
+
+### `NotFound`
+
+```ts
+const NotFound: 404
+```
+
+HTTP 404.
+
+### `MethodNotAllowed`
+
+```ts
+const MethodNotAllowed: 405
+```
+
+HTTP 405.
+
+### `NotAcceptable`
+
+```ts
+const NotAcceptable: 406
+```
+
+HTTP 406.
+
+### `RequestTimeout`
+
+```ts
+const RequestTimeout: 408
+```
+
+HTTP 408.
+
+### `Conflict`
+
+```ts
+const Conflict: 409
+```
+
+HTTP 409.
+
+### `Gone`
+
+```ts
+const Gone: 410
+```
+
+HTTP 410.
+
+### `PreconditionFailed`
+
+```ts
+const PreconditionFailed: 412
+```
+
+HTTP 412.
+
+### `ContentTooLarge`
+
+```ts
+const ContentTooLarge: 413
+```
+
+HTTP 413.
+
+### `UnsupportedMediaType`
+
+```ts
+const UnsupportedMediaType: 415
+```
+
+HTTP 415.
+
+### `UnprocessableContent`
+
+```ts
+const UnprocessableContent: 422
+```
+
+HTTP 422.
+
+### `TooManyRequests`
+
+```ts
+const TooManyRequests: 429
+```
+
+HTTP 429.
+
+### `InternalServerError`
+
+```ts
+const InternalServerError: 500
+```
+
+HTTP 500.
+
+### `NotImplemented`
+
+```ts
+const NotImplemented: 501
+```
+
+HTTP 501.
+
+### `BadGateway`
+
+```ts
+const BadGateway: 502
+```
+
+HTTP 502.
+
+### `ServiceUnavailable`
+
+```ts
+const ServiceUnavailable: 503
+```
+
+HTTP 503.
+
+### `GatewayTimeout`
+
+```ts
+const GatewayTimeout: 504
+```
+
+HTTP 504.

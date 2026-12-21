@@ -1,0 +1,52 @@
+---
+title: Reading and Writing Files
+description: Use one file system interface in memory, on Node or on another backend.
+---
+
+`FileSystem` is a port. Write code against it and pick the adapter at the edge. The in-memory adapter needs no setup:
+
+```ts twoslash
+import { FileSystem } from "@d4ario0/stdx";
+
+const fs = FileSystem.memory({ "/config/app.json": '{"port":8080}' });
+const text = await FileSystem.readText(fs, "/config/app.json"); // Ok('{"port":8080}')
+```
+
+Paths use `/`. Text is UTF-8. Every operation returns a `Result`. A failure is a `FileSystemError` with a portable `reason` and the host's raw `code`:
+
+```ts twoslash
+import { FileSystem } from "@d4ario0/stdx";
+
+const fs = FileSystem.memory();
+const result = await fs.appendFile("/logs/app.log", "ready\n"); // Err: NotFound, /logs does not exist
+```
+
+## Node
+
+The Node adapter comes from `@d4ario0/stdx/Runtime/Node`. Relative paths resolve against the working directory:
+
+```ts twoslash
+import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+
+const fs = NodeFileSystem.at("/var/app");
+```
+
+## Choosing a backend from config
+
+`FileSystem.open` turns a location such as `memory://`, `file:///var/app` or `./data` into a file system, using only the adapters you pass. Unused backends stay out of the bundle:
+
+```ts twoslash
+import { FileSystem } from "@d4ario0/stdx";
+import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+
+declare const config: { dataDir: string };
+
+const data = FileSystem.open(config.dataDir, {
+  Memory: () => FileSystem.memory(),
+  File: ({ path }) => NodeFileSystem.at(path),
+});
+```
+
+## Reference
+
+[`FileSystem`](/docs/reference/utilities/FileSystem)

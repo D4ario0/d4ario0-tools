@@ -1,0 +1,302 @@
+---
+title: "Bytes"
+description: "Generate, concatenate, slice, compare and search byte arrays, and read `Blob`s into bytes."
+---
+
+Generate, concatenate, slice, compare and search byte arrays, and read `Blob`s into bytes.
+Use `slice` for an independent copy and `view` for shared memory.
+Byte outputs are backed by `ArrayBuffer` for use with WebCrypto. Searches return
+`undefined` on a miss. Use `Utf8` for text, or `Base64` and `Hex` for encoded bytes.
+
+## Import
+
+```ts
+import { Bytes } from "@d4ario0/stdx";
+// or from the subpath
+import * as Bytes from "@d4ario0/stdx/Bytes";
+```
+
+## Example
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+
+const bytes = Bytes.concat(new Uint8Array([1, 2]), new Uint8Array([3]));
+Bytes.indexOf(bytes, new Uint8Array([2, 3])); // 1
+```
+
+## Functions
+
+### `fromBlob`
+
+```ts
+function fromBlob(blob: Pick<Blob, "arrayBuffer">): AsyncResult<Uint8Array<ArrayBuffer>, BlobReadError>
+```
+
+Read a whole `Blob` or `File` into new bytes. Anything with a Blob-style `arrayBuffer()` works,
+such as an R2 object body. For strict text, pass the result to `Utf8.decode`; `blob.text()`
+replaces invalid UTF-8 with U+FFFD instead of failing.
+
+**Returns** The bytes, or `BlobReadError` when the host cannot read the blob.
+
+**Example**
+
+```ts twoslash
+import { Bytes, Utf8 } from "@d4ario0/stdx";
+// ---cut---
+const bytes = await Bytes.fromBlob(new Blob(["hi"])); // Ok(Uint8Array [104, 105])
+const readText = (file: Blob) => Bytes.fromBlob(file).flatMap(Utf8.decode); // strict UTF-8
+```
+
+### `random`
+
+```ts
+function random(n: number): Result<Uint8Array<ArrayBuffer>, RandomBytesError>
+```
+
+Return secure bytes or a typed length, allocation or host randomness failure.
+
+**Returns** `RandomBytesError` for an invalid size, failed allocation or unavailable host randomness.
+
+### `concat`
+
+```ts
+function concat(...parts: ReadonlyArray<Uint8Array>): Uint8Array<ArrayBuffer>
+```
+
+Join byte arrays into one new array, with a single allocation.
+
+| Parameter | Description |
+| --- | --- |
+| `parts` | Any number of arrays, including none. |
+
+**Returns** The concatenation (a copy; the inputs are untouched).
+
+**Example**
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+// ---cut---
+Array.from(Bytes.concat(new Uint8Array([1]), new Uint8Array([2, 3]))); // [1, 2, 3]
+```
+
+### `slice`
+
+```ts
+function slice(v: Uint8Array, start?: number, end?: number): Uint8Array<ArrayBuffer>
+```
+
+A copy of a range. Changing the result does not change `v`. For a window onto the same memory,
+use `view`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `start` | First index (default 0). Negative counts from the end. |
+| `end` | Index after the last (default the length). Negative counts from the end. |
+
+**Example**
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+// ---cut---
+const bytes = new Uint8Array([1, 2, 3, 4]);
+const copy = Bytes.slice(bytes, 1, 3); // [2, 3]
+copy[0] = 9;                            // bytes is unchanged
+```
+
+### `view`
+
+```ts
+function view(v: Uint8Array<ArrayBuffer>, start?: number, end?: number): Uint8Array<ArrayBuffer>
+```
+
+A window onto the same memory (no copy): writes through the view change `v`. For an
+independent array, use `slice`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `start` | First index (default 0). Negative counts from the end. |
+| `end` | Index after the last (default the length). Negative counts from the end. |
+
+**Example**
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+// ---cut---
+const bytes = new Uint8Array([1, 2, 3, 4]);
+const window = Bytes.view(bytes, 1, 3); // [2, 3], sharing memory
+window[0] = 9;                          // bytes is now [1, 9, 3, 4]
+```
+
+### `equals`
+
+```ts
+function equals(a: Uint8Array, b: Uint8Array): boolean
+```
+
+Whether two arrays have the same length and contents. Returns as soon as a difference is
+found, so its timing depends on the data: **do not use it to compare secrets** (MACs, tokens,
+digests). Use `equalsConstantTime`.
+
+**Example**
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+// ---cut---
+Bytes.equals(new Uint8Array([1, 2]), new Uint8Array([1, 2])); // true
+```
+
+### `equalsConstantTime`
+
+```ts
+function equalsConstantTime(a: Uint8Array, b: Uint8Array): boolean
+```
+
+Whether two arrays have the same length and contents, without an early exit: when the lengths
+match, every byte is examined regardless of where a difference is, so the time does not reveal
+how much of a secret was guessed right. Differing lengths return `false` immediately, so
+lengths are treated as public.
+
+This is a best-effort JavaScript implementation: it removes the data-dependent branch, but a
+JIT gives no hard guarantee. Prefer a platform primitive (`crypto.subtle.timingSafeEqual`
+where available, or verifying a MAC with `crypto.subtle.verify`) when you have one.
+
+**Example**
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+// ---cut---
+Bytes.equalsConstantTime(new Uint8Array([1, 2]), new Uint8Array([1, 3])); // false
+```
+
+### `compare`
+
+```ts
+function compare(a: Uint8Array, b: Uint8Array): -1 | 0 | 1
+```
+
+Lexicographic order by unsigned byte value; a prefix sorts before the longer array.
+
+**Returns** `-1` if `a < b`, `0` if equal, `1` if `a > b`. Usable as an `Array#sort` comparator.
+
+**Example**
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+// ---cut---
+Bytes.compare(new Uint8Array([1, 2]), new Uint8Array([1, 3])); // -1
+```
+
+### `startsWith`
+
+```ts
+function startsWith(v: Uint8Array, prefix: Uint8Array): boolean
+```
+
+Whether `v` begins with `prefix`. An empty prefix always matches.
+
+**Example**
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+// ---cut---
+Bytes.startsWith(new Uint8Array([1, 2, 3]), new Uint8Array([1, 2])); // true
+```
+
+### `endsWith`
+
+```ts
+function endsWith(v: Uint8Array, suffix: Uint8Array): boolean
+```
+
+Whether `v` ends with `suffix`. An empty suffix always matches.
+
+**Example**
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+// ---cut---
+Bytes.endsWith(new Uint8Array([1, 2, 3]), new Uint8Array([2, 3])); // true
+```
+
+### `indexOf`
+
+```ts
+function indexOf(v: Uint8Array, needle: Uint8Array, from?: number): number | undefined
+```
+
+The index of the first occurrence of `needle` in `v` at or after `from`, or `undefined`. An empty
+needle matches at `from` (clamped to the length). Overlapping matches are found.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The bytes to search. |
+| `needle` | The byte sequence to look for. |
+| `from` | Where to start (default 0). Negative counts from the end. |
+
+**Example**
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+// ---cut---
+Bytes.indexOf(new Uint8Array([1, 2, 1, 2, 3]), new Uint8Array([1, 2, 3])); // 2
+```
+
+### `toBigInt`
+
+```ts
+function toBigInt(bytes: Uint8Array): bigint
+```
+
+Read an unsigned big-endian integer. Empty input represents zero.
+
+**Example**
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+// ---cut---
+Bytes.toBigInt(Uint8Array.of(1, 0)); // 256n
+```
+
+## Classes
+
+### `RandomBytesError`
+
+```ts
+class RandomBytesError extends TaggedError("Bytes.RandomBytesError")<{
+  size: number;
+  message: string;
+  cause?: unknown;
+}>
+new (props: { size: number; message: string; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Bytes.RandomBytesError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `size` | `number` |  |
+| `cause?` | `unknown` |  |
+
+The length was invalid, allocation failed or the host could not provide random bytes.
+
+### `BlobReadError`
+
+```ts
+class BlobReadError extends TaggedError("Bytes.BlobReadError")<{
+  message: string;
+  cause: unknown;
+}>
+new (props: { message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Bytes.BlobReadError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+A `Blob` or `File` could not be read, for example a `File` whose file on disk changed or was
+removed after it was picked (`NotReadableError`).

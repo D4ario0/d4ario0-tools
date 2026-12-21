@@ -1,0 +1,9 @@
+{
+  "title": "Data classes reference",
+  "pages": [
+    "Class",
+    "TaggedClass",
+    "TaggedEnum",
+    "TaggedErrors"
+  ]
+}

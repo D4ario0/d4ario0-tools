@@ -1,0 +1,518 @@
+---
+title: "Map"
+description: "Look up, update, transform and combine maps without mutating the input."
+---
+
+Look up, update, transform and combine maps without mutating the input.
+
+Use the functions on a native `Map`, or chain methods on an `ImmutableMap`
+built with `make` or `from`. Updates that leave the map unchanged
+return the original map.
+
+Keys use native `Map` equality (SameValueZero): objects match by identity and `NaN` matches
+itself. Replacing a value keeps its key's position in iteration order. Callbacks that throw
+become a `Panic`.
+
+`Map` shadows the global constructor. When you need both, import it under another name:
+`import { Map as Maps } from "@d4ario0/stdx"`.
+
+## Import
+
+```ts
+import { Map } from "@d4ario0/stdx";
+// or from the subpath
+import * as Map from "@d4ario0/stdx/Map";
+```
+
+## Example
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+
+const stock = Map.make(["pear", 2], ["lime", 1]);
+const restocked = stock
+  .modify("pear", n => n + 10)
+  .upsert("kiwi", 5, n => n + 5)
+  .filter(n => n > 1);
+
+restocked.toRecord(); // { pear: 12, kiwi: 5 }
+stock.get("pear");    // 2: the original is unchanged
+```
+
+## Functions
+
+### `empty`
+
+```ts
+function empty<K = never, V = never>(): ImmutableMap<K, V>
+```
+
+Create an empty map. Give the key and value types, since there are no entries to infer them from.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const counts = Map.empty<string, number>().set("a", 1);
+counts.get("a"); // 1
+```
+
+### `make`
+
+```ts
+function make<K = never, V = never>(...items: Pair<K, V>[]): ImmutableMap<K, V>
+function make<T extends Pair<unknown, unknown>[]>(...items: T): ImmutableMap<T[number][0], T[number][1]>
+```
+
+Create a map from `[key, value]` arguments. When a key repeats, the last value wins and keeps
+the key's first position.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const sizes = Map.make(["s", 36], ["m", 40], ["s", 38]);
+sizes.toArray(); // [["s", 38], ["m", 40]]
+```
+
+### `fromIterable`
+
+```ts
+function fromIterable<K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V>
+```
+
+Snapshot any iterable of `[key, value]` pairs, such as a native `Map`, `Object.entries(...)` or
+a generator. Later changes to the source don't affect the result.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const live = new globalThis.Map([["a", 1]]);
+const snapshot = Map.from(live);
+live.set("b", 2);
+snapshot.size; // 1
+```
+
+### `fromRecord`
+
+```ts
+function fromRecord<T extends object>(v: T): ImmutableMap<RecordKey<keyof T>, T[keyof T]>
+```
+
+Create a map from an object's own enumerable string and symbol keys. Numeric property names
+arrive as strings, because that is what they are at runtime.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const limits = Map.fromRecord({ free: 3, pro: 50 });
+limits.get("pro"); // 50
+```
+
+### `from`
+
+```ts
+function from<K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V>
+```
+
+Alias for `fromIterable`.
+
+### `toRecord`
+
+```ts
+function toRecord<K extends PropertyKey, V>(v: ReadonlyMap<K, V>): PossibleEntries<[K, V]>
+```
+
+Copy a map with string, number or symbol keys into a plain object. Number keys become strings.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+Map.toRecord(new globalThis.Map([["a", 1], ["b", 2]])); // { a: 1, b: 2 }
+```
+
+### `keys`
+
+```ts
+function keys<K, V>(v: ReadonlyMap<K, V>): MapIterator<K>
+```
+
+Iterate keys in insertion order.
+
+### `values`
+
+```ts
+function values<K, V>(v: ReadonlyMap<K, V>): MapIterator<V>
+```
+
+Iterate values in key insertion order.
+
+### `entries`
+
+```ts
+function entries<K, V>(v: ReadonlyMap<K, V>): MapIterator<[K, V]>
+```
+
+Iterate `[key, value]` pairs in insertion order.
+
+### `size`
+
+```ts
+function size<K, V>(v: ReadonlyMap<K, V>): number
+```
+
+Number of keys.
+
+### `isEmpty`
+
+```ts
+function isEmpty<K, V>(v: ReadonlyMap<K, V>): boolean
+```
+
+Whether the map has no entries.
+
+### `has`
+
+```ts
+function has<K, V>(v: ReadonlyMap<K, V>, key: K): boolean
+```
+
+Whether the key is present. Unlike checking `get(...) !== undefined`, this is `true` for a key
+whose value is `undefined`.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const settings = Map.make<string, string | undefined>(["theme", undefined]);
+Map.has(settings, "theme"); // true
+Map.get(settings, "theme"); // undefined
+```
+
+### `get`
+
+```ts
+function get<K, V>(v: ReadonlyMap<K, V>, key: K): V | undefined
+```
+
+Look up a value. A missing key returns `undefined`, not an error. Use `has` or
+`getOrElse` when `undefined` is also a valid value.
+
+### `getOrElse`
+
+```ts
+function getOrElse<K, V, B>(v: ReadonlyMap<K, V>, key: K, fallback: () => B): V | B
+```
+
+Look up a value, calling `fallback` only when the key is absent. A key that is present with the
+value `undefined` returns `undefined`, not the fallback.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const cache = Map.make(["home", "<h1>Home</h1>"]);
+Map.getOrElse(cache, "about", () => "<h1>Not found</h1>"); // "<h1>Not found</h1>"
+```
+
+### `set`
+
+```ts
+function set<K, V>(v: ReadonlyMap<K, V>, key: K, value: V): ReadonlyMap<K, V>
+```
+
+Insert a new key or replace a value. An existing key keeps its position. When the same value
+(by `Object.is`) is already stored, the input map is returned unchanged.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const before = new globalThis.Map([["a", 1]]);
+const after = Map.set(before, "b", 2); // a new map: a → 1, b → 2
+Map.set(after, "b", 2) === after;     // true: nothing changed
+before.size;                          // 1
+```
+
+### `remove`
+
+```ts
+function remove<K, V>(v: ReadonlyMap<K, V>, key: K): ReadonlyMap<K, V>
+```
+
+Remove a key. When the key is absent, the input map is returned unchanged.
+
+### `modify`
+
+```ts
+function modify<K, V>(v: ReadonlyMap<K, V>, key: K, fn: (value: V, key: K) => V): ReadonlyMap<K, V>
+```
+
+Transform the value of an existing key. A missing key returns the input unchanged without
+calling `fn`. Use `upsert` to also handle the missing case.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const cart = Map.make(["tea", 1]);
+cart.modify("tea", n => n + 1).get("tea");   // 2
+cart.modify("cake", n => n + 1).has("cake"); // false
+```
+
+### `upsert`
+
+```ts
+function upsert<K, V>(v: ReadonlyMap<K, V>, key: K, initial: V, fn: (value: V, key: K) => V): ReadonlyMap<K, V>
+```
+
+Insert `initial` when the key is missing, otherwise replace the value with `fn(value)`. This is
+the usual way to count or accumulate per key.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const words = ["to", "be", "or", "not", "to", "be"];
+const counts = words.reduce((acc, word) => acc.upsert(word, 1, n => n + 1), Map.empty<string, number>());
+counts.toRecord(); // { to: 2, be: 2, or: 1, not: 1 }
+```
+
+### `map`
+
+```ts
+function map<K, V, B>(v: ReadonlyMap<K, V>, fn: (value: V, key: K) => B): ReadonlyMap<K, B>
+```
+
+Transform every value. Keys and their order stay the same.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+Map.make(["apple", 10], ["pear", 5]).map(price => price * 2).toRecord(); // { apple: 20, pear: 10 }
+```
+
+### `mapKeys`
+
+```ts
+function mapKeys<K, V, B>(v: ReadonlyMap<K, V>, fn: (key: K, value: V) => B): ReadonlyMap<B, V>
+```
+
+Transform every key. When two keys map to the same new key, the later entry's value wins and
+the earlier entry's position is kept.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const headers = Map.make(["Content-Type", "text/html"], ["content-type", "text/plain"]);
+headers.mapKeys(name => name.toLowerCase()).toRecord(); // { "content-type": "text/plain" }
+```
+
+### `filter`
+
+```ts
+function filter<K, V, B extends V>(v: ReadonlyMap<K, V>, fn: (value: V, key: K) => value is B): ReadonlyMap<K, B>
+function filter<K, V>(v: ReadonlyMap<K, V>, fn: (value: V, key: K) => boolean): ReadonlyMap<K, V>
+```
+
+Keep the entries whose value passes the predicate. With a type guard, the result has the
+narrowed value type.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const scores = Map.make<string, number | null>(["ana", 9], ["bo", null]);
+scores.filter((score): score is number => score !== null).toRecord(); // { ana: 9 }
+```
+
+### `filterMap`
+
+```ts
+function filterMap<K, V, B, E>(v: ReadonlyMap<K, V>, fn: (value: V, key: K) => Result<B, E>): ReadonlyMap<K, B>
+```
+
+Run a fallible transform on every value. Keys whose result is `Ok` keep the new value; keys
+whose result is `Err` are dropped. Use it to keep the entries that parse.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+import { Num } from "@d4ario0/stdx";
+
+const form = Map.make(["age", "42"], ["height", "tall"]);
+form.filterMap(Num.parseInteger).toRecord(); // { age: 42 }
+```
+
+### `reduce`
+
+```ts
+function reduce<K, V, B>(v: ReadonlyMap<K, V>, initial: B, fn: (acc: B, value: V, key: K) => B): B
+```
+
+Fold the entries into one value, in insertion order.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const cart = Map.make(["tea", 3], ["cake", 2]);
+cart.reduce(0, (total, quantity) => total + quantity); // 5
+```
+
+### `union`
+
+```ts
+function union<K, V, L, W>(v: ReadonlyMap<K, V>, other: ReadonlyMap<L, W>): ReadonlyMap<K | L, V | W>
+```
+
+Add every entry of `other`. On a shared key the value from `other` wins and the key keeps its
+position from `v`. Use `mergeWith` to combine the two values instead.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const defaults = Map.make(["theme", "light"], ["lang", "en"]);
+defaults.union(Map.make(["theme", "dark"])).toRecord(); // { theme: "dark", lang: "en" }
+```
+
+### `intersection`
+
+```ts
+function intersection<K, V>(v: ReadonlyMap<K, V>, other: ReadonlyMap<unknown, unknown>): ReadonlyMap<K, V>
+```
+
+Keep the entries of `v` whose keys also appear in `other`. Values always come from `v`.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const prices = Map.make(["tea", 3], ["cake", 4], ["jam", 2]);
+prices.intersection(Map.make(["tea", 1], ["jam", 5])).toRecord(); // { tea: 3, jam: 2 }
+```
+
+### `difference`
+
+```ts
+function difference<K, V>(v: ReadonlyMap<K, V>, other: ReadonlyMap<unknown, unknown>): ReadonlyMap<K, V>
+```
+
+Keep the entries of `v` whose keys do not appear in `other`.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const all = Map.make(["a", 1], ["b", 2], ["c", 3]);
+all.difference(Map.make(["b", 0])).toRecord(); // { a: 1, c: 3 }
+```
+
+### `mergeWith`
+
+```ts
+function mergeWith<K, V>(v: ReadonlyMap<K, V>, other: ReadonlyMap<K, V>, fn: (left: V, right: V, key: K) => V): ReadonlyMap<K, V>
+```
+
+Add every entry of `other`, calling `fn(left, right, key)` only for keys present in both maps.
+Keys found in just one map keep their value.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const monday = Map.make(["tea", 3], ["cake", 1]);
+const tuesday = Map.make(["tea", 2], ["jam", 4]);
+monday.mergeWith(tuesday, (a, b) => a + b).toRecord(); // { tea: 5, cake: 1, jam: 4 }
+```
+
+## Classes
+
+### `ImmutableMap`
+
+```ts
+class ImmutableMap implements ReadonlyMap<K, V>
+new (data: ReadonlyMap<K, V>)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `size` | `number` | Number of keys. |
+| `entries` | `(): MapIterator<[K, V]>` | Iterate `[key, value]` pairs in insertion order. |
+| `keys` | `(): MapIterator<K>` | Iterate keys in insertion order. |
+| `values` | `(): MapIterator<V>` | Iterate values in key insertion order. |
+| `forEach` | `(fn: (value: V, key: K, map: ReadonlyMap<K, V>) => void, thisArg?: unknown): void` | Visit each entry, like `Map.prototype.forEach`. A throwing callback becomes a `Panic`. |
+| `isEmpty` | `(): boolean` | Whether the map has no entries. See `isEmpty`. |
+| `has` | `(key: K): boolean` | Whether the key is present, even when its value is `undefined`. See `has`. |
+| `get` | `(key: K): V \| undefined` | The value for a key, or `undefined` on a miss. See `get`. |
+| `getOrElse` | `<B>(key: K, fallback: () => B): V \| B` | The value for a key, or the fallback's result when the key is absent. See `getOrElse`. |
+| `set` | `(key: K, value: V): ImmutableMap<K, V>` | Insert or replace a value. Returns this map when the value is already stored. See `set`. |
+| `remove` | `(key: K): ImmutableMap<K, V>` | Remove a key. Returns this map when the key is absent. See `remove`. |
+| `modify` | `(key: K, fn: (value: V, key: K) => V): ImmutableMap<K, V>` | Transform the value of an existing key. Missing keys are left alone. See `modify`. |
+| `upsert` | `(key: K, initial: V, fn: (value: V, key: K) => V): ImmutableMap<K, V>` | Insert `initial` for a missing key, or transform the existing value. See `upsert`. |
+| `map` | `<B>(fn: (value: V, key: K) => B): ImmutableMap<K, B>` | Transform every value, keeping keys and order. See `map`. |
+| `mapKeys` | `<L>(fn: (key: K, value: V) => L): ImmutableMap<L, V>` | Transform every key. On a collision the last value wins at the first position. See `mapKeys`. |
+| `filter` | `<B>(fn: (value: V, key: K) => value is B): ImmutableMap<K, B>; (fn: (value: V, key: K) => boolean): ImmutableMap<K, V>` | Keep entries whose value passes the predicate. A type guard narrows the value type. See `filter`. |
+| `filterMap` | `<B, E>(fn: (value: V, key: K) => Result<B, E>): ImmutableMap<K, B>` | Keep the `Ok` values of a fallible transform, dropping keys that return `Err`. See `filterMap`. |
+| `reduce` | `<B>(initial: B, fn: (acc: B, value: V, key: K) => B): B` | Fold entries into one value, in insertion order. See `reduce`. |
+| `union` | `<L, W>(other: ReadonlyMap<L, W>): ImmutableMap<K \| L, V \| W>` | Add every entry of `other`, which wins on shared keys. See `union`. |
+| `intersection` | `(other: ReadonlyMap<unknown, unknown>): ImmutableMap<K, V>` | Keep this map's entries whose keys are also in `other`. See `intersection`. |
+| `difference` | `(other: ReadonlyMap<unknown, unknown>): ImmutableMap<K, V>` | Keep this map's entries whose keys are not in `other`. See `difference`. |
+| `mergeWith` | `(other: ReadonlyMap<K, V>, fn: (left: V, right: V, key: K) => V): ImmutableMap<K, V>` | Add every entry of `other`, combining values for shared keys with `fn`. See `mergeWith`. |
+| `toArray` | `(): [K, V][]` | Copy the entries into a new array of `[key, value]` pairs. |
+| `toMap` | `(): Map<K, V>` | Copy the entries into an independent, mutable native `Map`. |
+| `toRecord` | `<P>(this: ImmutableMap<P, V>): PossibleEntries<[P, V]>` | Copy the entries into a plain object. Only for string, number or symbol keys. See `toRecord`. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `from` | `<K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V>` | Snapshot key-value pairs. Prefer the module's `from`. |
+
+A frozen, chainable map. Create one with `make`, `from`, `fromRecord` or
+`empty`.
+
+Every method mirrors the module function of the same name, so `prices.set("tea", 3)` is
+`Map.set(prices, "tea", 3)` that returns an `ImmutableMap` instead of a `ReadonlyMap`. It
+implements `ReadonlyMap`, so you can pass it anywhere a read-only map is expected, but
+`instanceof Map` is false. Call `toMap()` for an independent mutable copy, `toArray()` for
+`[key, value]` pairs, or `toRecord()` for a plain object.
+
+Immutability is shallow: values keep their original references.
+
+**Example**
+
+```ts twoslash
+import { Map } from "@d4ario0/stdx";
+// ---cut---
+const prices = Map.make(["apple", 10], ["pear", 5]);
+const doubled = prices.set("banana", 20).map(price => price * 2);
+
+doubled.toRecord(); // { apple: 20, pear: 10, banana: 40 }
+prices.size;        // 2
+```

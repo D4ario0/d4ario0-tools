@@ -1,0 +1,36 @@
+---
+title: Imports and Subpaths
+description: Where each export comes from, and what never comes from the root.
+---
+
+Every public module is available from the package root and from its subpath. They are the same code:
+
+```ts twoslash
+import { Hex } from "@d4ario0/stdx";
+import * as HexModule from "@d4ario0/stdx/Encoding/Hex";
+```
+
+Folder subpaths group related modules and never expose anything the root does not: `@d4ario0/stdx/Async`, `/Data`, `/Encoding`, `/Crypto`, `/Http`, `/Logging`, `/Math`, `/Net` and `/Stream`.
+
+## Runtime adapters
+
+Code that needs one runtime comes from `Runtime/<Runtime>`, never from the root:
+
+| Import | Holds |
+|---|---|
+| `@d4ario0/stdx/Runtime/Node` | `NodeFileSystem`, `NodeCrypto` |
+| `@d4ario0/stdx/Runtime/Browser` | `Camera`, `Clipboard`, `Geolocation`, `Permissions`, `Print` |
+
+Portable code never imports them.
+
+## Unstable modules
+
+`@d4ario0/stdx/Unstable` holds modules on probation (`Storage`, `RateLimiter`, `MemoryRateLimitAdapter`). Any release may break them. Each is promoted to a stable path or rejected, and the unstable path is deprecated either way. The root never exports them.
+
+## Bundle size
+
+Through a root namespace re-export, some bundlers keep every member of a module. Import the subpath when size matters.
+
+<Callout type="warn" title="Never import _internal">
+  `@d4ario0/stdx/_internal/*` is private and may change in any release.
+</Callout>

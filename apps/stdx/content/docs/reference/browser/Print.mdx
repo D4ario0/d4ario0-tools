@@ -1,0 +1,76 @@
+---
+title: "Print"
+description: "Open the print dialog for the page or a single element, and observe print events."
+---
+
+Open the print dialog for the page or a single element, and observe print events.
+
+`printElement` keeps the page's own styles: a temporary `@media print` rule hides everything
+except the element, which is pinned to the top left of the first page. The rule and marker are
+removed on `afterprint`. Fixed or sticky ancestors and `overflow: hidden` containers can still
+clip the element; give it print-specific CSS if that happens.
+
+## Import
+
+```ts
+import { Print } from "@d4ario0/stdx/Runtime/Browser";
+```
+
+## Example
+
+```ts twoslash
+import { Print } from "@d4ario0/stdx/Runtime/Browser";
+
+function printOnClick(button: HTMLButtonElement, invoice: Element) {
+  button.onclick = () => Print.printElement(invoice);
+}
+let expanded = false;
+Print.printing().subscribe(p => (expanded = p)); // Svelte: const printing = Print.printing(); {$printing}
+```
+
+## Functions
+
+### `print`
+
+```ts
+function print(): Result<undefined, Unsupported>
+```
+
+Open the print dialog for the whole page. Chromium and Firefox block until it closes; Safari
+returns at once. Use `printing` to react to the dialog closing.
+
+### `printElement`
+
+```ts
+function printElement(element: Element): Result<undefined, Unsupported>
+```
+
+Open the print dialog showing only `element`.
+
+**Throws** `Panic` when `element` is not attached to the document.
+
+### `printing`
+
+```ts
+function printing(): Ref.ReadonlyRef<boolean>
+```
+
+Whether a print is in progress: `true` from `beforeprint` to `afterprint`, whichever way the
+print started (`print`, Ctrl+P, the browser menu). The listeners are attached on the first call
+and stay for the page's lifetime. Without a window the ref stays `false`.
+
+## Classes
+
+### `Unsupported`
+
+```ts
+class Unsupported extends TaggedError("Print.Unsupported")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Print.Unsupported"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+`window.print` or `document` is missing: a worker, a non-browser runtime or a restricted webview.

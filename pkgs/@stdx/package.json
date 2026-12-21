@@ -1,0 +1,70 @@
+{
+  "name": "@d4ario0/stdx",
+  "version": "0.1.0",
+  "files": [
+    "src",
+    "NOTICE"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./Async": "./src/Async/index.ts",
+    "./Crypto": "./src/Crypto/index.ts",
+    "./Data": "./src/Data/index.ts",
+    "./Encoding": "./src/Encoding/index.ts",
+    "./Http": "./src/Http/index.ts",
+    "./Logging": "./src/Logging/index.ts",
+    "./Math": "./src/Math/index.ts",
+    "./Net": "./src/Net/index.ts",
+    "./Stream": "./src/Stream/index.ts",
+    "./Runtime/Node": "./src/@Runtime/Node/index.ts",
+    "./Runtime/Browser": "./src/@Runtime/Browser/index.ts",
+    "./Runtime/*": null,
+    "./@Runtime/*": null,
+    "./@Unstable/*": null,
+    "./_internal/*": null,
+    "./Unstable": "./src/@Unstable/index.ts",
+    "./Unstable/Storage": "./src/@Unstable/Storage/index.ts",
+    "./Unstable/Email": "./src/@Unstable/Email/index.ts",
+    "./Unstable/Runtime/Node": "./src/@Unstable/@Runtime/Node/index.ts",
+    "./Unstable/Runtime/Browser": "./src/@Unstable/@Runtime/Browser/index.ts",
+    "./Unstable/Runtime/Cloudflare": "./src/@Unstable/@Runtime/Cloudflare/index.ts",
+    "./Unstable/Runtime/*": null,
+    "./Unstable/@Runtime/*": null,
+    "./Unstable/_internal/*": null,
+    "./Unstable/*": "./src/@Unstable/*.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vp test run",
+    "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
+    "check:runtime": "sh ../../scripts/check-runtime.sh"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "@types/node": "catalog:",
+    "aws4fetch": "^1.0.20",
+    "esbuild": "^0.28.2",
+    "kysely": "^0.29.10",
+    "miniflare": "^5.20261210.0",
+    "typescript": "catalog:",
+    "valibot": "^1.6.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@cloudflare/workers-types": ">=5",
+    "kysely": "^0.29.0"
+  },
+  "peerDependenciesMeta": {
+    "@cloudflare/workers-types": {
+      "optional": true
+    },
+    "kysely": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

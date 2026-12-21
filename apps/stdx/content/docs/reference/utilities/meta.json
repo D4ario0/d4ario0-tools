@@ -1,0 +1,13 @@
+{
+  "title": "Utilities reference",
+  "pages": [
+    "Cache",
+    "Checksum",
+    "Compression",
+    "Console",
+    "DateTime",
+    "FileSystem",
+    "Testing",
+    "Url"
+  ]
+}

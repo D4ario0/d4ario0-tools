@@ -1,0 +1,16 @@
+[package]
+name = "pkcs12-kdf"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The RFC 7292 PKCS#12 key derivation (SHA-1, SHA-256) for @d4ario0/pki. The one PKCS#12 step with no native equivalent in Web Crypto or node:crypto. No dependencies."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,16 @@
+{
+  "title": "Encoding reference",
+  "pages": [
+    "Base64",
+    "Csv",
+    "EncodingError",
+    "Hex",
+    "Json",
+    "Png",
+    "Toml",
+    "Utf16",
+    "Utf8",
+    "Xml",
+    "Yaml"
+  ]
+}

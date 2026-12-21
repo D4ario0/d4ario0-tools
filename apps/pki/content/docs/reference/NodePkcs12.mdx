@@ -1,0 +1,171 @@
+---
+title: "NodePkcs12"
+description: "`Pkcs12.parse`, `identity` and `create` with PBKDF2, AES-CBC and 3DES-CBC on `node:crypto`."
+---
+
+`Pkcs12.parse`, `identity` and `create` with PBKDF2, AES-CBC and 3DES-CBC on `node:crypto`.
+Same arguments, results and errors as the portable functions, plus an opt-in OpenSSL reader
+for trusted single-key files. The RFC 7292 KDF and RC2 have no `node:crypto` equivalent; the
+KDF runs in WebAssembly as in the portable functions, so legacy RC2/3DES keystores read at
+the same speed either way.
+
+## Import
+
+```ts
+import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+```
+
+## Example
+
+```ts twoslash
+import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+
+function signer(pfx: Uint8Array, password: string) {
+  return NodePkcs12.identity(pfx, password, Date.now() / 1000);
+}
+```
+
+## Functions
+
+### `parse`
+
+```ts
+function parse(bytes: Uint8Array<ArrayBufferLike>, password: string | Redacted<string> | null): Result<Contents, CryptoError>
+```
+
+### `create`
+
+```ts
+function create(options: CreateOptions, password: string | Redacted<string>): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Write a PFX in the format OpenSSL 3 exports by default: PBES2 (PBKDF2-HMAC-SHA256 and
+AES-256-CBC) for the key and certificates, and an HMAC-SHA256 MAC. See `Pkcs12.create`.
+PBKDF2 runs natively and the RFC 7292 MAC key derivation in WebAssembly: about 0.4 s at the
+default 600,000 iterations, against about 1.4 s portable.
+
+| Parameter | Description |
+| --- | --- |
+| `options` | The key, certificates and encryption settings. |
+| `password` | Plain or wrapped in `Redacted`. Encoded as UTF-8 for PBES2 and as UTF-16 for the MAC. |
+
+**Returns** The DER PFX. Fails with `InvalidArgument` for invalid certificates or settings,
+`InvalidKey` when the key does not match the first certificate, and `ProviderUnavailable`
+without secure randomness.
+
+**Example**
+
+```ts twoslash
+import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+import { Key } from "@d4ario0/pki";
+// ---cut---
+function archive(key: Key.PrivateKey, leaf: Uint8Array, ca: Uint8Array, password: string) {
+  return NodePkcs12.create({ key, certificates: [leaf, ca] }, password);
+}
+```
+
+### `identity`
+
+```ts
+function identity(bytes: Uint8Array<ArrayBufferLike>, password: string | Redacted<string>, now: number, options?: IdentityOptions | undefined): Result<Identity, CryptoError>
+```
+
+Find the one RSA, EC or Ed25519 signing key whose certificate is valid at `now`, as
+`Pkcs12.identity` does. All private keys read from the file are zeroed after selection.
+Chain trust and revocation are still the caller's responsibility.
+
+| Parameter | Description |
+| --- | --- |
+| `bytes` | The PFX bytes. |
+| `password` | The PFX password, plain or wrapped in `Redacted`. |
+| `now` | Unix seconds at which the certificate must be valid, e.g. `Date.now() / 1000`. |
+| `options` | See `IdentityOptions`. |
+
+**Returns** The private key, certificate and certificate details. Fails with `InvalidKey` when
+there is no supported signing key, `InvalidCertificate` when no single valid signing
+certificate matches, and the errors of `parse` otherwise.
+
+**Example**
+
+```ts twoslash
+import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+// ---cut---
+function signer(pfx: Uint8Array, password: string) {
+  return NodePkcs12.identity(pfx, password, Date.now() / 1000, { trustedSingleKey: true });
+}
+```
+
+## Interfaces
+
+### `Identity`
+
+```ts
+interface Identity
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly privateKeyPkcs8` | `Uint8Array<ArrayBufferLike>` | Unencrypted PKCS#8. Zero it when done. |
+| `readonly certificateDer` | `Uint8Array<ArrayBufferLike>` | DER of the signing certificate. |
+| `readonly publicKey` | `Key.PublicKey` | RSA, RSA-PSS, EC or Ed25519. |
+| `readonly issuerName` | `string` | Issuer distinguished name in RFC 2253 order. |
+| `readonly serialNumber` | `string` | Decimal serial number. |
+| `readonly notBefore` | `number` | First valid second, in Unix seconds. |
+| `readonly notAfter` | `number` | Last valid second, in Unix seconds. |
+
+A signing key with its matching certificate, chosen from a PFX.
+
+### `Bag`
+
+```ts
+interface Bag
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly value` | `Uint8Array<ArrayBufferLike>` | Unencrypted PKCS#8 private key or DER X.509 certificate. |
+| `readonly friendlyName?` | `string \| undefined` | The friendlyName attribute, a label shown by keychains. |
+| `readonly localKeyId?` | `Uint8Array<ArrayBufferLike> \| undefined` | The localKeyId attribute, which pairs a key with its certificate. |
+
+One key or certificate bag from a PFX, with its attributes.
+
+### `Contents`
+
+```ts
+interface Contents
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly keys` | `readonly Bag[]` | Private key bags, decrypted. |
+| `readonly certificates` | `readonly Bag[]` | Certificate bags. |
+
+Every key and certificate bag in a PFX, in file order. Nothing in it is trusted.
+
+### `CreateOptions`
+
+```ts
+interface CreateOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly key?` | `Key.PrivateKey \| undefined` | The private key. Its certificate must be the first entry of `certificates`. |
+| `readonly certificates` | `readonly Uint8Array<ArrayBufferLike>[]` | DER certificates: the key's certificate first, then its chain. At most 64. |
+| `readonly friendlyName?` | `string \| undefined` | Label shown by keychains for the key and its certificate. |
+| `readonly iterations?` | `number \| undefined` | PBKDF2 iterations for the key, the certificates and the MAC, from 1,000 to 2,000,000. Defaults to 600,000, where a file with a key takes about 1.4 s. `createAsync` and `NodePkcs12.create` run PBKDF2 natively and take about 0.4 s. The MAC key derivation has no native equivalent and runs in WebAssembly where the runtime allows it. OpenSSL uses 2,048, which is fast to brute force. |
+| `readonly encryptCertificates?` | `boolean \| undefined` | Encrypt the certificate bags too, as OpenSSL does. Defaults to `true`. |
+
+What to put in a new PFX. See `create`.
+
+### `IdentityOptions`
+
+```ts
+interface IdentityOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly trustedSingleKey?` | `boolean \| undefined` | Read with OpenSSL's `crypto.parsePKCS12` after checking the MAC and iteration counts. It returns only the first key and drops bag attributes, so use it only for trusted files known to hold one key. Ignored where Node lacks `parsePKCS12`. Defaults to `false`. |
+
+Options for `identity`.

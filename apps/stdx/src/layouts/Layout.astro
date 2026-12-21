@@ -1,0 +1,32 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import '@/styles/global.css';
+import { appName, withBase } from '@/lib/shared';
+
+interface Props {
+  title: string;
+  description?: string;
+  image?: string;
+}
+
+const { title, description, image } = Astro.props;
+// "Logging | @d4ario0/stdx"; a page titled with the package name alone keeps it once.
+const fullTitle = title === appName ? title : `${title} | ${appName}`;
+// Social cards need an absolute og:image URL; `site` in astro.config.mjs supplies the origin.
+const imageUrl = image && Astro.site ? new URL(image, Astro.site).href : image;
+---
+
+<html lang="en" transition:animate="none">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href={withBase("/favicon.svg")} />
+    <title>{fullTitle}</title>
+    {description && <meta name="description" content={description} />}
+    {imageUrl && <meta property="og:image" content={imageUrl} />}
+    <ClientRouter />
+  </head>
+  <body class="flex flex-col min-h-screen">
+    <slot />
+  </body>
+</html>

@@ -1,0 +1,432 @@
+---
+title: "Tsp"
+description: "RFC 3161 time-stamps: build requests, read and verify responses and tokens, run a small time-stamping authority, and time-stamp CMS signatures (CAdES-T)."
+---
+
+RFC 3161 time-stamps: build requests, read and verify responses and tokens, run a small
+time-stamping authority, and time-stamp CMS signatures (CAdES-T).
+
+A verified token proves that a hash existed at `time`, according to a TSA whose certificate
+signed it. As with `Cms.verify`, trust in that certificate is the caller's: pass
+`timestamp.certificate` to `Chain.validate` with your TSA trust anchors. Fetching stays with
+the caller: POST the request with `Content-Type: application/timestamp-query`.
+
+## Import
+
+```ts
+import { Tsp } from "@d4ario0/pki";
+// or from the subpath
+import * as Tsp from "@d4ario0/pki/Tsp";
+```
+
+## Example
+
+```ts twoslash
+import { Tsp } from "@d4ario0/pki";
+
+const request = Tsp.request("signed document");
+if (request.ok) console.log(request.value.hash); // "SHA-256"
+```
+
+## Functions
+
+### `request`
+
+```ts
+function request(data: Uint8Array | string, options?: RequestOptions): Result<Request, TspError>
+```
+
+Build a TimeStampReq for `data`. Keep the returned request to check the response.
+
+**Returns** The request, or a TspError with reason `InvalidArgument`.
+
+**Example**
+
+```ts twoslash
+import { Tsp } from "@d4ario0/pki";
+// ---cut---
+const request = Tsp.request("invoice", { hash: "SHA-384" });
+if (request.ok) console.log(request.value.hash); // "SHA-384"
+```
+
+### `parseRequest`
+
+```ts
+function parseRequest(der: Uint8Array): Result<Request, TspError>
+```
+
+Read a DER TimeStampReq, as a TSA receives it. Requests with extensions are refused.
+
+**Returns** The request, or a TspError with reason `Malformed` or `Unsupported`.
+
+**Example**
+
+```ts twoslash
+import { Tsp } from "@d4ario0/pki";
+// ---cut---
+const request = Tsp.request("invoice", { nonce: 42n });
+request.flatMap(r => Tsp.parseRequest(r.der)).map(r => r.nonce); // Ok(42n)
+```
+
+### `parseToken`
+
+```ts
+function parseToken(bytes: Uint8Array): Result<Token, TspError>
+```
+
+Read a time-stamp token: a CMS ContentInfo holding a TSTInfo, as found in a response or
+a signature's unsigned attributes. Nothing is verified.
+
+**Returns** The unverified token or a `TspError` for malformed or unsupported input.
+
+**Example**
+
+```ts twoslash
+import { Tsp } from "@d4ario0/pki";
+// ---cut---
+function claimedTime(bytes: Uint8Array) {
+  return Tsp.parseToken(bytes).map(token => token.info.time); // Not yet verified
+}
+```
+
+### `parseResponse`
+
+```ts
+function parseResponse(bytes: Uint8Array): Result<Response, TspError>
+```
+
+Read a TimeStampResp. A granted response carries a parsed token. Nothing is verified.
+
+**Returns** The response, or a `TspError`: `InvalidArgument` above 16 MiB, `Malformed` for invalid
+structure or `Unsupported` for unsupported features.
+
+**Example**
+
+```ts twoslash
+import { Tsp } from "@d4ario0/pki";
+// ---cut---
+function inspect(bytes: Uint8Array) {
+  const reply = Tsp.parseResponse(bytes);
+  if (reply.ok && reply.value.status > 1) console.warn(reply.value.failInfo);
+  return reply;
+}
+```
+
+### `verify`
+
+```ts
+function verify(token: Token, options: VerifyOptions): AsyncResult<Timestamp, TspError>
+```
+
+Verify a token: the TSA's CMS signature with its ESS signing certificate attribute (RFC 5816
+signingCertificateV2 or RFC 3161 v1), the TSA certificate's timeStamping usage and validity at
+the stated time, and the message imprint against `data` or `digest`.
+
+**Returns** The time-stamp or a `TspError` for an unsupported hash, invalid input, a mismatched imprint,
+failed CMS verification or invalid TSA certificate.
+Validate `certificate` with `Chain.validate` separately.
+
+**Example**
+
+```ts twoslash
+import { Tsp } from "@d4ario0/pki";
+// ---cut---
+async function check(token: Tsp.Token, data: Uint8Array) {
+  const stamp = await Tsp.verify(token, { data });
+  if (!stamp.ok) console.warn(stamp.error.reason);
+  return stamp; // Still check the TSA certificate chain.
+}
+```
+
+### `verifyResponse`
+
+```ts
+function verifyResponse(response: Response, sent: Request, options?: Omit<VerifyOptions, "data" | "digest">): AsyncResult<Timestamp, TspError>
+```
+
+Check a TimeStampResp against the request that produced it: granted status, imprint, nonce,
+requested policy, an included TSA certificate when `certReq` was set, then `verify`.
+
+**Returns** The verified time-stamp, or a TspError. `Rejected` carries the status text and failure names.
+
+**Example**
+
+```ts twoslash
+import { Tsp } from "@d4ario0/pki";
+// ---cut---
+async function check(bytes: Uint8Array, sent: Tsp.Request) {
+  const reply = Tsp.parseResponse(bytes);
+  if (!reply.ok) return reply;
+  return Tsp.verifyResponse(reply.value, sent);
+}
+```
+
+### `respond`
+
+```ts
+function respond(der: Uint8Array, authority: Authority, options?: RespondOptions): AsyncResult<Uint8Array<ArrayBuffer>, TspError>
+```
+
+Answer a TimeStampReq as a time-stamping authority: write a granted TimeStampResp whose token
+is CMS SignedData with an ESS signingCertificateV2 attribute. Suitable for internal TSAs and
+tests. It does not keep a clock source or serial number registry; the caller provides both.
+
+| Parameter | Description |
+| --- | --- |
+| `der` | The DER TimeStampReq. |
+
+**Returns** The DER TimeStampResp or a `TspError`: `Malformed` or `Unsupported` for request errors,
+`Policy` for a policy mismatch, `TsaCertificate` for invalid TSA usage or validity dates,
+`InvalidArgument` for invalid settings or unavailable randomness, or `Signature` for a signing failure.
+
+**Example**
+
+```ts twoslash
+import { Tsp } from "@d4ario0/pki";
+// ---cut---
+async function reply(request: Uint8Array, tsa: Tsp.Authority) {
+  const body = await Tsp.respond(request, tsa);
+  if (!body.ok) console.warn(body.error.reason);
+  return body;
+}
+```
+
+### `signatureTimestamps`
+
+```ts
+function signatureTimestamps(info: Cms.SignerInfo): Result<readonly Token[], TspError>
+```
+
+Read the signature time-stamp tokens (id-aa-signatureTimeStampToken) in a signer's unsigned
+attributes, as CAdES-T adds them. Verify each with `verify` and `data: info.signature`.
+
+**Returns** The tokens, an empty array if absent, or a `TspError` if a token cannot be parsed.
+
+**Example**
+
+```ts twoslash
+import { Cms, Tsp } from "@d4ario0/pki";
+// ---cut---
+function count(info: Cms.SignerInfo) {
+  return Tsp.signatureTimestamps(info).map(tokens => tokens.length);
+}
+```
+
+### `attach`
+
+```ts
+function attach(signedDer: Uint8Array, token: Uint8Array, signer?: number): Result<Uint8Array<ArrayBuffer>, TspError>
+```
+
+Add a signature time-stamp token to one signer of a DER CMS SignedData, making a CAdES-T
+signature. Request the token with `Tsp.request(signerInfo.signature)`. The signed parts are
+copied unchanged. Streamed BER input must be re-encoded as DER first.
+
+| Parameter | Description |
+| --- | --- |
+| `signedDer` | The DER ContentInfo, such as `Cms.sign` output. |
+| `token` | The token's ContentInfo, `response.token.bytes`. |
+| `signer` | Index of the signer in `signerInfos`. Defaults to 0. |
+
+**Returns** Updated DER or a `TspError` for invalid input, a missing signer or malformed token DER.
+This does not authenticate the token.
+
+**Example**
+
+```ts twoslash
+import { Tsp } from "@d4ario0/pki";
+// ---cut---
+function timestamp(p7s: Uint8Array, token: Tsp.Token) {
+  return Tsp.attach(p7s, token.bytes, 0); // Update the first signer.
+}
+```
+
+## Classes
+
+### `TspError`
+
+```ts
+class TspError extends TaggedError("Tsp.TspError")<{
+  message: string;
+  /**
+   * - `Malformed` / `Unsupported` / `InvalidArgument`: bad input, algorithms or options.
+   * - `Rejected`: the TSA answered with a status other than granted. See `status` and `failInfo`.
+   * - `Imprint`: the token time-stamps another hash.
+   * - `Nonce` / `Policy`: the token does not answer this request.
+   * - `TsaCertificate`: the signer is not a time-stamping certificate, was not included when
+   *   requested, or was not valid at the stated time.
+   * - `Signature`: the token's CMS signature failed. `cause` holds the `Cms.CmsError`.
+   */
+  reason: "Malformed" | "Unsupported" | "InvalidArgument" | "Rejected" | "Imprint" | "Nonce" | "Policy" |
+    "TsaCertificate" | "Signature";
+  cause?: unknown;
+}>
+new (props: { message: string; reason: "Malformed" | "Unsupported" | "InvalidArgument" | "Rejected" | "Imprint" | "Nonce" | "Policy" | "TsaCertificate" | "Signature"; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Tsp.TspError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason` | `"InvalidArgument" \| "Signature" \| "Malformed" \| "Unsupported" \| "Nonce" \| "Rejected" \| "Imprint" \| "Policy" \| "TsaCertificate"` | - `Malformed` / `Unsupported` / `InvalidArgument`: bad input, algorithms or options. - `Rejected`: the TSA answered with a status other than granted. See `status` and `failInfo`. - `Imprint`: the token time-stamps another hash. - `Nonce` / `Policy`: the token does not answer this request. - `TsaCertificate`: the signer is not a time-stamping certificate, was not included when requested, or was not valid at the stated time. - `Signature`: the token's CMS signature failed. `cause` holds the `Cms.CmsError`. |
+| `cause?` | `unknown` |  |
+
+Why a time-stamp operation failed.
+
+## Interfaces
+
+### `Request`
+
+```ts
+interface Request
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly der` | `Uint8Array<ArrayBuffer>` | DER TimeStampReq to send. |
+| `readonly hash` | `Hash` | Digest used for the message imprint. |
+| `readonly digest` | `Uint8Array<ArrayBufferLike>` | The hashed message. |
+| `readonly nonce?` | `bigint \| undefined` | The nonce the response must echo. |
+| `readonly policy?` | `string \| undefined` | The requested TSA policy OID. |
+| `readonly certReq` | `boolean` | Whether the TSA was asked to include its certificate. |
+
+A time-stamp request, kept to check the response against.
+
+### `RequestOptions`
+
+```ts
+interface RequestOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly hash?` | `Hash \| undefined` | Defaults to SHA-256. |
+| `readonly prehashed?` | `boolean \| undefined` | Pass `data` as an already computed digest of `hash`. |
+| `readonly nonce?` | `bigint \| false \| undefined` | A random 64-bit nonce by default. Pass a positive bigint, or `false` to omit it. |
+| `readonly policy?` | `string \| undefined` | Ask for a specific TSA policy OID. |
+| `readonly certReq?` | `boolean \| undefined` | Ask the TSA to include its certificate. Defaults to `true`. |
+
+Options for `request`.
+
+### `TstInfo`
+
+```ts
+interface TstInfo
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly policy` | `string` | TSA policy OID. |
+| `readonly hashAlgorithm` | `string` | Digest OID of the message imprint. |
+| `readonly hashedMessage` | `Uint8Array<ArrayBufferLike>` | Hash of the time-stamped data. |
+| `readonly serialNumber` | `string` | Decimal serial number, unique per TSA. |
+| `readonly time` | `number` | Unix seconds, with any fraction the TSA wrote. |
+| `readonly accuracy?` | `number \| undefined` | Accuracy in seconds, when stated. |
+| `readonly ordering` | `boolean` | Whether tokens from this TSA can be ordered by time alone. |
+| `readonly nonce?` | `bigint \| undefined` | The request nonce, echoed. |
+| `readonly tsa?` | `X509.GeneralName \| undefined` | The TSA's name, when stated. |
+
+Content of a time-stamp token (RFC 3161 TSTInfo).
+
+### `Token`
+
+```ts
+interface Token
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly signed` | `Cms.SignedData` | The token's CMS SignedData. |
+| `readonly info` | `TstInfo` | The TSTInfo the TSA signed. |
+| `readonly bytes` | `Uint8Array<ArrayBufferLike>` | The token's DER or BER ContentInfo. |
+
+A parsed, unverified time-stamp token: CMS SignedData holding a TSTInfo.
+
+### `Response`
+
+```ts
+interface Response
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly status` | `number` | 0 granted, 1 granted with modifications, 2 rejection, 3 waiting, 4 and 5 revocation notices. |
+| `readonly statusText` | `readonly string[]` | Free text the TSA added, often the reason for a rejection. |
+| `readonly failInfo` | `readonly string[]` | Failure names such as `badAlg`, `badRequest`, `badDataFormat` or `timeNotAvailable`. |
+| `readonly token?` | `Token \| undefined` | Present when the status is 0 or 1. |
+
+A parsed TimeStampResp.
+
+### `Timestamp`
+
+```ts
+interface Timestamp
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly time` | `number` | Unix seconds. |
+| `readonly accuracy?` | `number \| undefined` | Stated accuracy in seconds. |
+| `readonly serialNumber` | `string` | Decimal serial number, unique per TSA. |
+| `readonly policy` | `string` | The TSA policy the token was issued under. |
+| `readonly certificate` | `X509.Certificate` | The TSA certificate that signed the token. Validate it with `Chain.validate`. |
+| `readonly info` | `TstInfo` | The full TSTInfo. |
+
+A verified time-stamp.
+
+### `VerifyOptions`
+
+```ts
+interface VerifyOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly data?` | `string \| Uint8Array<ArrayBufferLike> \| undefined` | The time-stamped data. Give this or `digest`. |
+| `readonly digest?` | `Uint8Array<ArrayBufferLike> \| undefined` | The hash of the time-stamped data, in the token's digest algorithm. |
+| `readonly certificates?` | `readonly X509.Certificate[] \| undefined` | More certificates to find the TSA among. |
+| `readonly allowSha1?` | `boolean \| undefined` | Accept SHA-1 imprints and signatures, for old archives only. |
+| `readonly provider?` | `Crypto \| undefined` | Web Crypto provider for RSA. |
+| `readonly ecdsa?` | `"sync" \| "web" \| undefined` | Verify ECDSA in `"sync"` TypeScript (default) or through `"web"` Crypto. |
+| `readonly cache?` | `X509.SignatureCache \| undefined` | A shared `X509.signatureCache`. |
+
+Options for `verify`.
+
+### `Authority`
+
+```ts
+interface Authority
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly key` | `Key.PrivateKey` | The TSA's private key. |
+| `readonly certificate` | `X509.Certificate` | Must have a critical ExtendedKeyUsage of timeStamping only. |
+| `readonly policy` | `string` | Policy OID written in every token. |
+| `readonly certificates?` | `readonly X509.Certificate[] \| undefined` | Chain certificates to include when the request asks for certificates. |
+
+A time-stamping authority for `respond`.
+
+### `RespondOptions`
+
+```ts
+interface RespondOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly time?` | `number \| undefined` | Unix seconds. Defaults to now, rounded down to a second. |
+| `readonly serialNumber?` | `bigint \| undefined` | Positive serial number. Defaults to 64 random bits. |
+| `readonly accuracy?` | `number \| undefined` | Stated accuracy in whole seconds. |
+
+Options for `respond`.
+
+## Types
+
+### `Hash`
+
+```ts
+type Hash = "SHA-256" | "SHA-384" | "SHA-512";
+```
+
+Digests for message imprints.

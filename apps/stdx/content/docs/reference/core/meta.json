@@ -1,0 +1,13 @@
+{
+  "title": "Core reference",
+  "pages": [
+    "Equals",
+    "Function",
+    "Hash",
+    "Ref",
+    "Result",
+    "Schema",
+    "Service",
+    "Thunk"
+  ]
+}

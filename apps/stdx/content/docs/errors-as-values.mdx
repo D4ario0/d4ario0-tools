@@ -1,0 +1,167 @@
+---
+title: Errors as Values
+description: Return expected failures as Result values, give them typed names, and decide what they mean where the function is called.
+---
+
+A shop puts the quantity in its cart links: `https://shop.example/cart?qty=2`. Reading that number can fail in three ordinary ways. The link may not be a URL, `qty` may not be a number, and the number may be zero.
+
+A return type of `number` hides all three. In `@d4ario0/stdx`, a function that can fail returns `Result<T, E>`: either a success holding a `T`, or a failure holding an `E`. The signature tells the caller what can go wrong, and the caller decides what each failure means.
+
+This page builds `readQuantity` one step at a time.
+
+## Create a Result
+
+Use `Result.ok` for a value you accept and `Result.error` for a reason you reject it. Zero items is a valid integer but not a valid order, so that rule gets its own function:
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+function requirePositive(quantity: number): Result<number, "NotPositive"> {
+  if (quantity < 1) return Result.error("NotPositive");
+  return Result.ok(quantity);
+}
+```
+
+Read the outcome by checking `ok`. TypeScript only lets you read `value` or `error` after the check:
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+declare const requirePositive: (quantity: number) => Result<number, "NotPositive">;
+// ---cut---
+const checked = requirePositive(0);
+if (checked.ok) console.log(checked.value);
+else console.warn(checked.error); // "NotPositive"
+```
+
+A string literal works for a rule this small. The next sections replace it with a typed error that carries details.
+
+## Name your errors with TaggedError
+
+`TaggedError` creates an `Error` subclass with a literal `_tag` and readonly fields. Give each failure the fields its caller needs to act on it:
+
+```ts twoslash
+import { Result, TaggedError } from "@d4ario0/stdx";
+
+export class BadLink extends TaggedError("BadLink")<{ link: string; message: string }> {}
+export class TooFew extends TaggedError("TooFew")<{ quantity: number; message: string }> {}
+
+export function requirePositive(quantity: number): Result<number, TooFew> {
+  if (quantity < 1) {
+    return Result.error(new TooFew({ quantity, message: "Order at least one item" }));
+  }
+  return Result.ok(quantity);
+}
+```
+
+`@d4ario0/stdx` functions follow the same convention. `Num.parseInteger` returns `Result<number, Num.ParseError>`, and the error has the tag `"Num.ParseError"` and an `input` field holding the rejected text. Prefix your own tags with the module name (`"Json.JsonError"`) when they could clash.
+
+## Wrap code that throws
+
+`new URL` throws on bad input. `Result.try` runs a callback and turns a thrown exception into a failure. The second argument maps the exception to your own error type:
+
+```ts twoslash
+import { Result, TaggedError } from "@d4ario0/stdx";
+
+class BadLink extends TaggedError("BadLink")<{ link: string; message: string }> {}
+// ---cut---
+function parseLink(link: string): Result<URL, BadLink> {
+  return Result.try(
+    () => new URL(link),
+    () => new BadLink({ link, message: "Not a valid URL" }),
+  );
+}
+```
+
+Without the second argument, the error type is the native `Error`. Map it when callers need to tell this failure apart from others. `Result.try` also accepts an async callback and gives an `AsyncResult`, and `Result.wrap` turns a throwing function into one that returns a `Result`.
+
+## Chain the steps
+
+`map` transforms a success with a function that cannot fail. `flatMap` continues with a function that returns another `Result`. Both skip their callback when the `Result` is already a failure, and pass that failure through.
+
+```ts twoslash
+import { Num, Result, TaggedError } from "@d4ario0/stdx";
+
+class BadLink extends TaggedError("BadLink")<{ link: string; message: string }> {}
+class TooFew extends TaggedError("TooFew")<{ quantity: number; message: string }> {}
+declare function parseLink(link: string): Result<URL, BadLink>;
+declare function requirePositive(quantity: number): Result<number, TooFew>;
+// ---cut---
+function readQuantity(link: string) {
+  return parseLink(link)
+    .map(url => url.searchParams.get("qty") ?? "1")
+    .flatMap(Num.parseInteger)
+    .flatMap(requirePositive);
+}
+// (link: string) => Result<number, BadLink | Num.ParseError | TooFew>
+```
+
+| Input | Result |
+| --- | --- |
+| `"https://shop.example/cart?qty=2"` | success, `2` |
+| `"https://shop.example/cart"` | success, `1` |
+| `"https://shop.example/cart?qty=two"` | failure, `Num.ParseError` |
+| `"https://shop.example/cart?qty=0"` | failure, `TooFew` |
+| `"cart?qty=2"` | failure, `BadLink` |
+
+The error type is the union of every step's error. Nothing was thrown, so a list of links gives you a list of outcomes instead of an exception halfway through. Use `mapError` to translate an error into the caller's terms.
+
+For longer workflows, [Composing steps](/docs/composing-steps) writes the same chain as straight-line code with `Result.fn`.
+
+## Decide at the call site
+
+`readQuantity` does not know whether it runs in a checkout form, a CSV importer or an HTTP handler. Each of those turns a failure into something different: a hint next to a field, a line in a report, a status code. Keep the `Result` intact until it reaches that code.
+
+Narrow with `ok`, then call `match` on the error. It requires one handler per tag, so adding a new error to `readQuantity` makes every unhandled call site fail to compile:
+
+```ts twoslash
+import { Num, Result, TaggedError } from "@d4ario0/stdx";
+
+class BadLink extends TaggedError("BadLink")<{ link: string; message: string }> {}
+class TooFew extends TaggedError("TooFew")<{ quantity: number; message: string }> {}
+declare function readQuantity(link: string): Result<number, BadLink | Num.ParseError | TooFew>;
+// ---cut---
+function cartMessage(link: string): string {
+  const quantity = readQuantity(link);
+  if (quantity.ok) return `Total: $${quantity.value * 5}`;
+
+  return quantity.error.match({
+    BadLink: () => "This cart link is broken",
+    "Num.ParseError": error => `"${error.input}" is not a whole number`,
+    TooFew: error => error.message,
+  });
+}
+```
+
+An importer would call the same `readQuantity` and push the error into its report instead. [Narrowing and matching](/docs/narrowing-and-matching) covers the other ways to take a `Result` apart.
+
+<Callout type="idea" title="Design errors for the caller">
+  For each failure, ask what the caller would do next. If two failures lead to different actions, give them different tags. Use plain return values for transformations that cannot fail, and `undefined` for lookups that may find nothing.
+</Callout>
+
+## Bugs are not Results
+
+A `Result` is for failures the caller can act on. A bug, such as a `match` handler that throws, is not one of them. `@d4ario0/stdx` throws it as a `Panic` that keeps the original exception as `cause`, so it never widens your error types:
+
+```ts twoslash
+import { isPanic, Num } from "@d4ario0/stdx";
+
+const parsed = Num.parseInteger("two");
+try {
+  if (!parsed.ok) {
+    parsed.error.match({
+      "Num.ParseError": () => {
+        throw new Error("Broken invariant");
+      },
+    });
+  }
+} catch (cause) {
+  if (!isPanic(cause)) throw cause;
+  console.error(cause.cause); // Error: Broken invariant
+}
+```
+
+Fix panics; do not handle them as expected failures.
+
+## Reference
+
+[`Result`](/docs/reference/core/Result), [`TaggedErrors`](/docs/reference/data/TaggedErrors)

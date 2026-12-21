@@ -1,0 +1,214 @@
+---
+title: "Ocsp"
+description: "Build unsigned OCSP requests and authenticate BasicOCSPResponse evidence offline."
+---
+
+Build unsigned OCSP requests and authenticate BasicOCSPResponse evidence offline. Sending the
+request stays with the caller: POST it as `application/ocsp-request` to a responder from
+`X509.Certificate.authorityInfoAccess`.
+
+## Import
+
+```ts
+import { Ocsp } from "@d4ario0/pki";
+// or from the subpath
+import * as Ocsp from "@d4ario0/pki/Ocsp";
+```
+
+## Example
+
+```ts twoslash
+import { Ocsp, X509 } from "@d4ario0/pki";
+
+async function status(bytes: Uint8Array, cert: X509.Certificate, issuer: X509.Certificate) {
+  const reply = Ocsp.parse(bytes);
+  if (!reply.ok) return reply;
+  return Ocsp.verify(reply.value, cert, issuer).map(entry => entry.status);
+}
+```
+
+## Functions
+
+### `request`
+
+```ts
+function request(cert: X509.Certificate, issuer: X509.Certificate, options?: RequestOptions): Result<Uint8Array<ArrayBuffer>, RevocationError>
+```
+
+Build one unsigned DER OCSPRequest for `cert`. The CertID uses SHA-256 unless `hash` is
+`"SHA-1"`. Without a nonce the response can be cached; with one, pass the same nonce to
+`verify`.
+
+**Returns** The request bytes, or a RevocationError: `WrongIssuer` when `issuer` did not issue
+`cert`, and `Nonce` for a nonce outside 16 to 32 bytes.
+
+**Example**
+
+```ts twoslash
+import { Ocsp, X509 } from "@d4ario0/pki";
+// ---cut---
+function query(cert: X509.Certificate, issuer: X509.Certificate) {
+  const nonce = crypto.getRandomValues(new Uint8Array(16));
+  return Ocsp.request(cert, issuer, { nonce }).map(body => ({ body, nonce }));
+}
+```
+
+### `parse`
+
+```ts
+function parse(input: Uint8Array): Result<Response, RevocationError>
+```
+
+Read a DER OCSPResponse holding a BasicOCSPResponse. Nothing is verified.
+
+**Returns** The response, or a RevocationError: `ResponderError` for a non-successful response
+status (an unauthenticated protocol error, not an `unknown` status), `Unsupported` for other
+response types and `Malformed` for invalid input.
+
+**Example**
+
+```ts twoslash
+import { Ocsp } from "@d4ario0/pki";
+// ---cut---
+function producedAt(bytes: Uint8Array) {
+  return Ocsp.parse(bytes).map(response => response.producedAt); // Unix seconds
+}
+```
+
+### `verify`
+
+```ts
+function verify(response: Response, cert: X509.Certificate, issuer: X509.Certificate, options?: VerifyOptions): AsyncResult<SingleResponse, RevocationError>
+```
+
+Find and authenticate the status of `cert`. The response must be signed by `issuer`, or by a
+delegated responder that `issuer` certified with the OCSPSigning purpose. The status must be
+fresh at `now`, and the nonce must match when given. Delegated responders are not checked
+for revocation themselves.
+
+| Parameter | Description |
+| --- | --- |
+| `options` | `now`, `maxAge`, `nonce`, extra `responders`, and the `X509.verify` options. |
+
+**Returns** The matching SingleResponse, whose `status` may be `revoked` or `unknown`, or a
+RevocationError: `WrongIssuer`, `Nonce`, `NoMatch`, `Stale`, `Unauthorized` or `Signature`.
+
+**Example**
+
+```ts twoslash
+import { Ocsp, X509 } from "@d4ario0/pki";
+// ---cut---
+async function check(reply: Ocsp.Response, cert: X509.Certificate, issuer: X509.Certificate) {
+  const result = await Ocsp.verify(reply, cert, issuer);
+  return result.ok ? result.value.status : "unverified";
+}
+```
+
+## Classes
+
+### `RevocationError`
+
+```ts
+class RevocationError extends TaggedError("RevocationError")<{
+  message: string;
+  reason: "Malformed" | "ResponderError" | "Unsupported" | "WrongIssuer" | "Unauthorized" | "Signature" | "Stale" | "Nonce" | "NoMatch";
+  cause?: unknown;
+}>
+new (props: { message: string; reason: "Malformed" | "ResponderError" | "Unsupported" | "WrongIssuer" | "Unauthorized" | "Signature" | "Stale" | "Nonce" | "NoMatch"; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"RevocationError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason` | `"Signature" \| "Malformed" \| "Unsupported" \| "ResponderError" \| "WrongIssuer" \| "Unauthorized" \| "Stale" \| "Nonce" \| "NoMatch"` |  |
+| `cause?` | `unknown` |  |
+
+Evidence could not establish a status. A verified revocation is a successful status, not an error.
+Inspect `reason`: `Stale` evidence can be refetched, while `Signature` or `Unauthorized` evidence
+should not be trusted from that source.
+
+**Example**
+
+```ts twoslash
+import { Crl, X509 } from "@d4ario0/pki";
+// ---cut---
+async function stale(list: Crl.List, issuer: X509.Certificate) {
+  const result = await Crl.verify(list, issuer);
+  return !result.ok && result.error.reason === "Stale";
+}
+```
+
+## Interfaces
+
+### `RequestOptions`
+
+```ts
+interface RequestOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly hash?` | `"SHA-256" \| "SHA-1" \| undefined` | CertID digest. SHA-256 by default; use SHA-1 for responders that require it. |
+| `readonly nonce?` | `Uint8Array<ArrayBufferLike> \| undefined` | Supply 16 to 32 random bytes and verify the same nonce on the response. |
+
+The digest identifies an issuer. It is independent of the response signature algorithm.
+
+### `SingleResponse`
+
+```ts
+interface SingleResponse
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly hash` | `"SHA-256" \| "SHA-1"` | Digest of the CertID. |
+| `readonly issuerNameHash` | `Uint8Array<ArrayBufferLike>` | Hash of the issuer's DER name. |
+| `readonly issuerKeyHash` | `Uint8Array<ArrayBufferLike>` | Hash of the issuer's public key bits. |
+| `readonly serialNumber` | `string` | Decimal serial number of the certificate. |
+| `readonly status` | `"good" \| "revoked" \| "unknown"` | The responder's answer. `unknown` is authenticated but not conclusive. |
+| `readonly revokedAt?` | `number \| undefined` | When it was revoked, in Unix seconds. |
+| `readonly reason?` | `number \| undefined` | CRLReason code, when the responder states one. |
+| `readonly thisUpdate` | `number` | When the status was known to be correct, in Unix seconds. |
+| `readonly nextUpdate?` | `number \| undefined` | When newer status will be available, in Unix seconds. |
+
+One unverified SingleResponse. All times are Unix seconds.
+
+### `Response`
+
+```ts
+interface Response
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly responder` | `{ readonly nameDer: Uint8Array; } \| { readonly keyHash: Uint8Array; }` | The responder by DER name or by SHA-1 of its key bits. |
+| `readonly producedAt` | `number` | When the response was signed, in Unix seconds. |
+| `readonly responses` | `readonly SingleResponse[]` | Status for each requested certificate. |
+| `readonly certificates` | `readonly X509.Certificate[]` | Certificates the responder included, usually a delegated signer. Untrusted. |
+| `readonly nonce?` | `Uint8Array<ArrayBufferLike> \| undefined` | The echoed request nonce, when present. |
+| `readonly signatureAlgorithm` | `string` | Signature algorithm as a dotted OID, e.g. `"1.2.840.113549.1.1.11"` for sha256WithRSAEncryption. |
+| `readonly signatureParameters?` | `Uint8Array<ArrayBufferLike> \| undefined` | DER of the signature algorithm parameters, when present. |
+| `readonly signature` | `Uint8Array<ArrayBufferLike>` | The signature bytes. ECDSA signatures are DER. |
+| `readonly tbs` | `Uint8Array<ArrayBufferLike>` | DER of the signed TBSCertificate. |
+
+Parsed OCSP evidence. Embedded certificates are untrusted until verification.
+
+### `VerifyOptions`
+
+```ts
+interface VerifyOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly nonce?` | `Uint8Array<ArrayBufferLike> \| undefined` | Require the response to echo this request nonce. |
+| `readonly responders?` | `readonly X509.Certificate[] \| undefined` | Optional direct delegates not embedded in the response. |
+| `readonly now?` | `number \| undefined` | Unix seconds. Defaults to the current time. |
+| `readonly maxAge?` | `number \| undefined` | Maximum age in seconds. Without nextUpdate the default is 24 hours. |
+| `readonly allowSha1?` | `boolean \| undefined` | Accept SHA-1 RSA signatures, which are forgeable. Only for checking old archives. |
+| `readonly provider?` | `Crypto \| undefined` | Web Crypto provider for RSA, and for ECDSA with `ecdsa: "web"`. Defaults to `globalThis.crypto`. |
+| `readonly ecdsa?` | `"sync" \| "web" \| undefined` | Where to verify ECDSA: `"sync"` (default) in pure TypeScript, or `"web"` through Web Crypto, which is native and much faster on Workers. Both accept and reject the same signatures. |
+| `readonly cache?` | `X509.SignatureCache \| undefined` | Remember valid signatures across calls. See `signatureCache`. |
+
+Pass the request nonce to require an exact echo.

@@ -1,0 +1,525 @@
+---
+title: "Arr"
+description: "Filter, partition, group, sort and batch dense arrays without mutating them."
+---
+
+Filter, partition, group, sort and batch dense arrays without mutating them.
+Use standalone functions for plain arrays or start a chain with `make` or `from`.
+
+For callbacks returning a `Result`, `filterMap` drops errors, `partitionMap`
+collects them and `traverse` stops at the first one. A thrown callback error
+becomes a `Panic`, not a failed `Result`.
+
+## Import
+
+```ts
+import { Arr } from "@d4ario0/stdx";
+// or from the subpath
+import * as Arr from "@d4ario0/stdx/Arr";
+```
+
+## Example
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+
+const teams = ["core", "web", "core"];
+Arr.countBy(teams, team => team); // { core: 2, web: 1 }
+```
+
+## Functions
+
+### `isNonEmpty`
+
+```ts
+function isNonEmpty<T>(v: readonly T[]): v is readonly [T, ...T[]]
+```
+
+Narrow a dense array to one with a first item.
+
+**Returns** `true` when `v` has at least one item; narrows the type to a non-empty tuple.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.isNonEmpty([]); // false
+Arr.isNonEmpty([1]); // true
+```
+
+### `hasAtLeast`
+
+```ts
+function hasAtLeast<T, N extends number>(v: readonly T[], minimum: number extends N ? never : N): v is Prefix<T, N>
+function hasAtLeast(v: readonly unknown[], minimum: number): boolean
+```
+
+Check a minimum length. Literal minima narrow up to 64 positions to bound compiler work.
+
+| Parameter | Description |
+| --- | --- |
+| `minimum` | A safe, non-negative integer. |
+
+**Returns** `true` when `v.length >= minimum`.
+Invalid minima return false.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.hasAtLeast([1, 2], 2); // true
+Arr.hasAtLeast([1], 2); // false
+Arr.hasAtLeast([1], -1); // false
+```
+
+### `only`
+
+```ts
+function only<T>(v: readonly T[]): T | undefined
+```
+
+Return the sole item, or `undefined` for zero or multiple items.
+
+**Returns** The only item, or `undefined` when the length is not exactly one.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.only(["a"]); // "a"
+Arr.only([]); // undefined
+Arr.only(["a", "b"]); // undefined
+```
+
+### `range`
+
+```ts
+function range<T>(length: number, f: (index: number) => T): T[]
+```
+
+Build an array by calling `f` once per index, from `0` up to (not including) `length`.
+
+| Parameter | Description |
+| --- | --- |
+| `length` | How many items to produce. Negative or non-integer lengths yield `[]`, same as `Array.from(\{ length \})`. |
+| `f` | Produces the item for each index. |
+
+**Returns** The produced items, in index order.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.range(3, i => i * i); // [0, 1, 4]
+Arr.range(0, i => i); // []
+```
+
+### `filterMap`
+
+```ts
+function filterMap<T, U, E>(v: readonly T[], f: Selector<T, Result<U, E>>): U[]
+```
+
+Transform each item once, keeping only successful values in input order.
+Use `partitionMap` to retain errors as well.
+
+**Example**
+
+```ts twoslash
+import { Arr, Num } from "@d4ario0/stdx";
+// ---cut---
+Arr.filterMap(["12", "oops", "0"], Num.parseInteger); // [12, 0]
+```
+
+### `partitionMap`
+
+```ts
+function partitionMap<T, U, E>(v: readonly T[], f: Selector<T, Result<U, E>>): [U[], E[]]
+```
+
+Transform each item once and return `[values, errors]` in input order within each group.
+
+**Example**
+
+```ts twoslash
+import { Arr, Num } from "@d4ario0/stdx";
+// ---cut---
+const [quantities, errors] = Arr.partitionMap(["12", "oops", "0"], Num.parseInteger);
+```
+
+### `traverse`
+
+```ts
+function traverse<T, U, E>(v: readonly T[], f: Selector<T, Result<U, E>>): Result<U[], E>
+```
+
+Transform items in order, stopping at the first error.
+Use `partitionMap` to process every item and retain all errors.
+
+**Returns** The collected values (`[]` for empty input) or the first callback error.
+
+**Example**
+
+```ts twoslash
+import { Arr, Num } from "@d4ario0/stdx";
+// ---cut---
+Arr.traverse(["12", "0"], Num.parseInteger).getOrThrow(); // [12, 0]
+```
+
+### `partition`
+
+```ts
+function partition<T, S extends T>(v: readonly T[], test: (item: T, index: number) => item is S): [S[], Exclude<T, S>[]]
+function partition<T>(v: readonly T[], test: Selector<T, boolean>): [T[], T[]]
+```
+
+Split an array in one pass into items that match and items that do not, preserving order.
+A type guard narrows both outputs.
+
+| Parameter | Description |
+| --- | --- |
+| `test` | Called with each item and its index. Must not throw. |
+
+**Returns** `[matches, rest]`.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.partition([1, 2, 3, 4], n => n % 2 === 0); // [[2, 4], [1, 3]]
+```
+
+### `uniqueBy`
+
+```ts
+function uniqueBy<T>(v: readonly T[], key: Selector<T, unknown>): T[]
+```
+
+Keep the first item for each distinct key. Keys are compared with `Set` equality (SameValueZero).
+
+| Parameter | Description |
+| --- | --- |
+| `key` | Derives the comparison key from each item and its index. |
+
+**Returns** A new array of the first item per key, in input order.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.uniqueBy([{ id: 1, n: "a" }, { id: 1, n: "b" }], x => x.id); // [{ id: 1, n: "a" }]
+```
+
+### `indexBy`
+
+```ts
+function indexBy<T, K extends PropertyKey>(v: readonly T[], key: Selector<T, K>): Partial<Record<K, T>>
+```
+
+Index items by a property key. Later items replace earlier ones with the same key.
+
+| Parameter | Description |
+| --- | --- |
+| `key` | Derives the index key from each item and its index. |
+
+**Returns** A plain object mapping each key to its last matching item.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.indexBy([{ id: "a", v: 1 }, { id: "a", v: 2 }], x => x.id); // { a: { id: "a", v: 2 } }
+```
+
+### `countBy`
+
+```ts
+function countBy<T, K extends PropertyKey>(v: readonly T[], key: Selector<T, K>): Partial<Record<K, number>>
+```
+
+Count occurrences of each key. Keys that never occur are absent from the result.
+
+| Parameter | Description |
+| --- | --- |
+| `key` | Derives the bucket key from each item and its index. |
+
+**Returns** A plain object mapping each observed key to its count.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.countBy(["apple", "avocado", "banana"], s => s.charAt(0)); // { a: 2, b: 1 }
+```
+
+### `groupByProp`
+
+```ts
+function groupByProp<P extends PropertyKey, T extends Record<P, PropertyKey>>(v: readonly T[], prop: P): Groups<P, T>
+```
+
+Group items by a required property. Each present group is non-empty, and its type keeps only
+the union variants whose property matches that key.
+
+| Parameter | Description |
+| --- | --- |
+| `prop` | The property whose value is the group key. |
+
+**Returns** A plain object of non-empty groups. Keys with no items are absent.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+type Shape = { kind: "circle"; r: number } | { kind: "square"; side: number };
+function circles(shapes: readonly Shape[]) {
+  const groups = Arr.groupByProp<"kind", Shape>(shapes, "kind");
+  return groups.circle; // NonEmpty<{ kind: "circle"; r: number }> | undefined
+}
+```
+
+### `sortBy`
+
+```ts
+function sortBy<T>(v: readonly T[], rules_0: Rule<T>, ...rules: Rule<T>[]): T[]
+```
+
+Sort a copy by successive keys, preserving the order of ties. Each rule is either a selector
+(ascending) or a `[selector, "asc" | "desc"]` pair. Later rules break ties left by earlier ones.
+
+Keys are compared with `<` and `>`, so mixing types in one key is not meaningful.
+
+| Parameter | Description |
+| --- | --- |
+| `rules` | One or more sort rules, applied in order. |
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+const people = [{ team: "A", age: 32 }, { team: "A", age: 45 }];
+Arr.sortBy(people, p => p.team, [p => p.age, "desc"]);
+// Ascending by team; within each team, oldest first.
+```
+
+### `firstBy`
+
+```ts
+function firstBy<T>(v: readonly T[], rules_0: Rule<T>, ...rules: Rule<T>[]): T | undefined
+```
+
+Find the first item in `sortBy` order without sorting the whole array. A single pass.
+Ties keep the earlier item.
+
+| Parameter | Description |
+| --- | --- |
+| `rules` | One or more sort rules, as for `sortBy`. |
+
+**Returns** The minimum item by the rules, or `undefined` for an empty array.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+const people = [{ team: "A", age: 32 }, { team: "A", age: 45 }];
+Arr.firstBy(people, [p => p.age, "desc"]); // oldest person
+```
+
+### `chunk`
+
+```ts
+function chunk<T>(v: readonly T[], n: number): Result<T[][], InvalidChunkSize>
+```
+
+Split an array into consecutive batches of `n` items. The final batch may be shorter.
+
+**Returns** Consecutive batches, or `InvalidChunkSize` if `n` is not a positive safe integer.
+An empty input produces no batches for a valid size.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.chunk([1, 2, 3, 4, 5], 2); // Ok([[1, 2], [3, 4], [5]])
+Arr.chunk([], 2); // Ok([])
+```
+
+### `zipWith`
+
+```ts
+function zipWith<T, U, R>(v: readonly T[], other: readonly U[], f: (a: T, b: U, i: number) => R): R[]
+```
+
+Combine corresponding items with a function, up to the length of the shorter array.
+
+| Parameter | Description |
+| --- | --- |
+| `other` | The second array. |
+| `f` | Combines `a` and `b` at index `i`. |
+
+**Returns** The results, one per index in the shorter array.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.zipWith([1, 2, 3], [10, 20], (a, b) => a + b); // [11, 22]
+```
+
+### `zip`
+
+```ts
+function zip<T, U>(v: readonly T[], other: readonly U[]): [T, U][]
+```
+
+Pair corresponding items up to the length of the shorter array. Extra items are dropped.
+
+| Parameter | Description |
+| --- | --- |
+| `other` | The second array. |
+
+**Returns** Tuples `[a, b]`, one per index in the shorter array.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.zip(["a", "b", "c"], [1, 2]); // [["a", 1], ["b", 2]]
+```
+
+### `splitWhen`
+
+```ts
+function splitWhen<T>(v: readonly T[], test: Selector<T, boolean>): [T[], T[]]
+```
+
+Split before the first item that matches. The matching item starts the second array.
+Without a match, the first array holds everything and the second is empty.
+
+| Parameter | Description |
+| --- | --- |
+| `test` | Called with each item and its index. |
+
+**Returns** `[before, fromMatch]`.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.splitWhen(["a", "---", "b", "c"], s => s === "---"); // [["a"], ["---", "b", "c"]]
+Arr.splitWhen([1, 2], n => n > 5); // [[1, 2], []]
+```
+
+### `from`
+
+```ts
+function from<T>(items: Iterable<T>): ImmutableArray<T>
+```
+
+Snapshot an iterable for method chaining.
+
+### `empty`
+
+```ts
+function empty<T = never>(): ImmutableArray<T>
+```
+
+Start a chain with no items.
+
+### `make`
+
+```ts
+function make<T = never>(...items: T[]): ImmutableArray<T>
+function make<T extends unknown[]>(...items: T): ImmutableArray<T[number]>
+```
+
+Start a chain with the supplied items.
+
+## Classes
+
+### `InvalidChunkSize`
+
+```ts
+class InvalidChunkSize extends TaggedError("Stream.InvalidChunkSize")<{ size: number }>
+new (props: { size: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Stream.InvalidChunkSize"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `size` | `number` |  |
+
+The requested batch size is not a positive safe integer.
+
+### `ImmutableArray`
+
+```ts
+class ImmutableArray implements Iterable<T>
+new (items: T[])
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `length` | `number` |  |
+| `at` | `(index: number): T \| undefined` |  |
+| `isEmpty` | `(): boolean` |  |
+| `isNonEmpty` | `(): boolean` |  |
+| `hasAtLeast` | `(n: number): boolean` |  |
+| `only` | `(): T \| undefined` |  |
+| `append` | `(item: T): ImmutableArray<T>` |  |
+| `prepend` | `(item: T): ImmutableArray<T>` |  |
+| `slice` | `(start?: number, end?: number): ImmutableArray<T>` |  |
+| `map` | `<U>(fn: Selector<T, U>): ImmutableArray<U>` |  |
+| `flatMap` | `<U>(fn: Selector<T, Iterable<U>>): ImmutableArray<U>` |  |
+| `filter` | `<S>(fn: (item: T, index: number) => item is S): ImmutableArray<S>; (fn: Selector<T, boolean>): ImmutableArray<T>` |  |
+| `filterMap` | `<U, E>(fn: Selector<T, Result<U, E>>): ImmutableArray<U>` |  |
+| `traverse` | `<U, E>(fn: Selector<T, Result<U, E>>): Result<ImmutableArray<U>, E>` |  |
+| `reduce` | `<B>(initial: B, fn: (acc: B, item: T, index: number) => B): B` |  |
+| `partition` | `<S extends T>(test: (item: T, index: number) => item is S): [ImmutableArray<S>, ImmutableArray<Exclude<T, S>>]; (test: Selector<T, boolean>): [ImmutableArray<T>, ImmutableArray<T>]` |  |
+| `partitionMap` | `<U, E>(fn: Selector<T, Result<U, E>>): [ImmutableArray<U>, ImmutableArray<E>]` |  |
+| `uniqueBy` | `(key: Selector<T, unknown>): ImmutableArray<T>` |  |
+| `indexBy` | `<K>(key: Selector<T, K>): Partial<Record<K, T>>` |  |
+| `countBy` | `<K>(key: Selector<T, K>): Partial<Record<K, number>>` |  |
+| `groupByProp` | `<P, U>(this: ImmutableArray<U>, prop: P): Groups<P, U>` |  |
+| `sortBy` | `(rules_0: Rule<T>, ...rules: Rule<T>[]): ImmutableArray<T>` |  |
+| `firstBy` | `(rules_0: Rule<T>, ...rules: Rule<T>[]): T \| undefined` |  |
+| `chunk` | `(n: number): Result<ImmutableArray<T[]>, InvalidChunkSize>` |  |
+| `zip` | `<U>(other: readonly U[] \| ImmutableArray<U>): ImmutableArray<[T, U]>` |  |
+| `zipWith` | `<U, R>(other: readonly U[] \| ImmutableArray<U>, fn: (a: T, b: U, i: number) => R): ImmutableArray<R>` |  |
+| `splitWhen` | `(test: Selector<T, boolean>): [ImmutableArray<T>, ImmutableArray<T>]` |  |
+| `toArray` | `(): T[]` |  |
+| `toSet` | `(): Set<T>` |  |
+| `toMap` | `<K, V>(this: ImmutableArray<readonly [K, V]>): Map<K, V>` |  |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `from` | `<T>(items: Iterable<T>): ImmutableArray<T>` |  |
+
+An immutable snapshot of a dense sequence. Transformations return a new
+sequence and toArray returns a mutable copy.
+
+**Example**
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+// ---cut---
+Arr.make("Ada", "Lin", "Ada").map(name => name.toUpperCase()).toSet();
+```

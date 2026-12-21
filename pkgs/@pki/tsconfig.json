@@ -1,0 +1,26 @@
+// pki was written without noUncheckedIndexedAccess: its byte and DER readers bounds-check
+// explicitly, and ~400 mechanical non-null assertions would add noise without adding safety.
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": [
+      "ESNext",
+      "DOM"
+    ],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/@Runtime/Node"
+  ]
+}

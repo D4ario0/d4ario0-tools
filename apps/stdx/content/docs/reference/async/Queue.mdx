@@ -1,0 +1,491 @@
+---
+title: "Queue"
+description: "Offer and take items in first-in, first-out order, individually or in batches."
+---
+
+Offer and take items in first-in, first-out order, individually or in batches.
+Producers and consumers share the same mutable queue.
+
+Capacity is checked when the queue is created, so `bounded`, `dropping` and `sliding`
+return a `Result`. `unbounded` always succeeds. A full `bounded` queue makes producers wait. Choose `dropping` to reject new
+items, `sliding` to replace the oldest item, or `unbounded` to buffer without a limit.
+
+Start a consumer before awaiting an offer that could exceed the
+available space. Otherwise the producer can wait forever for space. After buffered items and
+pending offers drain, reads return `Done` for `end`, the supplied error
+for `fail`, or `Interrupted` for `interrupt`. Use `shutdown`
+to discard buffered work instead.
+
+## Import
+
+```ts
+import { Queue } from "@d4ario0/stdx";
+// or from the subpath
+import * as Queue from "@d4ario0/stdx/Async/Queue";
+```
+
+## Example
+
+```ts twoslash
+import { Queue } from "@d4ario0/stdx";
+
+const jobs = Queue.bounded<string>(1);
+if (jobs.ok) {
+  const batch = Queue.collect(jobs.value);
+  await Queue.offerAll(jobs.value, ["build", "test"]);
+  Queue.end(jobs.value);
+  const items = await batch;
+  if (items.ok) console.log(items.value); // ["build", "test"]
+}
+```
+
+## Functions
+
+### `isQueue`
+
+```ts
+function isQueue<A = unknown, E = unknown>(v: unknown): v is Queue<A, E>
+```
+
+Test whether a value is a queue.
+
+### `isEnqueue`
+
+```ts
+function isEnqueue<A = unknown, E = unknown>(v: unknown): v is Enqueue<A, E>
+```
+
+Test for a producer view.
+
+### `isDequeue`
+
+```ts
+function isDequeue<A = unknown, E = unknown>(v: unknown): v is Dequeue<A, E>
+```
+
+Test for a consumer view.
+
+### `asEnqueue`
+
+```ts
+function asEnqueue<A, E>(v: Queue<A, E>): Enqueue<A, E>
+```
+
+Restrict access to producer operations.
+
+### `asDequeue`
+
+```ts
+function asDequeue<A, E>(v: Queue<A, E>): Dequeue<A, E>
+```
+
+Restrict access to consumer operations.
+
+### `make`
+
+```ts
+function make<A, E = never>(options?: Options): Result<Queue<A, E>, InvalidCapacity>
+```
+
+Create a queue with optional `capacity` (default `Infinity`) and `strategy`
+(default `"suspend"`, also accepts `"dropping"` or `"sliding"`). The second type
+parameter is the error that producers can pass to `fail`.
+
+**Returns** The queue, or `InvalidCapacity` if capacity is neither a non-negative safe integer nor `Infinity`.
+
+### `bounded`
+
+```ts
+function bounded<A, E = never>(capacity: number): Result<Queue<A, E>, InvalidCapacity>
+```
+
+Wait for space when full. With zero capacity, each offer waits for a consumer to take the item.
+
+**Returns** The queue, or `InvalidCapacity` if capacity is neither a non-negative safe integer nor `Infinity`.
+
+### `dropping`
+
+```ts
+function dropping<A, E = never>(capacity: number): Result<Queue<A, E>, InvalidCapacity>
+```
+
+Discard new arrivals when full.
+
+**Returns** The queue, or `InvalidCapacity` if capacity is neither a non-negative safe integer nor `Infinity`.
+
+### `sliding`
+
+```ts
+function sliding<A, E = never>(capacity: number): Result<Queue<A, E>, InvalidCapacity>
+```
+
+Evict the oldest element when full.
+
+**Returns** The queue, or `InvalidCapacity` if capacity is neither a non-negative safe integer nor `Infinity`.
+
+### `unbounded`
+
+```ts
+function unbounded<A, E = never>(): Queue<A, E>
+```
+
+Buffer any number of elements.
+
+### `offer`
+
+```ts
+function offer<A, E>(v: Enqueue<A, E>, item: NoInfer<A>): Promise<boolean>
+```
+
+Resolve to `true` on acceptance or `false` if the queue is closed or drops the offer. A full bounded queue waits for space.
+
+### `offerUnsafe`
+
+```ts
+function offerUnsafe<A, E>(v: Enqueue<A, E>, item: NoInfer<A>): boolean
+```
+
+Return `false` immediately if the item cannot be accepted. A sliding queue still evicts the oldest item.
+
+### `offerAll`
+
+```ts
+function offerAll<A, E>(v: Enqueue<A, E>, items: Iterable<NoInfer<A>>): Promise<A[]>
+```
+
+Offer a finite iterable in order. Resolve to an empty array if all items
+were accepted, or the remaining items in their original order. If iteration
+throws, the promise rejects with a `Panic` before any items are offered.
+
+**Example**
+
+```ts twoslash
+import { Queue } from "@d4ario0/stdx";
+
+const jobs = Queue.dropping<number>(2).getOrThrow();
+await Queue.offerAll(jobs, [1, 2, 3]); // [3]
+Queue.clear(jobs).getOrThrow(); // [1, 2]
+```
+
+### `offerAllUnsafe`
+
+```ts
+function offerAllUnsafe<A, E>(v: Enqueue<A, E>, items: Iterable<NoInfer<A>>): A[]
+```
+
+Return the suffix that could not be accepted immediately.
+
+**Throws** `Panic` if iterating the input throws.
+
+### `end`
+
+```ts
+function end<A, E>(v: Enqueue<A, E>): boolean
+```
+
+Reject new offers and let consumers drain buffered items and pending offers.
+Subsequent reads return a failed result with `Done`. Return `false` if already closing.
+
+### `endUnsafe`
+
+```ts
+function endUnsafe<A, E>(v: Enqueue<A, E>): boolean
+```
+
+Synchronous alias for end.
+
+### `fail`
+
+```ts
+function fail<A, E>(v: Enqueue<A, E>, error: NoInfer<E>): boolean
+```
+
+Deliver an error after outstanding offers drain.
+
+### `failCause`
+
+```ts
+function failCause<A, E>(v: Enqueue<A, E>, error: NoInfer<E>): boolean
+```
+
+Modus uses the error itself as the failure cause.
+
+### `failCauseUnsafe`
+
+```ts
+function failCauseUnsafe<A, E>(v: Enqueue<A, E>, error: NoInfer<E>): boolean
+```
+
+Synchronous alias for fail.
+
+### `interrupt`
+
+```ts
+function interrupt<A, E>(v: Enqueue<A, E>): boolean
+```
+
+Close with `Interrupted` after buffered items and pending offers drain. Use `shutdown` to discard work immediately.
+
+### `shutdown`
+
+```ts
+function shutdown<A, E>(v: Enqueue<A, E>): boolean
+```
+
+Discard buffered items immediately and return unsent items to waiting producers.
+Readers receive `Interrupted` unless the queue already has a terminal outcome.
+
+### `shutdownUnsafe`
+
+```ts
+function shutdownUnsafe<A, E>(v: Enqueue<A, E>): boolean
+```
+
+Synchronous alias for shutdown.
+
+### `takeBetween`
+
+```ts
+function takeBetween<A, E>(v: Dequeue<A, E>, min: number, max: number): Promise<Result<A[], E | Done | Interrupted | InvalidBatch>>
+```
+
+Wait for at least `min` items and take up to `max`. Capacity limits the minimum,
+and closing allows a shorter batch. A zero-capacity queue transfers one item
+at a time. A minimum of zero returns an empty batch while the queue is open.
+
+**Returns** The batch, or `InvalidBatch` unless `min` and `max` are non-negative safe integers
+with `min <= max`. `max` may also be `Infinity`.
+
+### `takeN`
+
+```ts
+function takeN<A, E>(v: Dequeue<A, E>, n: number): Promise<Result<A[], Done | Interrupted | InvalidBatch | E>>
+```
+
+Wait for `n` items. Capacity or completion can shorten the batch.
+
+**Returns** The batch, or `InvalidBatch` if `n` is not a non-negative safe integer.
+
+### `takeAll`
+
+```ts
+function takeAll<A, E>(v: Dequeue<A, E>): Promise<Result<[A, ...A[]], E | Done | Interrupted>>
+```
+
+Wait for an item and take all currently buffered items.
+
+### `take`
+
+```ts
+function take<A, E>(v: Dequeue<A, E>): Promise<Result<A, Done | Interrupted | E>>
+```
+
+Wait for and remove the oldest item.
+
+### `peek`
+
+```ts
+function peek<A, E>(v: Dequeue<A, E>): Promise<Result<A, Done | Interrupted | E>>
+```
+
+Wait for the oldest item without removing it.
+
+### `takeUnsafe`
+
+```ts
+function takeUnsafe<A, E>(v: Dequeue<A, E>): Result<A, Done | Interrupted | E> | undefined
+```
+
+Return `undefined` if a read would block. Otherwise return the oldest item
+or a failure with `Done`, `Interrupted` or the producer's error.
+
+### `poll`
+
+```ts
+function poll<A, E>(v: Dequeue<A, E>): A | undefined
+```
+
+Remove one item immediately. Use `takeUnsafe` to distinguish an empty queue, a terminal error and a queued `undefined`.
+
+### `clear`
+
+```ts
+function clear<A, E>(v: Dequeue<A, E>): Result<A[], E | Interrupted>
+```
+
+Drain the current buffer without waiting. A normally completed queue returns
+an empty array; a failed or interrupted queue returns the terminal error once drained.
+
+### `collect`
+
+```ts
+function collect<A, E>(v: Dequeue<A, E>): Promise<Result<A[], E | Interrupted>>
+```
+
+Accumulate items until `end` and return them in order. Failure or interruption
+returns an `Err` without the accumulated items. Use `take` for long-lived queues.
+
+### `flush`
+
+```ts
+function flush<A, E>(v: Enqueue<A, E>): void
+```
+
+Resume eligible readers. Offers already do this automatically.
+
+### `flushUnsafe`
+
+```ts
+function flushUnsafe<A, E>(v: Enqueue<A, E>): void
+```
+
+Synchronous alias for flush.
+
+### `await`
+
+```ts
+function await<A, E>(v: Dequeue<A, E>): AsyncResult<void, Interrupted | E>
+```
+
+### `size`
+
+```ts
+function size<A, E>(v: Dequeue<A, E>): number
+```
+
+Count buffered items, excluding suspended writers.
+
+### `sizeUnsafe`
+
+```ts
+function sizeUnsafe<A, E>(v: Dequeue<A, E>): number
+```
+
+Synchronous alias for size.
+
+### `isFull`
+
+```ts
+function isFull<A, E>(v: Dequeue<A, E>): boolean
+```
+
+Check whether the buffer is at capacity.
+
+### `isFullUnsafe`
+
+```ts
+function isFullUnsafe<A, E>(v: Dequeue<A, E>): boolean
+```
+
+Synchronous alias for isFull.
+
+### `into`
+
+```ts
+function into<A, E>(result: Result<unknown, NoInfer<E>> | Promise<Result<unknown, NoInfer<E>>>, v: Enqueue<A, E>): Promise<boolean>
+```
+
+End the queue on a successful Result or fail it with the Result's error.
+
+## Classes
+
+### `Done`
+
+```ts
+class Done extends TaggedError("Queue.Done")<{}>
+new ()
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Queue.Done"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+Normal end of input.
+
+### `InvalidCapacity`
+
+```ts
+class InvalidCapacity extends TaggedError("Queue.InvalidCapacity")<{ capacity: number }>
+new (props: { capacity: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Queue.InvalidCapacity"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `capacity` | `number` |  |
+
+A queue capacity was not a non-negative safe integer or `Infinity`.
+
+### `InvalidBatch`
+
+```ts
+class InvalidBatch extends TaggedError("Queue.InvalidBatch")<{ min: number; max: number }>
+new (props: { min: number; max: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Queue.InvalidBatch"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `min` | `number` |  |
+| `max` | `number` |  |
+
+A batch size was not a pair of non-negative safe integers with `min <= max`.
+`max` may be `Infinity`.
+
+### `Interrupted`
+
+```ts
+class Interrupted extends TaggedError("Queue.Interrupted")<{}>
+new ()
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Queue.Interrupted"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The queue was interrupted or shut down.
+
+## Interfaces
+
+### `Enqueue`
+
+```ts
+interface Enqueue<A, E = never>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly capacity` | `number` |  |
+| `readonly strategy` | `Strategy` |  |
+
+Producer view of a queue.
+
+### `Dequeue`
+
+```ts
+interface Dequeue<A, E = never>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly capacity` | `number` |  |
+| `readonly strategy` | `Strategy` |  |
+
+Consumer view of a queue.
+
+### `Queue`
+
+```ts
+interface Queue<A, E = never>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly capacity` | `number` |  |
+| `readonly strategy` | `Strategy` |  |
+
+A queue with both producer and consumer capabilities.

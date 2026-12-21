@@ -1,0 +1,175 @@
+---
+title: "Schema"
+description: "Validate unknown input with any Standard Schema v1 validator (Zod, Valibot, ArkType and others) and get a `Result` instead of a thrown error or a library-specific report."
+---
+
+Validate unknown input with any Standard Schema v1 validator (Zod, Valibot, ArkType and others) and
+get a `Result` instead of a thrown error or a library-specific report. `parse` runs a synchronous
+validator and returns the validated value; reported issues become a `SchemaError` that keeps them.
+`parseAsync` also accepts validators that return a promise.
+
+A validator that throws or rejects is not an input problem, it is a bug in the schema: `parseAsync` returns it
+as a `ValidatorError`, and `parse` returns an `AsyncSchemaError` when a schema turns out to be asynchronous.
+`Json.decode` and `Xml.decode` parse text and validate it in one step with the same errors.
+
+## Import
+
+```ts
+import { Schema } from "@d4ario0/stdx";
+// or from the subpath
+import * as Schema from "@d4ario0/stdx/Schema";
+```
+
+## Example
+
+```ts twoslash
+import { Schema } from "@d4ario0/stdx";
+import * as z from "zod";
+const result = Schema.parse(z.string(), 42);
+if (!result.ok) console.log(result.error); // SchemaError
+```
+
+## Functions
+
+### `parse`
+
+```ts
+function parse<S extends StandardSchemaV1>(schema: S, input: unknown, options?: StandardSchemaV1.Options): Result<InferOutput<S>, SchemaError | AsyncSchemaError | ValidatorError>
+```
+
+Validate unknown input synchronously with a [Standard Schema](https://standardschema.dev).
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | The validator, such as a Zod or Valibot schema. |
+| `input` | The value to validate. |
+| `options` | Optional vendor settings forwarded to the validator. |
+
+**Returns** The validated output, a `SchemaError` for reported issues, or an
+`AsyncSchemaError` if the validator returned a promise.
+A thrown exception becomes a `ValidatorError` with its original cause.
+
+**Example**
+
+```ts twoslash
+import { Schema } from "@d4ario0/stdx";
+import * as z from "zod";
+
+const Length = z.string().transform(text => text.length);
+const result = Schema.parse(Length, "hello");
+if (result.ok) console.log(result.value); // 5
+```
+
+### `parseAsync`
+
+```ts
+function parseAsync<S extends StandardSchemaV1>(schema: S, input: unknown, options?: StandardSchemaV1.Options): AsyncResult<InferOutput<S>, SchemaError | ValidatorError>
+```
+
+Validate unknown input with either a synchronous or asynchronous schema.
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | A Standard Schema v1 validator. |
+| `input` | The value to validate. |
+| `options` | Optional vendor settings forwarded to the validator. |
+
+**Returns** An `AsyncResult` containing the validated output or a `SchemaError`.
+Exceptions and promise rejections become a `ValidatorError` with the original cause.
+
+**Example**
+
+```ts twoslash
+import { Schema } from "@d4ario0/stdx";
+import * as v from "valibot";
+
+const User = v.object({ name: v.string() });
+const name = await Schema.parseAsync(User, { name: "Ada" }).map(user => user.name);
+if (name.ok) console.log(name.value); // "Ada"
+```
+
+## Classes
+
+### `SchemaError`
+
+```ts
+class SchemaError extends TaggedError("SchemaError")<{
+  /** The original issues, in the order reported by the validator. */
+  issues: ReadonlyArray<StandardSchemaV1.Issue>;
+  message: string;
+}>
+new (props: { issues: ReadonlyArray<StandardSchemaV1.Issue>; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"SchemaError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `issues` | `readonly StandardSchemaV1.Issue[]` | The original issues, in the order reported by the validator. |
+
+Validation failed. The message summarizes all issues with dot-separated paths.
+
+### `AsyncSchemaError`
+
+```ts
+class AsyncSchemaError extends TaggedError("AsyncSchemaError")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"AsyncSchemaError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The validator returned a promise to `parse`. Use `parseAsync` instead.
+
+### `ValidatorError`
+
+```ts
+class ValidatorError extends TaggedError("ValidatorError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"ValidatorError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The validator threw or rejected instead of reporting validation issues. `cause` holds the
+thrown value or rejection reason, which may not be an Error.
+
+## Interfaces
+
+### `StandardSchemaV1`
+
+```ts
+interface StandardSchemaV1<Input = unknown, Output = Input>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly ~standard` | `StandardSchemaV1.Props<Input, Output>` | The Standard Schema properties. |
+
+The Standard Schema interface.
+
+## Types
+
+### `InferInput`
+
+```ts
+type InferInput<S extends StandardSchemaV1> = StandardSchemaV1.InferInput<S>;
+```
+
+The input type declared by a schema before validation and transformations.
+
+### `InferOutput`
+
+```ts
+type InferOutput<S extends StandardSchemaV1> = StandardSchemaV1.InferOutput<S>;
+```
+
+The value produced by successful validation, including any transformations.

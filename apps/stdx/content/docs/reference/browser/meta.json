@@ -1,0 +1,10 @@
+{
+  "title": "Browser adapters reference",
+  "pages": [
+    "Camera",
+    "Clipboard",
+    "Geolocation",
+    "Permissions",
+    "Print"
+  ]
+}

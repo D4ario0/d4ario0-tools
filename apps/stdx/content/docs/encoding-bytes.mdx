@@ -1,0 +1,57 @@
+---
+title: Encoding Bytes and Text
+description: Convert between text, bytes, hex and Base64 with typed decode failures.
+---
+
+Encoders never fail. Decoders return a `Result`, because the input can be malformed:
+
+```ts twoslash
+import { Base64, Hex, Utf8 } from "@d4ario0/stdx";
+
+Hex.encode("hi"); // "6869"
+Base64.encodeUrl("hi?>"); // "aGk_Pg"
+Utf8.encode("hé"); // Uint8Array [104, 195, 169]
+
+const text = Hex.decodeStr("6869").getOrThrow(); // "hi"
+```
+
+## Hex
+
+Output is lowercase. Input is case-insensitive and must have even length:
+
+```ts twoslash
+import { Hex } from "@d4ario0/stdx";
+
+const bytes = Hex.decode("deadBEEF"); // Result<Uint8Array, DecodeError>
+const bad = Hex.decode("abc"); // odd length: Err
+```
+
+## Base64
+
+Use the `Url` functions for tokens in URLs and file names. They use `-` and `_` and omit padding:
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+
+Base64.encode("hi?>"); // "aGk/Pg=="
+Base64.decodeStrUrl("aGk_Pg").getOrThrow(); // "hi?>"
+```
+
+## UTF-8
+
+`Utf8.decode` fails on invalid or truncated sequences instead of inserting replacement characters:
+
+```ts twoslash
+import { Utf8 } from "@d4ario0/stdx";
+
+const ok = Utf8.decode(new Uint8Array([104, 195, 169])); // Ok("hé")
+const broken = Utf8.decode(new Uint8Array([195])); // Err(DecodeError)
+```
+
+<Callout type="info">
+  Use these instead of `TextEncoder`, `btoa` or hand-written hex loops. The `Utf16`, `Csv`, `Toml`, `Yaml`, `Xml` and `Png` modules follow the same pattern.
+</Callout>
+
+## Reference
+
+[`Hex`](/docs/reference/encoding/Hex), [`Base64`](/docs/reference/encoding/Base64), [`Utf8`](/docs/reference/encoding/Utf8)

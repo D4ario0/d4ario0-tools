@@ -1,0 +1,307 @@
+---
+title: "Yaml"
+description: "Parse, validate and print YAML configuration files as single documents or multi-document streams."
+---
+
+Parse, validate and print YAML configuration files as single documents or
+multi-document streams. Printing uses block style and drops comments and formatting.
+
+Plain scalars follow the YAML 1.2 core schema. Mapping keys are strings.
+The parser accepts anchors, aliases and YAML 1.1 merge keys (`<<`), but rejects
+recursive aliases. It limits nesting to 1,000 collections and merges to 100,000
+copied keys per document. See `parse` for syntax and precision limits.
+
+## Import
+
+```ts
+import { Yaml } from "@d4ario0/stdx";
+// or from the subpath
+import * as Yaml from "@d4ario0/stdx/Encoding/Yaml";
+```
+
+## Example
+
+```ts twoslash
+import { Yaml } from "@d4ario0/stdx";
+
+const config = Yaml.parse("port: 8080");
+if (config.ok) console.log(config.value); // { port: 8080 }
+else console.error(config.error.message);
+```
+
+## Functions
+
+### `parse`
+
+```ts
+function parse(input: string): Result<unknown, ParseError>
+```
+
+Parse a single YAML document into JavaScript values.
+
+Returns the parsed value in a `Result`, or fails with a `ParseError`
+for invalid or unsupported input. Empty or comment-only input parses to
+`null`. Multiple documents fail; use `parseAll` for streams.
+
+Plain scalars resolve with the YAML 1.2 core schema, so booleans, nulls, and
+numbers are decoded while date-like values remain strings. Only the core
+spellings count: `true`, `True` and `TRUE` are booleans but `tRuE` is a
+string, `012` is the number `12`, and `1_000` and `0X1F` are strings.
+Numbers use JavaScript number semantics, so integers beyond
+`Number.MAX_SAFE_INTEGER` lose precision; quote such values to keep them
+exact as strings.
+
+The core schema's shorthand tags resolve against the scalar as written, so
+`!!str 0x10` is the string `"0x10"` and `!!int "42"` is the number `42`.
+Other tags, including verbatim and non-specific tags, fail, as do explicit
+keys (`? key`), anchors, tags and aliases on mapping keys, and collections
+nested more than 1000 levels deep.
+
+YAML 1.1 merge keys are always enabled. An unquoted `<<` key merges a
+mapping, or a sequence of mappings, into the enclosing mapping. Explicit
+keys take precedence over merged keys, earlier merge sources over later
+ones, and a mapping may contain only one merge key. Quote the key (`"<<"`)
+to keep it as an ordinary key. Merges in one document may copy at most
+100,000 keys, since a chain of merges grows the result quadratically.
+
+Only spaces and tabs count as whitespace. A multiline flow collection may
+close at its parent's indentation. Valueless flow keys cannot contain `:`
+(`{a:1}`), and a block sequence cannot start on a mapping key's line (`key: - value`).
+Only the `%YAML 1.2` directive is supported. Recursive aliases fail.
+
+Known limits: reusing an anchor name inside its own node leaves the outer
+binding when that node completes. In `a: &x` / `  b: &x 1` / `c: *x`, `c`
+is `{ b: 1 }`, not the YAML 1.2.2 result `1`. Properties on separate lines
+can also exhaust the runtime stack below 1000 levels, failing with an
+`ParseError`.
+
+**Example**
+
+```ts twoslash
+import { Yaml } from "@d4ario0/stdx"
+
+Yaml.parse("port: 8080") // => Result.ok({ port: 8080 })
+Yaml.parse("port: [8080").ok // => false
+Yaml.parse("a: 1\n---\nb: 2").ok // => false
+Yaml.parse("port: !!str 8080") // => Result.ok({ port: "8080" })
+Yaml.parse("port: !custom 8080").ok // => false
+```
+
+### `parseAll`
+
+```ts
+function parseAll(input: string): Result<Array<unknown>, ParseError>
+```
+
+Parse a YAML stream into one JavaScript value per document.
+
+Returns `Result.ok` with the parsed documents, or `Result.error` with an
+`ParseError` when any document is invalid. Documents are separated by
+`---` and `...` markers at the start of a line. An empty document parses to
+`null`, and input holding no documents parses to an empty array. Anchors
+are scoped to the document that defines them.
+
+A document may be preceded by a `%YAML 1.2` directive, which must be
+followed by `---`. Other YAML versions and other directives, including
+`%TAG`, fail.
+
+Each document is parsed like `parse`.
+
+**Example**
+
+```ts twoslash
+import { Yaml } from "@d4ario0/stdx"
+
+Yaml.parseAll("a: 1\n---\nb: 2\n") // => Result.ok([{ a: 1 }, { b: 2 }])
+Yaml.parseAll("") // => Result.ok([])
+Yaml.parseAll("%YAML 1.1\n---\na: yes\n").ok // => false
+```
+
+### `stringify`
+
+```ts
+function stringify(value: unknown, options?: { readonly indent?: number | undefined; }): Result<string, StringifyError>
+```
+
+Print a JavaScript value as a YAML document.
+
+`null`, booleans, numbers, strings, arrays, and plain objects are supported.
+Collections print in block style with keys in insertion order, empty ones
+as `{}` and `[]`. Strings print plain when `parse` would read them back
+unchanged and double-quoted otherwise, so `"true"`, `"1"`, `"a: b"`, and
+the merge key `"<<"` stay strings. As a convenience for YAML 1.1 readers, a
+fixed list of spellings they read as other types is quoted too: any letter
+case of `null`, `true`, `false`, `yes`, `no`, `on`, `off`, `y` and `n`,
+numbers such as `1_000` and `0X1F`, and dates such as `2024-01-01`. This is
+not a guarantee about every other parser. Strings that start with `---` or
+`...` are quoted. Non-printable characters are escaped.
+Multiline strings print as literal block scalars when their lines have no
+surrounding whitespace. Non-finite numbers print as `.inf`, `-.inf`, and
+`.nan`.
+
+Like `JSON.stringify`, applies `toJSON` (so dates print as ISO strings),
+omits `undefined` properties, prints `undefined` array items as `null`, and
+ignores symbol keys. Each value's `toJSON` is called once with its key;
+sibling callback order and visibility of sibling mutations are unspecified.
+Unsupported values (bigints, functions, symbols and class instances without
+`toJSON`), cycles, and nesting beyond 1000 collections (including empty
+ones, as in `parse`) fail with a `StringifyError` naming the value's
+path. Implicit keys are limited to 1024 characters including quotes; longer
+keys fail with their mapping's path. Shared references print in full,
+without anchors. Output ends with a line break.
+
+**Example**
+
+```ts twoslash
+import { Yaml } from "@d4ario0/stdx"
+
+const yaml = Yaml.stringify({ name: "std", ports: [3000, 3001], version: "1" })
+
+yaml // => Result.ok("name: std\nports:\n  - 3000\n  - 3001\nversion: \"1\"\n")
+Yaml.stringify({ id: 1n }).ok // => false
+```
+
+### `stringifyAll`
+
+```ts
+function stringifyAll(values: Iterable<unknown>, options?: { readonly indent?: number | undefined; }): Result<string, StringifyError>
+```
+
+Print JavaScript values as a stream of YAML documents separated by `---`.
+
+Each value is printed with the rules of `stringify`, and an empty
+iterable prints as an empty string. A value that cannot be printed fails
+with a `StringifyError` whose path starts with the document index, such as
+`value[1].id`.
+
+**Example**
+
+```ts twoslash
+import { Yaml } from "@d4ario0/stdx"
+
+Yaml.stringifyAll([{ a: 1 }, ["b"]]) // => Result.ok("a: 1\n---\n- b\n")
+```
+
+### `decode`
+
+```ts
+function decode<S extends StandardSchemaV1>(schema: S, v: string): Result<StandardSchemaV1.InferOutput<S>, ParseError | Schema.SchemaError | Schema.AsyncSchemaError | Schema.ValidatorError>
+```
+
+Parse YAML and validate it with any Standard Schema, in one step. YAML already carries types
+(numbers, booleans, dates as written, lists, mappings), so unlike XML there is no mapping to
+configure: the parsed value goes straight to the schema.
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | Any Standard Schema (Zod, Valibot, ArkType...). |
+| `v` | YAML text with a single document. |
+
+**Returns** `Ok` with the schema's output, or `Err` with a `ParseError` (not valid YAML, or
+more than one document) or a `SchemaError` (value rejected). A schema that validates
+asynchronously is an `AsyncSchemaError`; use `decodeAsync` for it. A thrown validator returns `ValidatorError`.
+
+**Example**
+
+```ts twoslash
+import { Yaml } from "@d4ario0/stdx";
+// ---cut---
+import { z } from "zod";
+
+const Config = z.object({ port: z.number(), hosts: z.array(z.string()) });
+Yaml.decode(Config, "port: 8080\nhosts: [a, b]").getOrThrow(); // { port: 8080, hosts: ["a", "b"] }
+Yaml.decode(Config, "port: high"); // Err(SchemaError): "port: Invalid input…"
+```
+
+### `decodeAsync`
+
+```ts
+function decodeAsync<S extends StandardSchemaV1>(schema: S, v: string): AsyncResult<StandardSchemaV1.InferOutput<S>, ParseError | Schema.SchemaError | Schema.ValidatorError>
+```
+
+Parse YAML and validate it with a synchronous or asynchronous schema.
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | Any Standard Schema, sync or async. |
+| `v` | YAML text with a single document. |
+
+**Returns** The validated value, `ParseError` for invalid input, `SchemaError` for reported
+issues, or `ValidatorError` if validation throws or rejects.
+
+**Example**
+
+```ts twoslash
+import { Yaml } from "@d4ario0/stdx";
+// ---cut---
+import { z } from "zod";
+
+const schema = z.object({ port: z.number() });
+const result = await Yaml.decodeAsync(schema, "port: 8080");
+if (result.ok) console.log(result.value.port); // 8080
+```
+
+### `decodeAll`
+
+```ts
+function decodeAll<S extends StandardSchemaV1>(schema: S, v: string): Result<Array<StandardSchemaV1.InferOutput<S>>, ParseError | Schema.SchemaError | Schema.AsyncSchemaError | Schema.ValidatorError>
+```
+
+Parse a multi-document YAML stream and validate every document against one schema.
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | Any Standard Schema, applied to each document. |
+| `v` | YAML text with any number of documents. |
+
+**Returns** `Ok` with one output per document, or `Err` for the first YAML error, or the first
+document the schema rejects (`SchemaError`). A promise returns `AsyncSchemaError`;
+a thrown validator returns `ValidatorError`.
+
+**Example**
+
+```ts twoslash
+import { Yaml } from "@d4ario0/stdx";
+// ---cut---
+import { z } from "zod";
+
+Yaml.decodeAll(z.object({ n: z.number() }), "n: 1\n---\nn: 2").getOrThrow(); // [{ n: 1 }, { n: 2 }]
+```
+
+## Classes
+
+### `ParseError`
+
+```ts
+class ParseError extends TaggedError("Yaml.ParseError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Yaml.ParseError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The input was not valid YAML. `cause` holds the parser's error.
+
+### `StringifyError`
+
+```ts
+class StringifyError extends TaggedError("Yaml.StringifyError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Yaml.StringifyError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The value cannot be represented as YAML.

@@ -1,0 +1,103 @@
+---
+title: "Compression"
+description: "Compress and decompress bytes with gzip, zlib (`deflate`) or raw DEFLATE, using the platform `CompressionStream`."
+---
+
+Compress and decompress bytes with gzip, zlib (`deflate`) or raw DEFLATE, using the
+platform `CompressionStream`. Browsers, Node 22+, Deno, Bun and Workers all have it.
+
+`deflate` is the zlib wrapper (RFC 1950), the format PNG and HTTP `Content-Encoding: deflate`
+use. `deflate-raw` (RFC 1951) has no header or checksum, as in ZIP entries.
+
+## Import
+
+```ts
+import { Compression } from "@d4ario0/stdx";
+// or from the subpath
+import * as Compression from "@d4ario0/stdx/Compression";
+```
+
+## Example
+
+```ts twoslash
+import { Compression, Utf8 } from "@d4ario0/stdx";
+
+const text = await Compression.compress(Utf8.encode("aaaaaaaa"), "gzip")
+  .flatMap(bytes => Compression.decompress(bytes, "gzip"))
+  .flatMap(Utf8.decode); // Ok("aaaaaaaa")
+```
+
+## Functions
+
+### `compress`
+
+```ts
+function compress(bytes: Uint8Array<ArrayBufferLike>, format: Format): AsyncResult<Uint8Array<ArrayBuffer>, UnsupportedFormatError>
+```
+
+Compress bytes. The input is not modified.
+
+**Returns** The compressed bytes, or `UnsupportedFormatError` when the runtime lacks the format.
+
+### `decompress`
+
+```ts
+function decompress(bytes: Uint8Array<ArrayBufferLike>, format: Format): AsyncResult<Uint8Array<ArrayBuffer>, UnsupportedFormatError | DecompressError>
+```
+
+Decompress bytes. Trailing data after the end of the stream is an error.
+
+**Returns** The original bytes, `DecompressError` for invalid input, or
+`UnsupportedFormatError` when the runtime lacks the format.
+
+## Classes
+
+### `UnsupportedFormatError`
+
+```ts
+class UnsupportedFormatError extends TaggedError("Compression.UnsupportedFormatError")<{
+  format: Format;
+  message: string;
+  cause: unknown;
+}>
+new (props: { format: Format; message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Compression.UnsupportedFormatError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `format` | `Format` |  |
+| `cause` | `unknown` |  |
+
+The runtime has no `CompressionStream`, or it does not support the format.
+
+### `DecompressError`
+
+```ts
+class DecompressError extends TaggedError("Compression.DecompressError")<{
+  format: Format;
+  message: string;
+  cause: unknown;
+}>
+new (props: { format: Format; message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Compression.DecompressError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `format` | `Format` |  |
+| `cause` | `unknown` |  |
+
+The input is not valid data in the format: corrupt, truncated, or a checksum mismatch.
+
+## Types
+
+### `Format`
+
+```ts
+type Format = "gzip" | "deflate" | "deflate-raw";
+```
+
+Supported formats: `gzip` (RFC 1952), `deflate` (zlib, RFC 1950) and `deflate-raw` (RFC 1951).

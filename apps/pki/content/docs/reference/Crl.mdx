@@ -1,0 +1,221 @@
+---
+title: "Crl"
+description: "Read complete, direct X.509 certificate revocation lists and verify status offline."
+---
+
+Read complete, direct X.509 certificate revocation lists and verify status offline.
+Fetching stays with the caller; the URLs are in `X509.Certificate.crlDistributionPoints`.
+
+## Import
+
+```ts
+import { Crl } from "@d4ario0/pki";
+// or from the subpath
+import * as Crl from "@d4ario0/pki/Crl";
+```
+
+## Example
+
+```ts twoslash
+import { Crl, X509 } from "@d4ario0/pki";
+
+async function check(der: Uint8Array, issuer: X509.Certificate, cert: X509.Certificate) {
+  const list = Crl.parse(der);
+  if (!list.ok || !Crl.appliesTo(list.value, cert)) return "unknown";
+  const valid = await Crl.verify(list.value, issuer);
+  if (!valid.ok || !valid.value) return "unknown";
+  return Crl.lookup(list.value, cert.serialNumber) ? "revoked" : "not listed";
+}
+```
+
+## Functions
+
+### `appliesTo`
+
+```ts
+function appliesTo(list: List, cert: Certificate): boolean
+```
+
+Whether the list covers `cert`: same issuer, matching CA or end-entity scope, and a matching
+distribution point. Check this before `lookup`. Signature and freshness are not checked.
+
+**Example**
+
+```ts twoslash
+import { Crl, X509 } from "@d4ario0/pki";
+// ---cut---
+function covers(list: Crl.List, cert: X509.Certificate) {
+  return Crl.appliesTo(list, cert); // false for a CA-only list and a leaf
+}
+```
+
+### `parse`
+
+```ts
+function parse(input: string | Uint8Array): Result<List, RevocationError>
+```
+
+Read a CRL from DER or one `X509 CRL` PEM block. Nothing is verified.
+
+**Returns** The list, or a RevocationError: `Malformed` for invalid input and `Unsupported` for
+indirect, delta and reason-partitioned lists, which must not be treated as empty.
+
+**Example**
+
+```ts twoslash
+import { Crl } from "@d4ario0/pki";
+// ---cut---
+function count(pem: string) {
+  return Crl.parse(pem).map(list => list.entries.size);
+}
+```
+
+### `verify`
+
+```ts
+function verify(list: List, issuer: Certificate, options?: VerifyOptions): AsyncResult<boolean, RevocationError>
+```
+
+Check that `issuer` signed the list and that it is fresh: the issuer name, `cRLSign` when
+KeyUsage is present, `thisUpdate` to `nextUpdate` (or `maxAge`), and the signature.
+Trust in `issuer` is the caller's, usually from `Chain.validate`.
+
+| Parameter | Description |
+| --- | --- |
+| `options` | `now`, `maxAge` and the `X509.verify` options, such as `ecdsa` and `cache`. |
+
+**Returns** Ok(true) for a valid signature, Ok(false) for a mismatch, or a RevocationError:
+`WrongIssuer`, `Unauthorized`, `Stale` or `Signature`.
+
+**Example**
+
+```ts twoslash
+import { Crl, X509 } from "@d4ario0/pki";
+// ---cut---
+async function verified(list: Crl.List, issuer: X509.Certificate) {
+  const result = await Crl.verify(list, issuer, { now: Date.now() / 1000 });
+  return result.ok && result.value;
+}
+```
+
+### `lookup`
+
+```ts
+function lookup(list: List, serialNumber: string): Entry | undefined
+```
+
+Find a revoked certificate by decimal serial number. This alone authenticates nothing: call
+`verify` and `appliesTo` first.
+
+**Returns** The entry, or `undefined` when the serial number is not listed.
+
+**Example**
+
+```ts twoslash
+import { Crl, X509 } from "@d4ario0/pki";
+// ---cut---
+function revokedAt(list: Crl.List, cert: X509.Certificate) {
+  return Crl.lookup(list, cert.serialNumber)?.revokedAt; // undefined if unlisted
+}
+```
+
+## Classes
+
+### `RevocationError`
+
+```ts
+class RevocationError extends TaggedError("RevocationError")<{
+  message: string;
+  reason: "Malformed" | "ResponderError" | "Unsupported" | "WrongIssuer" | "Unauthorized" | "Signature" | "Stale" | "Nonce" | "NoMatch";
+  cause?: unknown;
+}>
+new (props: { message: string; reason: "Malformed" | "ResponderError" | "Unsupported" | "WrongIssuer" | "Unauthorized" | "Signature" | "Stale" | "Nonce" | "NoMatch"; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"RevocationError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason` | `"Signature" \| "Malformed" \| "Unsupported" \| "ResponderError" \| "WrongIssuer" \| "Unauthorized" \| "Stale" \| "Nonce" \| "NoMatch"` |  |
+| `cause?` | `unknown` |  |
+
+Evidence could not establish a status. A verified revocation is a successful status, not an error.
+Inspect `reason`: `Stale` evidence can be refetched, while `Signature` or `Unauthorized` evidence
+should not be trusted from that source.
+
+**Example**
+
+```ts twoslash
+import { Crl, X509 } from "@d4ario0/pki";
+// ---cut---
+async function stale(list: Crl.List, issuer: X509.Certificate) {
+  const result = await Crl.verify(list, issuer);
+  return !result.ok && result.error.reason === "Stale";
+}
+```
+
+## Interfaces
+
+### `VerifyOptions`
+
+```ts
+interface VerifyOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly now?` | `number \| undefined` | Unix seconds. Defaults to the current time. |
+| `readonly maxAge?` | `number \| undefined` | Maximum age in seconds. Without nextUpdate the default is 24 hours. |
+| `readonly allowSha1?` | `boolean \| undefined` | Accept SHA-1 RSA signatures, which are forgeable. Only for checking old archives. |
+| `readonly provider?` | `Crypto \| undefined` | Web Crypto provider for RSA, and for ECDSA with `ecdsa: "web"`. Defaults to `globalThis.crypto`. |
+| `readonly ecdsa?` | `"sync" \| "web" \| undefined` | Where to verify ECDSA: `"sync"` (default) in pure TypeScript, or `"web"` through Web Crypto, which is native and much faster on Workers. Both accept and reject the same signatures. |
+| `readonly cache?` | `SignatureCache \| undefined` | Remember valid signatures across calls. See `signatureCache`. |
+
+### `Entry`
+
+```ts
+interface Entry
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly serialNumber` | `string` | Decimal serial number of the revoked certificate. |
+| `readonly revokedAt` | `number` | When it was revoked, in Unix seconds. |
+| `readonly reason?` | `number \| undefined` | CRLReason code (RFC 5280, section 5.3.1), such as 1 for keyCompromise. |
+
+A revoked serial number, with Unix time and optional RFC 5280 reason code.
+
+### `List`
+
+```ts
+interface List
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly issuerDer` | `Uint8Array<ArrayBufferLike>` | DER of the issuer name. |
+| `readonly thisUpdate` | `number` | When the list was issued, in Unix seconds. |
+| `readonly nextUpdate?` | `number \| undefined` | When the next list is due, in Unix seconds. Absent lists expire after `maxAge`. |
+| `readonly number?` | `bigint \| undefined` | CRLNumber, when present. |
+| `readonly entries` | `ReadonlyMap<string, Entry>` | Revoked certificates by decimal serial number. Use `lookup`. |
+| `readonly scope?` | `Scope \| undefined` | Issuing distribution point restrictions. Absent for a list covering every certificate. |
+| `readonly signatureAlgorithm` | `string` | Signature algorithm as a dotted OID, e.g. `"1.2.840.113549.1.1.11"` for sha256WithRSAEncryption. |
+| `readonly signatureParameters?` | `Uint8Array<ArrayBufferLike> \| undefined` | DER of the signature algorithm parameters, when present. |
+| `readonly signature` | `Uint8Array<ArrayBufferLike>` | The signature bytes. ECDSA signatures are DER. |
+| `readonly tbs` | `Uint8Array<ArrayBufferLike>` | DER of the signed TBSCertificate. |
+
+Parsed, unverified list. Keep its backing bytes unchanged.
+
+### `Scope`
+
+```ts
+interface Scope
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly directories` | `readonly Uint8Array<ArrayBufferLike>[]` | Distribution point names as DER, with relative names resolved against the issuer. |
+| `readonly uris` | `readonly string[]` | Distribution point URIs. |
+| `readonly only?` | `"ca" \| "user" \| undefined` | Restricts the list to CA or end-entity certificates. |
+
+Distribution point and certificate type restrictions for a direct CRL.

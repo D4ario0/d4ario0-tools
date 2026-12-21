@@ -1,0 +1,137 @@
+---
+title: "Hash"
+description: "One-shot SHA-2 digests on Web Crypto, plus SHA-1 for formats that still require it."
+---
+
+One-shot SHA-2 digests on Web Crypto, plus SHA-1 for formats that still require it. Strings are
+encoded as UTF-8 first, so hash bytes when the exact encoding matters.
+
+`digest` defaults to SHA-256 and also takes `SHA-384` and `SHA-512`; `sha1` exists for legacy
+interoperability only. A digest identifies content but proves nothing about who made it: use `Mac` when
+both sides share a key, or `Signature` when they do not. For algorithms Web Crypto lacks, such as SHA-3,
+use `NodeCrypto.Hash` from `@d4ario0/stdx/Runtime/Node`.
+
+## Import
+
+```ts
+import { Crypto } from "@d4ario0/stdx"; // used as Crypto.Hash
+// or from the folder subpath
+import { Hash } from "@d4ario0/stdx/Crypto";
+```
+
+## Example
+
+```ts twoslash
+import { Hash } from "@d4ario0/stdx";
+
+Hash.hash({ id: 7 }) === Hash.hash({ id: 7 }); // true
+```
+
+## Functions
+
+### `digest`
+
+```ts
+function digest(v: string | Uint8Array, algorithm?: Algorithm, provider?: Crypto): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Compute a SHA-2 message digest.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Text or the visible bytes of a typed array. |
+| `algorithm` | SHA-256 by default. SHA-384 and SHA-512 are also supported. |
+| `provider` | Optional Web Crypto provider for this call. |
+
+**Returns** The digest bytes or a CryptoError if Web Crypto cannot hash the input.
+
+**Example**
+
+```ts twoslash
+import { Hash } from "@d4ario0/stdx/Crypto";
+// ---cut---
+(await Hash.digest("abc", "SHA-384")).getOrThrow().length; // 48
+```
+
+### `sha1`
+
+```ts
+function sha1(v: string | Uint8Array, provider?: Crypto): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Compute a SHA-1 digest, for formats that require it: XML-DSig and XAdES digests, Git object
+ids, legacy checksums. SHA-1 is not collision resistant. Do not choose it for new designs,
+and do not use it where an attacker could pick the input. It is deliberately not accepted
+by `digest`, `Mac` or `Kdf`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | UTF-8 text or raw bytes. |
+| `provider` | Optional Web Crypto provider for this call. |
+
+**Returns** 20 bytes or a CryptoError if hashing fails.
+
+**Example**
+
+```ts twoslash
+import { Hash } from "@d4ario0/stdx/Crypto";
+import { Hex } from "@d4ario0/stdx";
+// ---cut---
+Hex.encode((await Hash.sha1("abc")).getOrThrow()); // "a9993e364706816aba3e25717850c26c9cd0d89d"
+```
+
+## Classes
+
+### `CryptoError`
+
+```ts
+class CryptoError extends TaggedError("Crypto.CryptoError")<{
+  operation: string;
+  message: string;
+  /** The category, when this library detected the failure itself. Provider failures are classified from `cause`. */
+  kind?: Reason;
+  cause?: unknown;
+}>
+new (props: { operation: string; message: string; kind?: Reason; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Crypto.CryptoError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason` | `{ readonly _tag: Reason; }` | The stable category of this failure. Provider exceptions are classified by name, never by message. |
+| `operation` | `string` |  |
+| `kind?` | `Reason \| undefined` | The category, when this library detected the failure itself. Provider failures are classified from `cause`. |
+| `kind?` | `Reason \| undefined` | The category, when this library detected the failure itself. Provider failures are classified from `cause`. |
+| `cause?` | `unknown` |  |
+
+A failed operation, including its original exception when available.
+
+## Constants
+
+### `Algorithm`
+
+```ts
+const Algorithm: Readonly<{ readonly SHA256: "SHA-256"; readonly SHA384: "SHA-384"; readonly SHA512: "SHA-512"; }>
+```
+
+#### `Algorithm.SHA256`
+
+```ts
+Algorithm.SHA256: "SHA-256"
+```
+
+#### `Algorithm.SHA384`
+
+```ts
+Algorithm.SHA384: "SHA-384"
+```
+
+#### `Algorithm.SHA512`
+
+```ts
+Algorithm.SHA512: "SHA-512"
+```
+
+Supported SHA-2 algorithms for hashing and HMAC, as constants: `Algorithm.SHA256` is `"SHA-256"`.
+The string literals are accepted everywhere the constants are.

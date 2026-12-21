@@ -1,0 +1,636 @@
+---
+title: "Xml"
+description: "Parse XML 1.0 into a tree, stream events or matching elements, validate against a schema and write Canonical XML 1.0."
+---
+
+Parse XML 1.0 into a tree, stream events or matching elements, validate
+against a schema and write Canonical XML 1.0.
+
+`parse` resolves namespaces. Event readers and schema decoders do not.
+Readers reject DTDs, resolve only predefined entities and character references,
+drop comments and processing instructions, and treat CDATA as text. Streams
+yield a final `ParseError` for malformed XML.
+
+`Element` updates mutate the tree. Clone it first to preserve the original.
+`Element.canonical` writes inclusive canonical XML without comments.
+Default namespaces and prefixed attributes return a `WriteError`.
+
+## Import
+
+```ts
+import { Xml } from "@d4ario0/stdx";
+// or from the subpath
+import * as Xml from "@d4ario0/stdx/Encoding/Xml";
+```
+
+## Example
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+
+const doc = Xml.parse('<r xmlns="urn:x"><item id="1">hello</item></r>').getOrThrow();
+doc.uri; // "urn:x"
+doc.get("item")!.getAttr("id"); // "1"
+doc.get("item")!.value(); // "hello"
+
+new Xml.Element("a").attr("z", "1").attr("b", "2").canonical().getOrThrow();
+// '<a b="2" z="1"></a>'
+```
+
+## Functions
+
+### `events`
+
+```ts
+function events(v: string, options?: ParseOptions): Generator<Result<Event, ParseError>, void, undefined>
+```
+
+The token stream of a document, lazily: `start`, `end` and `text` events in order. No tree is
+built, so this is the entry point for large inputs and for scanning without allocating.
+
+Each item is a `Result`; after the first `Err` the iteration ends, and breaking out early
+never reads further. Namespaces are not resolved here (use `parse` for that), but every
+other well-formedness rule is enforced.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | XML text. |
+| `options` | Input size and nesting limits. |
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+for (const r of Xml.events("<a><b/>hi</a>")) {
+  const e = r.getOrThrow();
+  // start a, start b, end b, text "hi", end a
+}
+```
+
+### `eventsAsync`
+
+```ts
+function eventsAsync(chunks: Source<Uint8Array | string>, options?: ParseOptions): AsyncGenerator<Result<Event, ParseError>, void, undefined>
+```
+
+Like `events`, for input that arrives in pieces: a file or socket stream, a `fetch`
+body, any async iterable of chunks. Events are produced as soon as the text that completes
+them arrives, so memory use does not grow with the document: only the token being read is
+held, and a document of any size can be scanned in constant memory (apart from `maxInput`).
+
+Chunks may be `Uint8Array` (decoded as streaming UTF-8, so a character split across chunks is
+fine; invalid UTF-8 is a `ParseError`) or strings. Chunk boundaries can fall anywhere,
+including inside a tag, an entity, a CRLF or a surrogate pair, and the result is the same as
+for the whole text. The one visible difference: a long run of text may arrive as several
+`text` events, and an error is reported as soon as it is seen, after the events before it.
+
+Each item is a `Result`; after the first `Err` the iteration ends. Breaking out early closes
+the source. `maxInput` counts every chunk.
+
+| Parameter | Description |
+| --- | --- |
+| `chunks` | The input, as bytes or strings. |
+| `options` | Input size (across all chunks) and nesting limits. |
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+let count = 0;
+const res = await fetch("https://example.com/feed.xml");
+for await (const r of Xml.eventsAsync(res.body!)) {
+  if (!r.ok) { console.error(r.error.message); break; }
+  const e = r.value;
+  if (e.type === "start" && e.name === "item") count++;
+}
+```
+
+### `eventChunks`
+
+```ts
+function eventChunks(chunks: Source<Uint8Array | string>, options?: ParseOptions): AsyncGenerator<Result<ReadonlyArray<Event>, ParseError>, void, undefined>
+```
+
+Like `eventsAsync`, but events arrive in arrays, one per input chunk that completed any.
+Iterating once per chunk instead of once per event is several times faster on large inputs,
+so prefer it when you process events in a loop anyway.
+
+Events completed before an error are delivered first, then the final `Err`; after an `Err`
+the iteration ends. Empty chunks and chunks that complete no token yield nothing. Breaking out
+early closes the source. Options are those of `eventsAsync`.
+
+| Parameter | Description |
+| --- | --- |
+| `chunks` | `Uint8Array` (streaming UTF-8) or string chunks, split anywhere. |
+| `options` | Input size and nesting limits. |
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+let count = 0;
+for await (const r of Xml.eventChunks(["<items>", "<item/></items>"])) {
+  if (!r.ok) { console.error(r.error.message); break; }
+  for (const e of r.value) if (e.type === "start") count++;
+}
+```
+
+### `parse`
+
+```ts
+function parse(v: string, options?: ParseOptions): Result<Element, ParseError>
+```
+
+Parse a document into a tree. Strict: anything not well-formed is a `ParseError`, as are
+undeclared namespace prefixes. DTDs are refused. Namespaces are resolved into
+`Element.uri`. Comments and processing instructions are dropped; CDATA becomes text.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | XML text. A leading BOM is ignored. |
+| `options` | Input size (default 16 MiB) and nesting (default 256) limits. |
+
+**Returns** The root element or a `ParseError` for malformed XML or exceeded limits.
+Syntax errors include `line` and `column` when available.
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+Xml.parse("<a><b>1</b></a>").getOrThrow().get("b")!.value(); // "1"
+Xml.parse("<a><b></a>"); // Err(ParseError { message: "<b> closed by </a>", line: 1, column: 7 })
+```
+
+### `elements`
+
+```ts
+function elements(chunks: Source<Uint8Array | string>, path: ReadonlyArray<string>, options?: ElementsOptions): AsyncGenerator<Result<Element, ParseError>, void, undefined>
+```
+
+Collects the elements at a path into trees, one at a time, from a stream of chunks. Use it for
+large documents made of repeated records (feeds, exports, batches of invoices): memory holds
+one record, not the document, and everything outside the matched elements is skipped without
+building anything.
+
+`path` lists element names from the root: `["lote", "factura"]` yields every `factura` that is
+a child of the root `lote`. Each segment matches by *local* name, whatever prefix the document
+uses, and `"*"` matches any name. `{uri}local` also requires that namespace, `{}local` requires
+none, and `{*}local` accepts any. An element nested inside a match is part of that match's
+tree, never emitted separately. A path that does not start at the root matches nothing.
+
+Each matched element is emitted when its end tag arrives, with namespaces resolved
+(`Element.uri`) as `parse` does, including declarations on ancestors outside the
+matched tree. The whole document is still checked: a well-formedness or namespace error
+anywhere, even in skipped parts, ends the stream with an `Err` after the elements before it.
+
+Each item is a `Result`; after the first `Err` the iteration ends. Breaking out early closes
+the source.
+
+| Parameter | Description |
+| --- | --- |
+| `chunks` | `Uint8Array` (streaming UTF-8) or string chunks, split anywhere. |
+| `path` | Element names from the root. An empty path yields a `ParseError`. |
+| `options` | Scanner limits, and `maxElementSize`. |
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+const body = ['<lote><factura id="42"/></lote>'];
+for await (const r of Xml.elements(body, ["lote", "factura"])) {
+  if (r.ok) console.log(r.value.getAttr("id")); // "42"
+  else console.error(r.error.message);
+}
+```
+
+### `shape`
+
+```ts
+function shape<S extends StandardSchemaV1>(schema: S, options?: ShapeOptions): Result<Shape<S>, ShapeError>
+```
+
+Compile a schema into a reusable XML `Shape`. The schema's own structure drives
+decoding: its JSON Schema (`~standard.jsonSchema`, which Zod provides, or `options.json`)
+says which elements matter, which repeat, and which are numbers or booleans. Compile once,
+at module load, and decode many documents.
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | Any Standard Schema. Zod works as is; others need `options.json`. |
+| `options` | An explicit JSON Schema. |
+
+**Returns** `Ok` with the shape, or `Err` with a `ShapeError` when the structure cannot be
+read or is not something XML can be decoded into (a choice between shapes, a root array).
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+import { z } from "zod";
+
+const Invoice = Xml.shape(z.object({ "@id": z.coerce.number(), total: z.number() })).getOrThrow();
+Invoice.decode(`<i id="7"><total>9.5</total></i>`).getOrThrow(); // { "@id": 7, total: 9.5 }
+```
+
+### `decode`
+
+```ts
+function decode<S extends StandardSchemaV1>(schema: S, v: string, options?: DecodeOptions & ShapeOptions): Result<StandardSchemaV1.InferOutput<S>, ParseError | ShapeError | Schema.SchemaError | Schema.AsyncSchemaError | Schema.ValidatorError>
+```
+
+Decode XML into a validated value, reading only what the schema describes: `shape` and
+`Shape.decode` in one call. The compiled shape is cached per schema, so calling this in a loop
+compiles once; use `shape` directly to handle a `ShapeError` at startup.
+
+Tokens are mapped to the value directly, with no tree, and everything the schema does not
+mention is skipped. The finished value is then validated by the schema itself, so the result
+is as trustworthy as any `Schema.parse`.
+
+**Mapping**
+- An object property is a child element, matched by local name. Prefix `@` to read an
+  attribute (`"@id"`), and use `"#text"` for the text of an element that also has children or
+  attributes.
+- An array property collects every child element of that name, in order. A single element
+  still gives a one-item array; a missing one gives `[]`.
+- Leaves read as text. Where the schema asks for a number, integer or boolean the text is
+  converted first (`"10.50"` → `10.5`, `"true"`/`"1"` → `true`); text that does not convert is
+  left as is, so the schema reports it.
+- A repeated element for a non-array property keeps the last one.
+
+**Without a readable shape.** A schema that exposes no JSON Schema (Valibot, for one, unless you
+pass `json`) is decoded generically: `toValue` turns the document into a plain value,
+which the schema then validates. Repeated elements become arrays and a single one stays a
+value, so list the names that must always be arrays in `arrays`, and make the schema accept
+text where it wants numbers (`z.coerce.number()`, `v.pipe(v.string(), v.toNumber())`).
+
+**What the speed costs.** By default the scanner checks the whole document. With a compiled
+shape, `check: "mapped"` skips some checks in unmapped content. Namespaces are neither
+resolved nor checked (undeclared prefixes are accepted, and matching ignores the
+prefix), and comments and processing instructions are dropped. Use `parse` when you need
+either.
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | Any Standard Schema; see `shape`. |
+| `v` | XML text. |
+| `options` | Input size and nesting limits, `check` (see `DecodeOptions`), and `json` (see `ShapeOptions`). |
+
+**Returns** The validated value, `ParseError` for invalid XML, `ShapeError` for an
+unsupported mapping, `SchemaError` for reported issues, `AsyncSchemaError` for a promise,
+or `ValidatorError` if validation throws.
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+import { z } from "zod";
+
+const Invoice = z.object({
+  "@id": z.coerce.number(),
+  total: z.number(),
+  line: z.array(z.object({ sku: z.string() })),
+});
+Xml.decode(Invoice, `<i id="7"><total>9.5</total><line><sku>A</sku></line><note>x</note></i>`).getOrThrow();
+// { "@id": 7, total: 9.5, line: [{ sku: "A" }] }
+```
+
+### `decodeAsync`
+
+```ts
+function decodeAsync<S extends StandardSchemaV1>(schema: S, chunks: Source<Uint8Array | string>, options?: DecodeOptions & ShapeOptions): AsyncResult<StandardSchemaV1.InferOutput<S>, ParseError | ShapeError | Schema.SchemaError | Schema.ValidatorError>
+```
+
+Decode chunks and await validation.
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | Any Standard Schema. |
+| `chunks` | `Uint8Array` or string chunks, split anywhere. |
+| `options` | Input size and nesting limits, and `json`. |
+
+**Returns** The validated value, `ParseError` for invalid input, `ShapeError` for an unsupported
+mapping, `SchemaError` for reported issues or `ValidatorError` if validation throws or rejects.
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+import { z } from "zod";
+
+const Invoice = z.object({ total: z.number() });
+const r = await Xml.decodeAsync(Invoice, ["<i><total>9", "</total></i>"]);
+if (r.ok) console.log(r.value.total); // 9
+```
+
+### `toValue`
+
+```ts
+function toValue(v: string, options?: ValueOptions): Result<unknown, ParseError>
+```
+
+Turn a document into a plain value, with no schema involved: the input for any Standard
+Schema validator after checking the result of `toValue`.
+
+- An element with no attributes and no child elements is its text (`<a>x</a>` → `"x"`, `<a/>` →
+  `""`).
+- Otherwise it is an object: attributes as `"@name"`, child elements by local name, and any
+  non-blank text as `"#text"` (trimmed).
+- A name that occurs more than once among siblings becomes an array in document order. A name
+  that occurs once stays a single value, unless it is listed in `options.arrays`. (An element
+  that is absent is simply missing, even from `arrays`.)
+- Everything is text: let the schema convert numbers and booleans.
+- Names are local names (prefixes dropped) and `xmlns` declarations are ignored. A document
+  element named `__proto__` or `constructor` is an ordinary key, never a prototype change.
+
+The document is fully checked for well-formedness; namespaces are not resolved. Use
+`parse` when you need a tree with namespaces.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | XML text. |
+| `options` | Input size and nesting limits, and `arrays`. |
+
+**Returns** `Ok` with the value, or `Err` with a `ParseError`.
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+Xml.toValue(`<o id="7"><i>a</i><i>b</i><note>x</note></o>`).getOrThrow();
+// { "@id": "7", i: ["a", "b"], note: "x" }
+```
+
+### `toValueAsync`
+
+```ts
+function toValueAsync(chunks: Source<Uint8Array | string>, options?: ValueOptions): AsyncResult<unknown, ParseError>
+```
+
+`toValue` for input that arrives in pieces.
+
+| Parameter | Description |
+| --- | --- |
+| `chunks` | `Uint8Array` or string chunks, split anywhere. |
+| `options` | Input size and nesting limits, and `arrays`. |
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+const value = await Xml.toValueAsync(["<i><name>Ada", "</name></i>"]);
+if (value.ok) console.log(value.value); // { name: "Ada" }
+```
+
+## Classes
+
+### `ParseError`
+
+```ts
+class ParseError extends TaggedError("Xml.ParseError")<{
+  message: string;
+  /** 1-based line of the problem, when known. */
+  line?: number;
+  /** 1-based column of the problem, when known. */
+  column?: number;
+}>
+new (props: { message: string; line?: number; column?: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Xml.ParseError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `line?` | `number \| undefined` | 1-based line of the problem, when known. |
+| `column?` | `number \| undefined` | 1-based column of the problem, when known. |
+| `line?` | `number \| undefined` | 1-based line of the problem, when known. |
+| `column?` | `number \| undefined` | 1-based column of the problem, when known. |
+
+XML input was malformed, exceeded a configured limit or contained invalid UTF-8.
+Namespace-aware readers also report undeclared prefixes.
+
+### `WriteError`
+
+```ts
+class WriteError extends TaggedError("Xml.WriteError")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Xml.WriteError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The tree cannot be written: an invalid name or character, or a construct the canonical writer
+does not support (default namespaces, prefixed attributes).
+
+### `ShapeError`
+
+```ts
+class ShapeError extends TaggedError("Xml.ShapeError")<{
+  message: string;
+  /** `"unavailable"`: the schema does not expose its structure (`Xml.decode` then reads it generically). */
+  reason?: "unavailable";
+}>
+new (props: { message: string; reason?: "unavailable"; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Xml.ShapeError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason?` | `"unavailable" \| undefined` | `"unavailable"`: the schema does not expose its structure (`Xml.decode` then reads it generically). |
+| `reason?` | `"unavailable" \| undefined` | `"unavailable"`: the schema does not expose its structure (`Xml.decode` then reads it generically). |
+
+The schema's structure could not be read, or is not something XML can be decoded into.
+
+### `Element`
+
+```ts
+class Element
+new (name: string, uri?: string | undefined)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly name` | `string` | The qualified name as written: `local` or `prefix:local`. |
+| `readonly attrs` | `[string, string][]` | Attributes as `[name, value]` in source order, including `xmlns` declarations. |
+| `readonly children` | `Node[]` | Child nodes in document order: elements and text. Adjacent text is merged by `parse`. |
+| `readonly uri` | `string \| undefined` | The resolved namespace URI. Set by `parse`; `undefined` for built elements and no namespace. |
+| `prefix` | `string \| undefined` | The namespace prefix of `Element.name`, or `undefined` if it has none. |
+| `local` | `string` | The local part of `Element.name`, without any prefix. |
+| `clone` | `(): Element` | Copy the entire subtree so edits to the copy leave the original unchanged. |
+| `attr` | `(name: string, value: string): Element` | Set an attribute, replacing any existing one with the same name. Use `xmlns:prefix` to declare a namespace. Serialization sorts attributes, so order of calls does not matter. |
+| `add` | `(child: Element): Element` | Append a child element. |
+| `addOpt` | `(child: Element \| null \| undefined): Element` | Append a child element only when there is one; for optional fields. |
+| `addText` | `(text: string): Element` | Append a text child. |
+| `insert` | `(index: number, child: Element): Element` | Insert a child element at `index` among all child nodes, text included. |
+| `getAttr` | `(name: string): string \| undefined` | The value of an attribute by its full name, as written (`xml:lang`, `xmlns:p`...). |
+| `namespaceDecls` | `(): [string, string][]` | The `[prefix, uri]` namespace declarations this element makes itself (`xmlns:p="..."`). Inherited declarations are not included, and the default namespace is exposed as `Element.uri`. |
+| `elements` | `(): Element[]` | The child elements, text skipped. |
+| `get` | `(local: string): Element \| undefined` | The first child element with this local name (any prefix, any namespace). |
+| `getAll` | `(local: string): Element[]` | Every child element with this local name, in document order. |
+| `find` | `(local: string): Element \| undefined` | The first descendant with this local name, depth first, not counting `this`. |
+| `text` | `(): string` | The direct text of this element, joined, with entities decoded and whitespace untouched. Text inside child elements is not included. |
+| `value` | `(): string` | `Element.text` with surrounding whitespace trimmed. |
+| `getValue` | `(local: string): string \| undefined` | The trimmed text of a child, for optional or formatted fields. |
+| `canonical` | `(): Result<string, WriteError>` | The Canonical XML 1.0 form of this element as a document root. |
+| `canonicalIn` | `(inScope: readonly (readonly [string, string])[]): Result<string, WriteError>` | The canonical form of this element as it appears *inside* a document, where `inScope` are the `[prefix, uri]` namespace declarations its ancestors make. Inclusive C14N renders all of them on the apex, so a verifier digesting this node in place sees exactly these bytes. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `leaf` | `(name: string, text: string): Element` | Create an element with a single text child: `\<name>text\</name>`. |
+
+An XML element: a name, attributes in source order, and children.
+
+Elements are built with the chainable mutators (`attr`, `add`, `addText`...), or produced by
+`parse`. Reading methods look names up by *local* name, so they do not depend on the
+prefix a document happens to use; check `Element.uri` when the namespace matters.
+
+**Example**
+
+```ts twoslash
+import { Xml } from "@d4ario0/stdx";
+// ---cut---
+const e = new Xml.Element("p:order")
+  .attr("xmlns:p", "urn:p")
+  .attr("id", "7")
+  .add(Xml.Element.leaf("p:total", "9.50"));
+e.canonical().getOrThrow();
+// '<p:order xmlns:p="urn:p" id="7"><p:total>9.50</p:total></p:order>'
+```
+
+### `Shape`
+
+```ts
+class Shape
+new (schema: S, plan: Plan)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly schema` | `S` | The schema that validates every decoded value. |
+| `decode` | `(v: string, options?: DecodeOptions): Result<StandardSchemaV1.InferOutput<S>, ParseError \| Schema.SchemaError \| Schema.AsyncSchemaError \| Schema.ValidatorError>` | Decode XML text into a validated value, reading only what the schema describes. See `decode` for the mapping rules and what the speed costs. |
+| `decodeAsync` | `(chunks: Source<Uint8Array \| string>, options?: DecodeOptions): AsyncResult<StandardSchemaV1.InferOutput<S>, ParseError \| Schema.SchemaError \| Schema.ValidatorError>` | Decode chunks with the compiled mapping and await validation. |
+
+A schema compiled for XML: the mapping from elements and attributes to the schema's fields,
+built once and reused for every document. Make one with `shape`.
+
+## Interfaces
+
+### `ParseOptions`
+
+```ts
+interface ParseOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly maxInput?` | `number \| undefined` | Longest accepted input, in UTF-16 code units, summed over all chunks. Default: 16 Mi. |
+| `readonly maxDepth?` | `number \| undefined` | Deepest accepted element nesting. Default: 256. |
+
+Limits for `parse`, `events` and `eventsAsync`, which guard against hostile
+or runaway input.
+
+### `ElementsOptions`
+
+```ts
+interface ElementsOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly maxElementSize?` | `number \| undefined` | The most one collected element may hold, counted in UTF-16 code units of its names, attribute names and values, and text. Default 16 MiB; `Infinity` disables the limit. The count is characters, not memory: many tiny children cost more than their size, so use a lower limit for untrusted input. |
+| `readonly maxInput?` | `number \| undefined` | Longest accepted input, in UTF-16 code units, summed over all chunks. Default: 16 Mi. |
+| `readonly maxDepth?` | `number \| undefined` | Deepest accepted element nesting. Default: 256. |
+
+Limits for `elements`: the scanner's, plus a cap on one collected element.
+
+### `DecodeOptions`
+
+```ts
+interface DecodeOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly check?` | `"all" \| "mapped" \| undefined` | `"all"` (default) checks the whole document for well-formedness, including the parts the schema does not read. `"mapped"` checks only what the schema reads, and steps over the rest by counting tags: much faster when most of the document is ignored, but malformed XML inside ignored elements goes undetected (mismatched or misnamed tags, bad entities or attributes, duplicate attributes, nesting depth). Every character is still checked, as are the ignored element's own start tag and the end of the document, and an element that is never closed is still an error. Use it for input you trust to be well-formed, such as documents your own system produced. |
+| `readonly arrays?` | `readonly string[] \| undefined` | Names that are always arrays when the schema's structure is read generically; see `toValue`. |
+| `readonly maxInput?` | `number \| undefined` | Longest accepted input, in UTF-16 code units, summed over all chunks. Default: 16 Mi. |
+| `readonly maxDepth?` | `number \| undefined` | Deepest accepted element nesting. Default: 256. |
+
+Options for decoding with a `Shape`: the scanner's limits, and how much to check.
+
+### `ShapeOptions`
+
+```ts
+interface ShapeOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly json?` | `JsonSchema \| undefined` | The schema's input as a JSON Schema, for libraries that do not expose one themselves (for example `toJsonSchema(schema)` from `@valibot/to-json-schema`). Takes precedence. |
+
+Options for `shape`.
+
+### `ValueOptions`
+
+```ts
+interface ValueOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly arrays?` | `readonly string[] \| undefined` | Element names (local names) that are always arrays, even when they occur once or not at all. |
+| `readonly maxInput?` | `number \| undefined` | Longest accepted input, in UTF-16 code units, summed over all chunks. Default: 16 Mi. |
+| `readonly maxDepth?` | `number \| undefined` | Deepest accepted element nesting. Default: 256. |
+
+Options for `toValue`.
+
+## Types
+
+### `Event`
+
+```ts
+type Event =
+  | { readonly type: "start"; readonly name: string; readonly attrs: ReadonlyArray<readonly [string, string]> }
+  | { readonly type: "end"; readonly name: string }
+  | { readonly type: "text"; readonly text: string };
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly type` | `"start"` |  |
+| `readonly name` | `string` |  |
+| `readonly attrs` | `readonly (readonly [string, string])[]` |  |
+
+One token of a well-formed document, in document order. A self-closing tag yields a `start`
+and an `end`. Text events carry decoded text (entities resolved, CDATA included); adjacent text
+may arrive as several events.
+
+### `Node`
+
+```ts
+type Node = Element | string;
+```
+
+A child of an `Element`: another element, or a run of text.
+
+### `JsonSchema`
+
+```ts
+type JsonSchema = { readonly [key: string]: unknown };
+```
+
+A JSON Schema document (any draft); only the parts `decode` reads are used.

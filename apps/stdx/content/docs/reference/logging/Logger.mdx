@@ -1,0 +1,270 @@
+---
+title: "Logger"
+description: "Log messages with fields."
+---
+
+Log messages with fields. Call `Logger.info` and the other level methods directly: they write
+pretty text to the console at `info` and above. An application calls `configure` once to set
+the level, the format and the keys to mask. Library code takes a named logger with `get`,
+which follows the configuration and stays silent until the application configures logging.
+
+A string message can name fields in braces: `"Saved {rows} rows"`. Put an error in an `error`
+field: formatters keep its name, message, payload, stack and cause chain. Log a failed `Result`
+without unwrapping it with `result.tapError(log.failure("Lookup failed"))`.
+
+## Import
+
+```ts
+import { Logger } from "@d4ario0/stdx";
+// or from the subpath
+import * as Logger from "@d4ario0/stdx/Logging/Logger";
+```
+
+## Example
+
+```ts twoslash
+import { Logger } from "@d4ario0/stdx";
+
+Logger.info("Saved {rows} rows", { rows: 4 });
+// 2026-… [INFO] Saved 4 rows {"rows":4}
+```
+
+## Functions
+
+### `make`
+
+```ts
+function make(settings?: Settings): Logger
+```
+
+An independent logger with its own settings. Later calls to `configure` do not change
+it. Use it in tests, or to hand a library a logger of its own.
+
+**Example**
+
+```ts twoslash
+import { Log, Logger } from "@d4ario0/stdx";
+// ---cut---
+const sink = Log.Sink.memory();
+const log = Logger.make({ level: "debug", sink });
+log.debug("Cache miss for {key}", { key: "user:1" });
+sink.records[0]?.message; // "Cache miss for user:1"
+```
+
+### `configure`
+
+```ts
+function configure(settings: Settings): void
+```
+
+Set how the program logs. Call it once, at the application's entry point. Library code must
+not call it. Loggers from `get`, and the module functions, follow it from the next message.
+
+**Example**
+
+```ts twoslash
+import { Logger } from "@d4ario0/stdx";
+// ---cut---
+Logger.configure({ level: "debug", format: "json", redact: ["password", /token$/i] });
+Logger.info("Signed in", { user: "ada", password: "hunter2" });
+// {"timestamp":"2026-…","level":"INFO","message":"Signed in","user":"ada","password":"[Redacted]"}
+```
+
+### `reset`
+
+```ts
+function reset(): void
+```
+
+Forget the configuration: module functions go back to pretty console output at `info`, and
+loggers from `get` go silent.
+
+### `get`
+
+```ts
+function get(name: string): Logger
+```
+
+A named logger for a library or a part of a program. Take it once at module level: it follows
+`configure` from the next message, and writes nothing until the application has
+configured logging, so a library never prints on its own.
+
+| Parameter | Description |
+| --- | --- |
+| `name` | The category, such as `"billing"`. Use `child` for deeper levels. |
+
+**Example**
+
+```ts twoslash
+import { Logger } from "@d4ario0/stdx";
+// ---cut---
+const log = Logger.get("billing");
+export function charge(cents: number) {
+  log.info("Charging {cents}", { cents });
+}
+```
+
+### `log`
+
+```ts
+function log(level: Severity, message: unknown, fields?: Fields): void
+```
+
+Write at the given severity with the default logger.
+
+### `trace`
+
+```ts
+function trace(message: unknown, fields?: Fields): void
+```
+
+Write a Trace message with the default logger.
+
+### `debug`
+
+```ts
+function debug(message: unknown, fields?: Fields): void
+```
+
+Write a Debug message with the default logger.
+
+### `info`
+
+```ts
+function info(message: unknown, fields?: Fields): void
+```
+
+Write an Info message with the default logger.
+
+### `warn`
+
+```ts
+function warn(message: unknown, fields?: Fields): void
+```
+
+Write a Warn message with the default logger.
+
+### `error`
+
+```ts
+function error(message: unknown, fields?: Fields): void
+```
+
+Write an Error message with the default logger.
+
+### `fatal`
+
+```ts
+function fatal(message: unknown, fields?: Fields): void
+```
+
+Write a Fatal message with the default logger.
+
+### `isEnabled`
+
+```ts
+function isEnabled(level: Severity): boolean
+```
+
+Whether the default logger would write at this severity.
+
+### `failure`
+
+```ts
+function failure(message: string, level?: Severity): (error: unknown) => void
+```
+
+A `tapError` callback that logs the failure with the default logger, at `"warn"` unless given.
+
+**Example**
+
+```ts twoslash
+import { Logger, Result } from "@d4ario0/stdx";
+
+Result.error("offline").tapError(Logger.failure("Sync failed"));
+// 2026-… [WARN] Sync failed {"error":"offline"}
+```
+
+### `with`
+
+```ts
+function with(fields: Fields): Logger
+```
+
+The default logger with these fields on every message.
+
+**Example**
+
+```ts twoslash
+import { Logger } from "@d4ario0/stdx";
+// ---cut---
+Logger.with({ requestId: "r1" }).info("Invoice saved");
+// 2026-… [INFO] Invoice saved {"requestId":"r1"}
+```
+
+## Interfaces
+
+### `Logger`
+
+```ts
+interface Logger
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `log` | `(level: Severity, message: unknown, fields?: Fields): void` | Write at the given severity. |
+| `trace` | `(message: unknown, fields?: Fields): void` |  |
+| `debug` | `(message: unknown, fields?: Fields): void` |  |
+| `info` | `(message: unknown, fields?: Fields): void` |  |
+| `warn` | `(message: unknown, fields?: Fields): void` |  |
+| `error` | `(message: unknown, fields?: Fields): void` |  |
+| `fatal` | `(message: unknown, fields?: Fields): void` |  |
+| `isEnabled` | `(level: Severity): boolean` | Whether a message at this severity would be written. Check it before computing an expensive message. |
+| `with` | `(fields: Fields): Logger` | The same logger, with these fields added to every message. |
+| `child` | `(name: string): Logger` | The same logger, one category deeper: `get("billing").child("invoices")` logs as `billing.invoices`. |
+| `failure` | `(message: string, level?: Severity): (error: unknown) => void` | A callback for `tapError` that logs the failure under `error` at `level` (`"warn"` unless given) and keeps the result unchanged: `loadUser(id).tapError(log.failure("Lookup failed"))`. |
+
+A logger. Take one from `get` or `make`, or use the module functions directly.
+
+### `Settings`
+
+```ts
+interface Settings
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly level?` | `LogLevel \| undefined` | Lowest severity written. Defaults to `"info"`. `"all"` writes everything and `"none"` nothing. |
+| `readonly format?` | `"pretty" \| "json" \| "logfmt" \| undefined` | Console output format. Defaults to `"pretty"`. Ignored when `sink` is given. |
+| `readonly redact?` | `readonly (string \| RegExp)[] \| undefined` | Field names, or patterns, whose values are replaced by `[Redacted]` at any depth. Names ignore case. |
+| `readonly sink?` | `Sink \| readonly Sink[] \| undefined` | Your own output instead of the console. A list writes to each in order. |
+| `readonly fields?` | `Readonly<Record<string, unknown>> \| undefined` | Fields added to every message. |
+| `readonly context?` | `(() => Fields \| undefined) \| undefined` | Fields for the code that is running now, read on every message, such as a request id kept in `AsyncLocalStorage`. `NodeLogContext.current` from `@d4ario0/stdx/Runtime/Node` provides one. They override `fields` and are overridden by `with` and the message's own fields. |
+
+How a logger writes. Every setting is optional.
+
+## Types
+
+### `LogLevel`
+
+```ts
+type LogLevel = "all" | "trace" | "debug" | "info" | "warn" | "error" | "fatal" | "none";
+```
+
+A threshold for `Logger.configure` and `Logger.make`.
+
+### `Severity`
+
+```ts
+type Severity = Exclude<LogLevel, "all" | "none">;
+```
+
+The severity of one message.
+
+### `Fields`
+
+```ts
+type Fields = Readonly<Record<string, unknown>>;
+```
+
+Context values keyed by field name.

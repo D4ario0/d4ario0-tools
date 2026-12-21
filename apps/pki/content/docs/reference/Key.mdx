@@ -1,0 +1,392 @@
+---
+title: "Key"
+description: "Read and write public and private keys: RSA, RSA-PSS, EC on P-256, P-384 and P-521, Ed25519 and X25519."
+---
+
+Read and write public and private keys: RSA, RSA-PSS, EC on P-256, P-384 and P-521, Ed25519
+and X25519. Keys are plain readonly data, so they can be compared, stored or handed to a
+provider without a key object.
+
+Readers accept DER or PEM in every common container: SubjectPublicKeyInfo (`PUBLIC KEY`),
+PKCS#1 (`RSA PUBLIC KEY`, `RSA PRIVATE KEY`), PKCS#8 v1 and v2 (`PRIVATE KEY`), encrypted
+PKCS#8 (`ENCRYPTED PRIVATE KEY`) and SEC1 (`EC PRIVATE KEY`). Writers produce the
+interoperable formats only: SubjectPublicKeyInfo, PKCS#8 and encrypted PKCS#8.
+
+Every key is checked when it is read. EC points must be on the curve, RSA private components
+must agree with each other, and a public key stored next to a private key must be the one
+the private key derives.
+
+## Import
+
+```ts
+import { Key } from "@d4ario0/pki";
+// or from the subpath
+import * as Key from "@d4ario0/pki/Key";
+```
+
+## Example
+
+```ts twoslash
+import { Key } from "@d4ario0/pki";
+
+const pair = await Key.generate({ type: "EC", curve: "P-256" });
+const spki = pair.flatMap(key => Key.toSpki(key.publicKey)); // DER public key
+```
+
+## Functions
+
+### `readPublic`
+
+```ts
+function readPublic(input: Uint8Array | string): Result<PublicKey, CryptoError>
+```
+
+Read a public key from a SubjectPublicKeyInfo or PKCS#1 RSAPublicKey, in DER or PEM.
+
+| Parameter | Description |
+| --- | --- |
+| `input` | DER bytes, or PEM text with exactly one `PUBLIC KEY` or `RSA PUBLIC KEY` block. |
+
+**Returns** The public key, or a CryptoError with kind `InvalidKey` for malformed input or an
+EC point off its curve, and `UnsupportedAlgorithm` for other key types or explicit curves.
+
+**Example**
+
+```ts twoslash
+import { Key } from "@d4ario0/pki";
+// ---cut---
+function algorithm(pem: string) {
+  return Key.readPublic(pem).map(key => key.type);
+}
+```
+
+### `readPrivate`
+
+```ts
+function readPrivate(input: Uint8Array | string, options?: ReadOptions): Result<PrivateKey, CryptoError>
+```
+
+Read a private key from PKCS#8, encrypted PKCS#8, PKCS#1 or SEC1, in DER or PEM.
+The public key is derived and checked against any copy stored in the file.
+
+Encrypted PKCS#8 supports PBES2 (PBKDF2 with HMAC-SHA1 or HMAC-SHA256, and AES-CBC or 3DES)
+and the PKCS#12 SHA-1 schemes. PBKDF2 is limited to 2,000,000 iterations.
+
+| Parameter | Description |
+| --- | --- |
+| `input` | DER bytes, or PEM text with exactly one `PRIVATE KEY`, `ENCRYPTED PRIVATE KEY`, `RSA PRIVATE KEY` or `EC PRIVATE KEY` block. Other blocks, such as `EC PARAMETERS`, are ignored. |
+
+**Returns** The key, or a CryptoError: `InvalidKey` for malformed or inconsistent keys,
+`DecryptionFailed` for a wrong password, `InvalidArgument` when a password is missing, and
+`UnsupportedAlgorithm` for other key types or encryption schemes.
+
+**Example**
+
+```ts twoslash
+import { Key } from "@d4ario0/pki";
+// ---cut---
+function unlock(pem: string, password: string) {
+  return Key.readPrivate(pem, { password });
+}
+```
+
+### `readPrivateAsync`
+
+```ts
+function readPrivateAsync(input: Uint8Array | string, options?: ReadAsyncOptions): AsyncResult<PrivateKey, CryptoError>
+```
+
+Read a private key as in `readPrivate`, using Web Crypto for PBKDF2. Unencrypted keys and the PKCS#12 SHA-1 schemes
+behave as in `readPrivate`. The 2,000,000-iteration limit still applies.
+
+**Returns** The result of `readPrivate`, or a `CryptoError` with reason `ProviderUnavailable` if Web Crypto
+is missing, or `ProviderError` if PBKDF2 fails.
+
+**Example**
+
+```ts twoslash
+import { Key } from "@d4ario0/pki";
+// ---cut---
+async function unlock(pem: string, password: string) {
+  const result = await Key.readPrivateAsync(pem, { password });
+  if (!result.ok) console.warn(result.error.reason._tag);
+  return result;
+}
+```
+
+### `toSpki`
+
+```ts
+function toSpki(key: PublicKey): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Write a public key as a DER SubjectPublicKeyInfo (`PUBLIC KEY` in PEM), the format Web Crypto,
+OpenSSL and certificates use. The result is read back before it is returned, so an invalid key
+is an error rather than a malformed file.
+
+**Returns** The DER bytes, or a CryptoError with kind `InvalidKey`.
+
+**Example**
+
+```ts twoslash
+import { Pem, Key } from "@d4ario0/pki";
+// ---cut---
+function publicPem(key: Key.PublicKey) {
+  return Key.toSpki(key).flatMap(der => Pem.encode("PUBLIC KEY", der));
+}
+```
+
+### `toPkcs8`
+
+```ts
+function toPkcs8(key: PrivateKey): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Write a private key as unencrypted DER PKCS#8 (`PRIVATE KEY` in PEM), which Web Crypto,
+OpenSSL and Node import. EC keys include their public point. The secret and public key must
+belong together. Zero the result when done.
+
+**Returns** The DER bytes, or a CryptoError with kind `InvalidKey`.
+
+**Example**
+
+```ts twoslash
+import { Key } from "@d4ario0/pki";
+// ---cut---
+const pair = await Key.generate({ type: "EC", curve: "P-256" });
+const der = pair.flatMap(Key.toPkcs8); // Unencrypted private key
+```
+
+### `encryptPkcs8`
+
+```ts
+function encryptPkcs8(key: PrivateKey, password: string | Redacted<string>, options?: EncryptOptions): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Write a private key as DER encrypted PKCS#8 (`ENCRYPTED PRIVATE KEY` in PEM), with PBES2:
+PBKDF2-HMAC-SHA256, a random 16-byte salt and AES-256-CBC with a random IV. OpenSSL, Node and
+Java read it. Key derivation runs in pure TypeScript, so the default 600,000 iterations take
+about a second. `encryptPkcs8Async` (Web Crypto) and `NodeKey.encryptPkcs8`
+(`@d4ario0/pki/Runtime/Node`) take about a tenth of that.
+
+| Parameter | Description |
+| --- | --- |
+| `password` | Encoded as UTF-8. |
+
+**Returns** The DER bytes, or a CryptoError: `InvalidKey` for an invalid key, `InvalidArgument`
+for an out-of-range iteration count and `ProviderUnavailable` without secure randomness.
+
+**Example**
+
+```ts twoslash
+import { Pem, Key } from "@d4ario0/pki";
+// ---cut---
+function protect(key: Key.PrivateKey, password: string) {
+  return Key.encryptPkcs8(key, password).flatMap(der => Pem.encode("ENCRYPTED PRIVATE KEY", der));
+}
+```
+
+### `encryptPkcs8Async`
+
+```ts
+function encryptPkcs8Async(key: PrivateKey, password: string | Redacted<string>, options?: EncryptAsyncOptions): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Encrypt a key as in `encryptPkcs8`, using Web Crypto for PBKDF2.
+
+**Returns** The result of `encryptPkcs8`, or a `CryptoError` with reason `ProviderUnavailable` if Web Crypto
+is missing, or `ProviderError` if PBKDF2 fails.
+
+**Example**
+
+```ts twoslash
+import { Key } from "@d4ario0/pki";
+// ---cut---
+function protect(key: Key.PrivateKey, password: string) {
+  return Key.encryptPkcs8Async(key, password, { iterations: 600_000 });
+}
+```
+
+### `matches`
+
+```ts
+function matches(a: PublicKey, b: PublicKey): boolean
+```
+
+Compare two public keys, independent of the container they were read from. RSA and RSA-PSS
+keys match when the modulus and exponent agree, since they are the same key pair. Not
+constant time: it is meant for public values.
+
+**Returns** `true` when both describe the same key.
+
+**Example**
+
+```ts twoslash
+import { Key } from "@d4ario0/pki";
+// ---cut---
+function matches(pem: string, key: Key.PrivateKey) {
+  return Key.readPublic(pem).map(pub => Key.matches(pub, key.publicKey));
+}
+```
+
+### `generate`
+
+```ts
+function generate(options: GenerateOptions): AsyncResult<PrivateKey, CryptoError>
+```
+
+Generate a key pair from secure randomness. EC, Ed25519 and X25519 keys are made in pure
+TypeScript. RSA keys come from Web Crypto, which is why the result is asynchronous. To make
+an RSA-PSS key, generate an RSA key and set `publicKey.type` to `"RSA-PSS"`.
+
+**Returns** The private key. Fails with `InvalidArgument` for unknown options and
+`ProviderUnavailable` without secure randomness or Web Crypto.
+
+**Example**
+
+```ts twoslash
+import { Key } from "@d4ario0/pki";
+// ---cut---
+const pair = await Key.generate({ type: "EC", curve: "P-256" });
+if (pair.ok) console.log(pair.value.publicKey.type); // "EC"
+```
+
+## Interfaces
+
+### `PssParameters`
+
+```ts
+interface PssParameters
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly hash` | `Hash` | Message digest. |
+| `readonly mgfHash` | `Hash` | Digest used by the MGF1 mask generation function. |
+| `readonly saltLength` | `number` | Salt length in bytes. For a key, the minimum its signatures may use. |
+
+RSASSA-PSS restrictions from RFC 4055. Absent fields default to SHA-1 and a 20-byte salt.
+
+### `PrivateKey`
+
+```ts
+interface PrivateKey
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly publicKey` | `PublicKey` | The matching public key, derived and checked when read. |
+| `readonly secret` | `Uint8Array<ArrayBufferLike>` | The private material in the form each provider takes: a PKCS#1 RSAPrivateKey DER for RSA and RSA-PSS, the big-endian scalar padded to the curve size for EC (as the synchronous signature and key agreement code takes it), and the 32-byte seed for Ed25519 and X25519. |
+
+A private key with its public key. Zero `secret` when done with it.
+
+### `ReadOptions`
+
+```ts
+interface ReadOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly password?` | `string \| Redacted<string> \| undefined` | Password of an encrypted PKCS#8 key, as UTF-8, plain or wrapped in `Redacted`. Ignored for unencrypted keys. |
+
+Options for `readPrivate`.
+
+### `EncryptOptions`
+
+```ts
+interface EncryptOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly iterations?` | `number \| undefined` | PBKDF2-HMAC-SHA256 iterations, from 1,000 to 2,000,000. Defaults to 600,000. |
+
+Options for `encryptPkcs8`.
+
+### `ReadAsyncOptions`
+
+```ts
+interface ReadAsyncOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly provider?` | `Crypto \| undefined` | Web Crypto provider for PBKDF2. Defaults to `globalThis.crypto`. |
+| `readonly password?` | `string \| Redacted<string> \| undefined` | Password of an encrypted PKCS#8 key, as UTF-8, plain or wrapped in `Redacted`. Ignored for unencrypted keys. |
+
+Options for `readPrivateAsync`.
+
+### `EncryptAsyncOptions`
+
+```ts
+interface EncryptAsyncOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly provider?` | `Crypto \| undefined` | Web Crypto provider for PBKDF2. Defaults to `globalThis.crypto`. |
+| `readonly iterations?` | `number \| undefined` | PBKDF2-HMAC-SHA256 iterations, from 1,000 to 2,000,000. Defaults to 600,000. |
+
+Options for `encryptPkcs8Async`.
+
+## Types
+
+### `Hash`
+
+```ts
+type Hash = "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
+```
+
+Digests named in RSA-PSS parameters and certificate signatures.
+
+### `Curve`
+
+```ts
+type Curve = "P-256" | "P-384" | "P-521";
+```
+
+NIST curves for EC keys.
+
+### `PublicKey`
+
+```ts
+type PublicKey =
+  | { readonly type: "RSA"; readonly modulus: Uint8Array; readonly exponent: Uint8Array }
+  | {
+    readonly type: "RSA-PSS"; readonly modulus: Uint8Array; readonly exponent: Uint8Array;
+    /** Absent when the key does not restrict its signature parameters. */
+    readonly parameters?: PssParameters;
+  }
+  | { readonly type: "EC"; readonly curve: Curve; readonly point: Uint8Array }
+  | { readonly type: "Ed25519"; readonly key: Uint8Array }
+  | { readonly type: "X25519"; readonly key: Uint8Array };
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly type` | `"RSA"` |  |
+| `readonly modulus` | `Uint8Array<ArrayBufferLike>` |  |
+| `readonly exponent` | `Uint8Array<ArrayBufferLike>` |  |
+
+A public key. Byte arrays are independent copies: unsigned big-endian RSA components, an
+uncompressed SEC1 point for EC, and the raw 32 bytes for Ed25519 and X25519.
+
+### `GenerateOptions`
+
+```ts
+type GenerateOptions =
+  /** RSA with exponent 65537. `bits` is 2048, 3072 (default) or 4096. */
+  | { readonly type: "RSA"; readonly bits?: 2048 | 3072 | 4096; readonly provider?: Crypto }
+  | { readonly type: "EC"; readonly curve: Curve }
+  | { readonly type: "Ed25519" }
+  | { readonly type: "X25519" };
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly type` | `"RSA"` |  |
+| `readonly bits?` | `2048 \| 3072 \| 4096 \| undefined` |  |
+| `readonly provider?` | `Crypto \| undefined` |  |
+
+Which key `generate` makes.

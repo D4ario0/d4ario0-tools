@@ -1,0 +1,975 @@
+---
+title: "Num"
+description: "Parse and format numbers, check arithmetic, round values and compute statistics."
+---
+
+Parse and format numbers, check arithmetic, round values and compute statistics.
+Malformed numbers return `ParseError`. Checked arithmetic reports `InvalidNumberError`
+for invalid inputs such as a zero divisor. Unchecked sums and products follow JavaScript
+number arithmetic.
+
+Decimal rounding and remainders use the shortest decimal spelling of each input.
+For scaled integers, see `parseFixed` and `formatFixed`.
+
+## Import
+
+```ts
+import { Num } from "@d4ario0/stdx";
+// or from the subpath
+import * as Num from "@d4ario0/stdx/Num";
+```
+
+## Example
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+
+Num.isBetween(3, { min: 1, max: 3 });   // true
+Num.parseInteger("42");                 // Ok(42)
+Num.parseInteger("4x");                 // Err(ParseError)
+Num.floorToMultiple(125, 60).getOrThrow();  // 120
+Num.median([3, 1, 2]);                  // Ok(2)
+```
+
+## Functions
+
+### `isNumber`
+
+```ts
+function isNumber(v: unknown): v is number
+```
+
+Recognize primitive numbers, including NaN and infinities.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+
+**Returns** Whether the input is a primitive number. Narrows the input to `number`.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isNumber(NaN); // true
+```
+
+### `isFinite`
+
+```ts
+function isFinite(v: unknown): boolean
+```
+
+Check for a finite number without coercing strings or other values.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+
+**Returns** Whether the input is a number with a finite value.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isFinite("42"); // false
+```
+
+### `isNaN`
+
+```ts
+function isNaN(v: unknown): boolean
+```
+
+True only for the numeric NaN value.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+
+**Returns** Whether the input is the numeric value `NaN`.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isNaN(Number.NaN); // true
+```
+
+### `isInteger`
+
+```ts
+function isInteger(v: unknown): boolean
+```
+
+True for whole numbers, including integers outside the safe range.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+
+**Returns** Whether the input is a finite number with no fractional part.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isInteger(3.5); // false
+```
+
+### `isSafeInteger`
+
+```ts
+function isSafeInteger(v: unknown): boolean
+```
+
+Check whether v is an integer in the inclusive range ±(2^53 − 1).
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+
+**Returns** Whether the value is an integer from `Number.MIN_SAFE_INTEGER` through `Number.MAX_SAFE_INTEGER`.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isSafeInteger(2 ** 53); // false
+```
+
+### `isPositive`
+
+```ts
+function isPositive(v: number): boolean
+```
+
+Strictly greater than zero, including positive infinity.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+
+**Returns** Whether the number is greater than zero. Both signed zeroes and NaN give false.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isPositive(0); // false
+```
+
+### `isNegative`
+
+```ts
+function isNegative(v: number): boolean
+```
+
+Strictly less than zero, including negative infinity.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+
+**Returns** Whether the number is less than zero. Both signed zeroes and NaN give false.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isNegative(-0.5); // true
+```
+
+### `isBetween`
+
+```ts
+function isBetween(v: number, { min, max }: { min: number; max: number; }): boolean
+```
+
+Inclusive bounds. Reversed bounds and NaN never match.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+| `bounds` | Inclusive lower and upper bounds. |
+| `bounds.min` | Lower bound. |
+| `bounds.max` | Upper bound. |
+
+**Returns** Whether `min <= v <= max`. Reversed bounds and NaN give false.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isBetween(3, { min: 1, max: 3 }); // true
+```
+
+### `isEven`
+
+```ts
+function isEven(v: number): boolean
+```
+
+True for safe integers divisible by two.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+
+**Returns** Whether the input is an even safe integer.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isEven(0); // true
+```
+
+### `isOdd`
+
+```ts
+function isOdd(v: number): boolean
+```
+
+True for odd safe integers of either sign.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+
+**Returns** Whether the input is an odd safe integer.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isOdd(-3); // true
+```
+
+### `isMultipleOf`
+
+```ts
+function isMultipleOf(v: number, divisor: number): boolean
+```
+
+Test exact decimal divisibility by a finite nonzero divisor.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Dividend. |
+| `divisor` | Candidate factor of either sign. |
+
+**Returns** True if the decimal remainder is zero. Zero divisors and non-finite inputs give false.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isMultipleOf(0.3, 0.1); // true
+```
+
+### `isPowerOfTwo`
+
+```ts
+function isPowerOfTwo(v: number): boolean
+```
+
+Check for a positive integer power of two. Includes 1 and powers beyond the range of 32-bit bitwise operators.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Value to test. |
+
+**Returns** Whether the number is an integer of the form `2 ** n` for a non-negative integer n.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.isPowerOfTwo(2 ** 40); // true
+```
+
+### `compare`
+
+```ts
+function compare(v: number, other: number): -1 | 0 | 1
+```
+
+Ascending order with signed zeroes equal and NaN last.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Left operand. |
+| `other` | Right operand. |
+
+**Returns** `-1`, `0`, or `1` for ascending order. Two NaN values compare equal.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.compare(NaN, Infinity); // 1
+```
+
+### `clamp`
+
+```ts
+function clamp(v: number, args_1: { min: number; max: number; }): Result<number, InvalidNumberError>
+```
+
+Constrain a finite number to an inclusive finite range.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Finite number to constrain. |
+| `bounds` | Inclusive lower and upper bounds. |
+| `bounds.min` | Lower bound. |
+| `bounds.max` | Upper bound. |
+
+**Returns** `Ok` with the nearest value in range, or `Err` for reversed bounds or non-finite inputs.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.clamp(12, { min: 0, max: 10 }).getOrThrow(); // 10
+```
+
+### `parse`
+
+```ts
+function parse(v: string): Result<number, ParseError>
+```
+
+Parse a finite decimal, optionally signed or in scientific notation. No whitespace.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Decimal text without surrounding whitespace. |
+
+**Returns** `Ok` with a finite JavaScript number, or `ParseError` for invalid syntax or overflow.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.parse("1.25e2").getOrThrow(); // 125
+```
+
+### `parseInteger`
+
+```ts
+function parseInteger(v: string): Result<number, ParseError>
+```
+
+Parse signed base-ten digits in the safe integer range.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | ASCII digits with an optional leading sign. |
+
+**Returns** `Ok` with a safe integer, or `ParseError` for fractions, exponents, invalid text or unsafe integers.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.parseInteger("+007").getOrThrow(); // 7
+```
+
+### `parseFixed`
+
+```ts
+function parseFixed(v: string, decimals: number): Result<number, InvalidNumberError | ParseError>
+```
+
+Inverse of `formatFixed`. Reject excess fractional digits instead of rounding.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Signed or unsigned decimal text with a whole part and optional fraction. No exponent. |
+| `decimals` | Number of fractional digits, a non-negative safe integer. |
+
+**Returns** `Ok` with a scaled safe integer. Short fractions are padded with zeros. Invalid text, excess digits and unsafe results give `ParseError`. Invalid precision gives `InvalidNumberError`.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.parseFixed("1.2", 2).getOrThrow(); // 120
+```
+
+### `formatFixed`
+
+```ts
+function formatFixed(scaled: number, decimals: number): Result<string, InvalidNumberError>
+```
+
+Insert a decimal point into a scaled safe integer, preserving trailing zeros exactly.
+
+| Parameter | Description |
+| --- | --- |
+| `scaled` | Safe integer in units of `10 ** -decimals`. |
+| `decimals` | Number of fractional digits, a non-negative safe integer. |
+
+**Returns** `Ok` with fixed-point text suitable for `parseFixed`. Invalid inputs or an impossible string length return an error.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.formatFixed(-5, 2).getOrThrow(); // "-0.05"
+```
+
+### `divide`
+
+```ts
+function divide(numerator: number, denominator: number): Result<number, InvalidNumberError>
+```
+
+Divide finite operands, rejecting zero denominators and overflow.
+
+| Parameter | Description |
+| --- | --- |
+| `numerator` | Finite dividend. |
+| `denominator` | Finite nonzero divisor. |
+
+**Returns** `Ok` with the quotient, or `Err` for invalid operands or overflow.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.divide(3, 2).getOrThrow(); // 1.5
+```
+
+### `remainder`
+
+```ts
+function remainder(v: number, divisor: number): Result<number, InvalidNumberError>
+```
+
+Decimal remainder with the dividend's sign, including negative zero.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Finite dividend. |
+| `divisor` | Finite nonzero divisor of either sign. |
+
+**Returns** `Ok` with the signed remainder, or `Err` for invalid operands. See `modulo` for a non-negative result.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.remainder(-7, 3).getOrThrow(); // -1
+```
+
+### `modulo`
+
+```ts
+function modulo(v: number, modulus: number): Result<number, InvalidNumberError>
+```
+
+Non-negative decimal residue for a positive modulus.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Finite dividend. |
+| `modulus` | Positive finite modulus. |
+
+**Returns** `Ok` with a value in `[0, modulus)`, or `Err` for invalid operands or a residue that rounds to the modulus.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.modulo(-7, 3).getOrThrow(); // 2
+```
+
+### `nextPow2`
+
+```ts
+function nextPow2(v: number): Result<number, InvalidNumberError>
+```
+
+Smallest power of two at least as large as the positive safe integer v.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Positive safe integer. |
+
+**Returns** `Ok` with the next power, including v itself if already a power of two. The result may reach `2 ** 53`. Invalid input gives `Err`.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.nextPow2(17).getOrThrow(); // 32
+```
+
+### `gcd`
+
+```ts
+function gcd(v: number, other: number): Result<number, InvalidNumberError>
+```
+
+Non-negative greatest common divisor of safe integers. gcd(0, 0) is zero.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | First safe integer. |
+| `other` | Second safe integer. |
+
+**Returns** `Ok` with the greatest common divisor of the absolute values, or `Err` for unsafe or fractional inputs.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.gcd(-54, 24).getOrThrow(); // 6
+```
+
+### `lcm`
+
+```ts
+function lcm(v: number, other: number): Result<number, InvalidNumberError>
+```
+
+Least common multiple of safe integers. Fails when the result is unsafe.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | First safe integer. |
+| `other` | Second safe integer. |
+
+**Returns** `Ok` with the non-negative least common multiple, zero if either input is zero. Unsafe inputs or results give `Err`.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.lcm(6, 8).getOrThrow(); // 24
+```
+
+### `round`
+
+```ts
+function round(v: number, decimals?: number | undefined): Result<number, InvalidNumberError>
+```
+
+Round to non-negative decimal places. Exact ties go toward positive infinity.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Finite number to round. |
+| `decimals` | Number of fractional digits, a non-negative safe integer. Defaults to zero. |
+
+**Returns** `Ok` with the rounded number, or `Err` for invalid inputs.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.round(1.005, 2).getOrThrow(); // 1.01
+```
+
+### `floorToMultiple`
+
+```ts
+function floorToMultiple(v: number, step: number): Result<number, InvalidNumberError>
+```
+
+Round down to a multiple of a positive decimal step.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Finite number to round. |
+| `step` | Positive finite spacing between multiples. |
+
+**Returns** `Ok` with the greatest multiple at or below v, or `Err` for invalid inputs or overflow.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.floorToMultiple(-11, 5).getOrThrow(); // -15
+```
+
+### `ceilToMultiple`
+
+```ts
+function ceilToMultiple(v: number, step: number): Result<number, InvalidNumberError>
+```
+
+Round up to a multiple of a positive decimal step.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Finite number to round. |
+| `step` | Positive finite spacing between multiples. |
+
+**Returns** `Ok` with the least multiple at or above v, or `Err` for invalid inputs or overflow.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.ceilToMultiple(-11, 5).getOrThrow(); // -10
+```
+
+### `roundToMultiple`
+
+```ts
+function roundToMultiple(v: number, step: number): Result<number, InvalidNumberError>
+```
+
+Nearest multiple of a positive decimal step, with ties toward positive infinity.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Finite number to round. |
+| `step` | Positive finite spacing between multiples. |
+
+**Returns** `Ok` with the nearest multiple, or `Err` for invalid inputs or overflow.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.roundToMultiple(-15, 10).getOrThrow(); // -10
+```
+
+### `divideRoundHalfCeil`
+
+```ts
+function divideRoundHalfCeil(numerator: number, denominator: number): Result<number, InvalidNumberError>
+```
+
+Divide non-negative safe integers, rounding to nearest with ties upward.
+The denominator must be positive. Comparing the remainder avoids rounding
+the quotient to a half before deciding which way to round.
+
+| Parameter | Description |
+| --- | --- |
+| `numerator` | Non-negative safe integer. |
+| `denominator` | Positive safe integer. |
+
+**Returns** `Ok` with the nearest integer quotient, or `Err` for invalid inputs.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.divideRoundHalfCeil(5, 2).getOrThrow(); // 3
+```
+
+### `sum`
+
+```ts
+function sum(values: Iterable<number>): number
+```
+
+Add numbers in iteration order using JavaScript arithmetic.
+
+| Parameter | Description |
+| --- | --- |
+| `values` | Numbers to consume once. |
+
+**Returns** The sum, starting at zero. Use `sumChecked` to reject NaN and infinities.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.sum([1, 2, 3]); // 6
+```
+
+### `sumBy`
+
+```ts
+function sumBy<T>(items: Iterable<T>, valueOf: (item: T) => number): number
+```
+
+Sum a numeric projection in one pass.
+
+| Parameter | Description |
+| --- | --- |
+| `items` | Items to consume once. |
+| `valueOf` | Extracts a number from each item. |
+
+**Returns** The sum, starting at zero. Use `sumByChecked` to reject non-finite values.
+
+**Throws** A `Panic` if the projection throws.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.sumBy([{ n: 2 }, { n: 3 }], item => item.n); // 5
+```
+
+### `product`
+
+```ts
+function product(values: Iterable<number>): number
+```
+
+Multiply numbers in iteration order using JavaScript arithmetic.
+
+| Parameter | Description |
+| --- | --- |
+| `values` | Numbers to consume once. |
+
+**Returns** The product, starting at one. Use `productChecked` to reject NaN and infinities.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.product([2, 3, 4]); // 24
+```
+
+### `sumChecked`
+
+```ts
+function sumChecked(values: Iterable<number>): Result<number, InvalidNumberError>
+```
+
+Add finite numbers in iteration order using JavaScript addition. Empty input gives zero.
+
+| Parameter | Description |
+| --- | --- |
+| `values` | Iterable of finite numbers, consumed once. |
+
+**Returns** `Ok` with the sum, zero for empty input. Non-finite inputs or results give `Err`.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.sumChecked([1, 2, 3]).getOrThrow(); // 6
+```
+
+### `sumByChecked`
+
+```ts
+function sumByChecked<T>(items: Iterable<T>, valueOf: (item: T) => number): Result<number, InvalidNumberError>
+```
+
+Sum one numeric projection per item, stopping at the first invalid value.
+
+| Parameter | Description |
+| --- | --- |
+| `items` | Input iterable, consumed once. |
+| `valueOf` | Extracts a finite number from each item. |
+
+**Returns** `Ok` with the sum, zero for empty input. Non-finite values or intermediate totals give `Err`.
+
+**Throws** A `Panic` if `valueOf` throws.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.sumByChecked([{ n: 2 }, { n: 3 }], item => item.n).getOrThrow(); // 5
+```
+
+### `productChecked`
+
+```ts
+function productChecked(values: Iterable<number>): Result<number, InvalidNumberError>
+```
+
+Multiply finite numbers in iteration order. Empty input gives one.
+
+| Parameter | Description |
+| --- | --- |
+| `values` | Iterable of finite numbers, consumed once. |
+
+**Returns** `Ok` with the product, one for empty input. Non-finite inputs or results give `Err`.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.productChecked([2, 3, 4]).getOrThrow(); // 24
+```
+
+### `average`
+
+```ts
+function average(values: Iterable<number>): Result<number, InvalidNumberError>
+```
+
+Arithmetic mean of a non-empty iterable, computed in one pass.
+
+| Parameter | Description |
+| --- | --- |
+| `values` | Iterable of finite numbers, consumed once. |
+
+**Returns** `Ok` with the arithmetic mean. Non-finite inputs or results give `Err`. Empty input also gives `Err`.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.average([2, 3, 7]).getOrThrow(); // 4
+```
+
+### `zeroPad`
+
+```ts
+function zeroPad(v: number, width: number): Result<string, InvalidNumberError>
+```
+
+Pad a safe integer to at least width digits. The sign does not count toward width.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Safe integer of either sign. |
+| `width` | Minimum digit count, a non-negative safe integer. |
+
+**Returns** `Ok` with the padded text. Invalid inputs or an impossible string length give `Err`.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.zeroPad(-7, 3).getOrThrow(); // "-007"
+```
+
+### `averageBy`
+
+```ts
+function averageBy<T>(v: Iterable<T>, valueOf: (item: T) => number): Result<number, InvalidNumberError>
+```
+
+Arithmetic mean of a number projected from each item.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Any iterable of items. |
+| `valueOf` | Picks the number to average. It must return a finite number. |
+
+**Returns** `Ok` with the mean, or `Err` for an empty input or a non-finite value (the same errors as `average`).
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.averageBy([{ score: 2 }, { score: 5 }], row => row.score); // Ok(3.5)
+Num.averageBy([], (row: { score: number }) => row.score);     // Err(InvalidNumberError)
+```
+
+### `median`
+
+```ts
+function median(v: Iterable<number>): Result<number, InvalidNumberError>
+```
+
+Median of a non-empty iterable of finite numbers. With an even count it is the mean of the two
+middle values. The input is not changed.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The numbers. |
+
+**Returns** `Ok` with the median, or `Err` for an empty input or a non-finite value.
+
+**Example**
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+// ---cut---
+Num.median([3, 1, 2]);    // Ok(2)
+Num.median([1, 2, 3, 4]); // Ok(2.5)
+Num.median([]);           // Err(InvalidNumberError)
+```
+
+## Classes
+
+### `InvalidNumberError`
+
+```ts
+class InvalidNumberError extends TaggedError("Num.InvalidNumberError")<{
+  /** Failed operand, derived count or computed result. */
+  parameter: "v" | "step" | "numerator" | "denominator" | "sum" | "modulus" | "result"
+    | "value" | "width" | "scaled" | "decimals" | "exact" | "divisor" | "total"
+    | "min" | "max" | "other" | "count";
+  /** Numeric value that failed validation. */
+  value: number;
+  message: string;
+}>
+new (props: { parameter: "v" | "step" | "numerator" | "denominator" | "sum" | "modulus" | "result" | "value" | "width" | "scaled" | "decimals" | "exact" | "divisor" | "total" | "min" | "max" | "other" | "count"; value: number; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Num.InvalidNumberError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `parameter` | `"value" \| "min" \| "max" \| "count" \| "width" \| "other" \| "numerator" \| "denominator" \| "v" \| "step" \| "sum" \| "modulus" \| "result" \| "scaled" \| "decimals" \| "exact" \| "divisor" \| "total"` | Failed operand, derived count or computed result. |
+| `value` | `number` | Numeric value that failed validation. |
+
+An operand was outside the operation's domain, or the result overflowed.
+
+Inspect `parameter` and `value` to identify the rejected operand or result.
+
+### `ParseError`
+
+```ts
+class ParseError extends TaggedError("Num.ParseError")<{
+  /** Original numeric text. */
+  input: string;
+  message: string;
+}>
+new (props: { input: string; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Num.ParseError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `input` | `string` | Original numeric text. |
+
+Numeric text was malformed or could not be represented in the requested format.
+
+The `input` field retains the original text. See `parse` and `parseInteger`.

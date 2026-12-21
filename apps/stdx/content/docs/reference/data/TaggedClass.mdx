@@ -1,0 +1,71 @@
+---
+title: "TaggedClass"
+description: "Data classes with a literal `_tag` and exhaustive matching, for modelling a value that is one of several variants."
+---
+
+Data classes with a literal `_tag` and exhaustive matching, for modelling a value that is one of several
+variants. `Data.TaggedClass("Added")` creates a class whose instances carry `_tag: "Added"`; a union of
+such classes is a discriminated union you take apart with `match`, which requires one handler per tag.
+
+The tag and the `match` method are reserved, so a payload field with either name throws a `TypeError`.
+Instances are value-equal like `Data.Class`. For errors use `TaggedError`, which adds a message and a
+stack.
+
+## Import
+
+```ts
+import { Data } from "@d4ario0/stdx"; // used as Data.TaggedClass
+// or from the folder subpath
+import { TaggedClass } from "@d4ario0/stdx/Data";
+```
+
+## Example
+
+```ts twoslash
+import { Data } from "@d4ario0/stdx";
+
+class Added extends Data.TaggedClass("Added")<{ id: number }> {}
+class Cleared extends Data.TaggedClass("Cleared") {}
+
+const describe = (event: Added | Cleared) =>
+  event.match({ Added: e => `added ${e.id}`, Cleared: () => "empty" });
+
+describe(new Added({ id: 3 })); // "added 3"
+```
+
+## Functions
+
+### `TaggedClass`
+
+```ts
+function TaggedClass<Tag extends string>(tag: Tag): TaggedClassConstructor<Tag>
+```
+
+Create a data class with a literal discriminant and exhaustive matching.
+
+**Throws** The returned constructor throws `TypeError` if a payload field conflicts with a reserved property.
+
+**Example**
+
+```ts twoslash
+import { Data } from "@d4ario0/stdx";
+class Added extends Data.TaggedClass("Added")<{ id: number }> {}
+class Cleared extends Data.TaggedClass("Cleared") {}
+function describe(event: Added | Cleared) {
+  return event.match({ Added: e => String(e.id), Cleared: () => "empty" });
+}
+```
+
+## Interfaces
+
+### `TaggedClassConstructor`
+
+```ts
+interface TaggedClassConstructor<Tag extends string>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `is` | `<T extends Value>(this: abstract new (...args: never[]) => T, value: unknown): value is T` | Check whether a value is an instance of this class. |
+
+Constructor for a discriminated data class. The tag and match method are reserved.

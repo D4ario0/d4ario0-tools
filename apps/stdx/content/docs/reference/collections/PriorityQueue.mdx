@@ -1,0 +1,224 @@
+---
+title: "PriorityQueue"
+description: "Insert, inspect and remove items from an immutable priority queue."
+---
+
+Insert, inspect and remove items from an immutable priority queue. Items with
+equal priority come out in insertion order.
+
+The comparator follows the same convention as `Array.sort`. A negative result
+puts the first argument ahead of the second.
+
+For finite numbers, use `(a, b) => a - b` for smallest first or `(a, b) => b - a`
+for largest first. If the comparator throws or returns `NaN`, the operation
+raises a `Panic`. Keep the fields used for comparison unchanged while an item
+is in the queue.
+
+Keep the queue returned by `insert` or the second
+element of the pair returned by `pop` to continue with the updated queue.
+
+| Task | Operation | Time |
+|---|---|---|
+| Start an empty queue | `empty` | O(1) |
+| Build from values or an iterable | `make`, `from` | O(n log n) |
+| Check the next item or count | `peek`, `size`, `isEmpty` | O(1) |
+| Add or remove one item | `insert`, `pop` | O(log n) |
+| Read all items in priority order | `for...of`, `toArray` | O(n log n) |
+
+## Import
+
+```ts
+import { PriorityQueue } from "@d4ario0/stdx";
+// or from the subpath
+import * as PriorityQueue from "@d4ario0/stdx/PriorityQueue";
+```
+
+## Example
+
+```ts twoslash
+import * as PriorityQueue from "@d4ario0/stdx/PriorityQueue";
+
+type Job = { name: string; priority: number };
+const jobs = PriorityQueue.make<Job>(
+  (a, b) => b.priority - a.priority,
+  { name: "archive", priority: 1 },
+  { name: "build", priority: 2 },
+);
+const updated = jobs.insert({ name: "test", priority: 2 });
+const [next, rest] = updated.pop()!;
+next.name; // "build" arrived before "test" at the same priority
+rest.toArray().map(job => job.name); // ["test", "archive"]
+jobs.size; // 2
+updated.size; // 3
+```
+
+## Functions
+
+### `empty`
+
+```ts
+function empty<T>(compare: (a: T, b: T) => number): PriorityQueue<T>
+```
+
+Create an empty queue that orders values with `compare`. The value that `compare` sorts first
+comes out first.
+
+**Example**
+
+```ts twoslash
+import { PriorityQueue } from "@d4ario0/stdx";
+// ---cut---
+const deadlines = PriorityQueue.empty<Date>((a, b) => a.getTime() - b.getTime());
+deadlines.isEmpty(); // true
+```
+
+### `fromIterable`
+
+```ts
+function fromIterable<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T>
+```
+
+Create a queue from any iterable. Values that compare equal keep the iterable's order.
+
+**Example**
+
+```ts twoslash
+import { PriorityQueue } from "@d4ario0/stdx";
+// ---cut---
+const largestFirst = PriorityQueue.from([3, 9, 1], (a, b) => b - a);
+largestFirst.peek(); // 9
+```
+
+### `size`
+
+```ts
+function size<T>(q: PriorityQueue<T>): number
+```
+
+Number of values in the queue, the same as `queue.size`.
+
+### `isEmpty`
+
+```ts
+function isEmpty<T>(q: PriorityQueue<T>): boolean
+```
+
+Whether the queue has no values.
+
+### `peek`
+
+```ts
+function peek<T>(q: PriorityQueue<T>): T | undefined
+```
+
+The value that `pop` would remove next, without removing it. Returns `undefined` for an
+empty queue. If values can include `undefined`, use `isEmpty` to distinguish
+an empty queue from a queued `undefined`.
+
+**Example**
+
+```ts twoslash
+import { PriorityQueue } from "@d4ario0/stdx";
+// ---cut---
+PriorityQueue.make((a: number, b: number) => a - b, 5, 2, 8).peek(); // 2
+```
+
+### `insert`
+
+```ts
+function insert<T>(q: PriorityQueue<T>, value: T): PriorityQueue<T>
+```
+
+Return a new queue that also contains `value`. The original queue is unchanged.
+Takes O(log n) time.
+
+**Example**
+
+```ts twoslash
+import { PriorityQueue } from "@d4ario0/stdx";
+// ---cut---
+const empty = PriorityQueue.empty<number>((a, b) => a - b);
+const one = PriorityQueue.insert(empty, 3);
+[empty.size, one.size]; // [0, 1]
+```
+
+### `pop`
+
+```ts
+function pop<T>(q: PriorityQueue<T>): [T, PriorityQueue<T>] | undefined
+```
+
+Take the first value out. Returns a pair of the value and a new queue without it, or
+`undefined` for an empty queue. The original queue is unchanged. Takes O(log n) time.
+
+**Example**
+
+```ts twoslash
+import { PriorityQueue } from "@d4ario0/stdx";
+// ---cut---
+let queue = PriorityQueue.make((a: number, b: number) => a - b, 3, 1, 2);
+const taken: number[] = [];
+for (let next = queue.pop(); next; next = queue.pop()) {
+  taken.push(next[0]);
+  queue = next[1];
+}
+taken; // [1, 2, 3]
+```
+
+### `toArray`
+
+```ts
+function toArray<T>(q: PriorityQueue<T>): T[]
+```
+
+List every value in removal order, as a new array. The queue is unchanged. Takes
+O(n log n) time.
+
+### `from`
+
+```ts
+function from<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T>
+```
+
+Alias for `fromIterable`.
+
+### `make`
+
+```ts
+function make<T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]): PriorityQueue<NoInfer<T>>
+```
+
+Create a queue from a comparator and any number of starting values.
+
+**Example**
+
+```ts twoslash
+import { PriorityQueue } from "@d4ario0/stdx";
+// ---cut---
+const queue = PriorityQueue.make<string>((a, b) => a.localeCompare(b), "pear", "fig");
+queue.toArray(); // ["fig", "pear"]
+```
+
+## Classes
+
+### `PriorityQueue`
+
+```ts
+class PriorityQueue implements Iterable<T>
+new (root: Node<T> | undefined, compare: (a: T, b: T) => number, order: number, size: number)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly size` | `number` | Number of items, including ties. |
+| `insert` | `(value: T): PriorityQueue<T>` | Return a new queue that also contains `value`. See `insert`. |
+| `isEmpty` | `(): boolean` | Whether the queue has no values. |
+| `peek` | `(): T \| undefined` | The value that would be removed next, or `undefined` when empty. See `peek`. |
+| `pop` | `(): [T, PriorityQueue<T>] \| undefined` | `[first value, queue without it]`, or `undefined` when empty. See `pop`. |
+| `toArray` | `(): T[]` | All values in removal order, as a new array. See `toArray`. |
+
+An immutable priority queue. Create one with `make`, `from` or `empty`.
+
+Methods mirror the module functions of the same name, so `queue.insert(x)` is
+`PriorityQueue.insert(queue, x)`. Iterating yields the values in removal order, without
+changing the queue. Internally it is a leftist heap that shares structure between versions.

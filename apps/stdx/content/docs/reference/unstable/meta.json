@@ -1,0 +1,25 @@
+{
+  "title": "Unstable reference",
+  "pages": [
+    "MemoryRateLimitAdapter",
+    "RateLimiter",
+    "---Email---",
+    "EmailAddress",
+    "EmailClient",
+    "EmailError",
+    "EmailMessage",
+    "MemoryEmailAdapter",
+    "---Integrations---",
+    "Kysely",
+    "---Storage---",
+    "BlobStorage",
+    "CacheAside",
+    "CacheCodec",
+    "Key",
+    "KeyValueStore",
+    "MemoryAdapter",
+    "MemoryBlobAdapter",
+    "PersistenceError",
+    "TypedCache"
+  ]
+}

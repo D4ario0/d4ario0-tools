@@ -1,0 +1,268 @@
+---
+title: "TaggedErrors"
+description: "Native errors with readonly payloads (`DataError`) and literal tags (`TaggedError`)."
+---
+
+Native errors with readonly payloads (`DataError`) and literal tags (`TaggedError`).
+Every error is yieldable: `yield* error` inside `Result.gen` stops with it as the failure.
+Use `Panic` for defects outside the expected failure channel.
+
+## Import
+
+```ts
+import { Data } from "@d4ario0/stdx"; // used as Data.TaggedErrors
+// or from the folder subpath
+import { TaggedErrors } from "@d4ario0/stdx/Data";
+```
+
+## Example
+
+```ts twoslash
+import { TaggedError } from "@d4ario0/stdx";
+
+class Missing extends TaggedError("Missing")<{ id: number }> {}
+Missing.is(new Missing({ id: 7 })); // true
+```
+
+## Functions
+
+### `isError`
+
+```ts
+function isError(value: unknown): value is Error
+```
+
+Check whether a value is a native error, including errors from another realm (an iframe,
+`node:vm`, some worker setups) where `instanceof Error` is `false`. Uses `Error.isError` when the
+runtime has it. The fallback also accepts cross-realm errors by their `[object Error]` tag, which
+a `Symbol.toStringTag` can spoof.
+
+**Example**
+
+```ts twoslash
+import { isError } from "@d4ario0/stdx";
+
+isError(new TypeError("x")); // true
+isError({ name: "Error", message: "x" }); // false
+```
+
+### `isPanic`
+
+```ts
+function isPanic(value: unknown): value is Panic
+```
+
+Standalone form of `Panic.is` for use in catch blocks and predicates.
+
+### `matchError`
+
+```ts
+function matchError<E extends Tagged, H extends Handlers<E>>(error: E, handlers: H): Output<H>
+function matchError<H extends HandlerMap>(handlers: H): (error: Input<H>) => Output<H>
+function matchError<E extends Tagged, R>(handlers: { [K in E["_tag"]]: (error: Extract<E, { _tag: K; }>) => R; }): (error: E) => R
+```
+
+Dispatch a tagged value to the handler named by its `_tag`.
+Plain objects work as well as tagged classes and errors.
+Build a reusable matcher from typed handlers. Each handler's parameter
+determines which payload fields callers must provide.
+Build an exhaustive matcher with an explicit error union and return type.
+
+| Parameter | Description |
+| --- | --- |
+| `error` | The value to match. |
+| `handlers` | One handler for every possible tag in the union. |
+
+**Returns** The selected handler's return value.
+
+**Throws** \{
+
+**Throws** The returned matcher throws `Panic` if a handler throws synchronously or a tag has no handler.
+
+**Throws** The returned matcher throws `Panic` if a handler throws synchronously or a tag has no handler.
+
+### `isTaggedError`
+
+```ts
+function isTaggedError(value: unknown): value is AnyTaggedError
+```
+
+Check whether a value inherits from a tagged error class.
+A plain object with a matching `_tag` fails this check. Also available as `TaggedError.is`.
+
+### `TaggedError`
+
+```ts
+function TaggedError<Tag extends string>(tag: Tag): TaggedErrorClass<Tag>
+```
+
+Create a native Error subclass with a literal `_tag` and readonly payload fields.
+
+| Parameter | Description |
+| --- | --- |
+| `tag` | A distinct name for this failure variant. Also used as the error's `name`. |
+
+**Returns** A class to extend with an optional payload type.
+
+**Throws** The returned constructor throws `TypeError` if a payload field conflicts with a reserved property.
+
+**Example**
+
+```ts twoslash
+import { Result, TaggedError } from "@d4ario0/stdx";
+
+class Missing extends TaggedError("Missing")<{ id: string }> {}
+class Denied extends TaggedError("Denied") {}
+
+function describe(error: Missing | Denied) {
+  return error.match({
+    Missing: e => `Unknown item ${e.id}`,
+    Denied: () => "Access denied",
+  });
+}
+
+const result = Result.gen(function* () {
+  yield* new Missing({ id: "42" });
+});
+if (!result.ok) console.log(describe(result.error)); // "Unknown item 42"
+```
+
+## Classes
+
+### `Panic`
+
+```ts
+class Panic extends Error
+new (message: string, cause: unknown)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Panic"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly name` | `"Panic"` | The native error name used in stack traces. |
+| `readonly _tag` | `"Panic"` | The literal discriminant for a panic. |
+| `toJSON` | `(): Record<string, unknown>` | Return the tag, name, message, stack and the serialized cause chain for `JSON.stringify`. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `is` | `(value: unknown): value is Panic` | Narrow an unknown value to a `Panic` with an instance check. |
+
+A defect outside the expected failure channel, such as a callback exception or a broken invariant.
+
+### `ErrorBase`
+
+```ts
+class ErrorBase extends Error
+new (props?: { message?: string; cause?: unknown; } | undefined)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly message` | `string` | The supplied message, or an empty string when omitted. |
+| `readonly cause?` | `unknown` | The original failure supplied through the native Error options. |
+| `toJSON` | `(): Record<string, unknown>` | Return the payload, tag, name, message, stack and cause for `JSON.stringify`, so any logger or `JSON.stringify(error)` keeps the tag and fields. An Error cause is serialized the same way down the chain, keeping a tagged cause's `_tag` and payload. A cause that repeats in the chain becomes `"[Circular]"`. Other causes pass through unchanged. `Redacted` fields serialize as their placeholder; wrap secrets in `Redacted` before putting them in an error. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `is` | `<T extends ErrorBase>(this: abstract new (...args: never[]) => T, value: unknown): value is T` | Check whether a value is an instance of this specific error class. |
+
+Native error behavior shared by plain and tagged domain errors.
+
+## Interfaces
+
+### `TaggedErrorClass`
+
+```ts
+interface TaggedErrorClass<Tag extends string>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `is` | `<T extends ErrorBase>(this: abstract new (...args: never[]) => T, value: unknown): value is T` | Narrow an unknown value to an instance of the receiving class. |
+
+The generic error constructor returned by `TaggedError` for a given tag.
+
+## Types
+
+### `ValidProps`
+
+```ts
+type ValidProps<P, Base> = {
+  [K in keyof P]: K extends "message"
+    ? string
+    : K extends "cause"
+      ? unknown
+      : K extends keyof Base
+        ? never
+        : unknown;
+};
+```
+
+### `AnyTaggedError`
+
+```ts
+type AnyTaggedError = TaggedErrorBase;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly _tag` | `string` | The literal discriminant used by `match` and `matchError`. |
+| `readonly name` | `string` | The native error name, equal to `_tag`. |
+| `match` | `<E extends Tagged, H extends Handlers<E>>(this: E, handlers: H): Output<H>` | Run the handler for this error's tag. TypeScript requires a handler for every variant and narrows its argument to that variant. |
+| `readonly message` | `string` | The supplied message, or an empty string when omitted. |
+| `readonly cause?` | `unknown` | The original failure supplied through the native Error options. |
+| `toJSON` | `(): Record<string, unknown>` | Return the payload, tag, name, message, stack and cause for `JSON.stringify`, so any logger or `JSON.stringify(error)` keeps the tag and fields. An Error cause is serialized the same way down the chain, keeping a tagged cause's `_tag` and payload. A cause that repeats in the chain becomes `"[Circular]"`. Other causes pass through unchanged. `Redacted` fields serialize as their placeholder; wrap secrets in `Redacted` before putting them in an error. |
+
+A tagged error with an unknown tag and payload. Narrow it with a concrete class guard.
+
+### `TaggedErrorInstance`
+
+```ts
+type TaggedErrorInstance<
+  Tag extends string,
+  Props extends object = {},
+> = TaggedErrorBase<Tag> & Readonly<Props>;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly _tag` | `Tag` | The literal discriminant used by `match` and `matchError`. |
+| `readonly name` | `Tag` | The native error name, equal to `_tag`. |
+| `match` | `<E extends Tagged, H extends Handlers<E>>(this: E, handlers: H): Output<H>` | Run the handler for this error's tag. TypeScript requires a handler for every variant and narrows its argument to that variant. |
+| `readonly message` | `string` | The supplied message, or an empty string when omitted. |
+| `readonly cause?` | `unknown` | The original failure supplied through the native Error options. |
+| `toJSON` | `(): Record<string, unknown>` | Return the payload, tag, name, message, stack and cause for `JSON.stringify`, so any logger or `JSON.stringify(error)` keeps the tag and fields. An Error cause is serialized the same way down the chain, keeping a tagged cause's `_tag` and payload. A cause that repeats in the chain becomes `"[Circular]"`. Other causes pass through unchanged. `Redacted` fields serialize as their placeholder; wrap secrets in `Redacted` before putting them in an error. |
+
+An instance of a tagged error with a readonly payload.
+
+## Constants
+
+### `DataError`
+
+```ts
+const DataError: { new <P extends object & ValidProps<P, ErrorBase> = {}>(...args: Args<P>): ErrorBase & Readonly<P>; is: typeof ErrorBase.is; }
+```
+
+#### `DataError.is`
+
+```ts
+DataError.is<T extends ErrorBase>(this: abstract new (...args: never[]) => T, value: unknown): value is T
+```
+
+Extend a native error with readonly fields and optional native `message` and `cause`.
+Use `yield* error` inside `Result.gen` to return a failed result.
+
+**Throws** `TypeError` when constructing an instance with a reserved payload field.
+
+**Example**
+
+```ts twoslash
+import { DataError } from "@d4ario0/stdx";
+class InvalidAge extends DataError<{ age: number }> {}
+const error = new InvalidAge({ age: -1 });
+```

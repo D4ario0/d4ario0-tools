@@ -1,0 +1,192 @@
+---
+title: "SecureRandom"
+description: "Secure randomness from Web Crypto."
+---
+
+Secure randomness from Web Crypto. UUIDv7 and ULID are ordered within this
+module instance. Their timestamp and incrementing suffix make them unsuitable
+as secret tokens. For tokens, encode fresh random bytes.
+
+## Import
+
+```ts
+import { Crypto } from "@d4ario0/stdx"; // used as Crypto.SecureRandom
+// or from the folder subpath
+import { SecureRandom } from "@d4ario0/stdx/Crypto";
+```
+
+## Example
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+import { SecureRandom } from "@d4ario0/stdx/Crypto";
+const token = SecureRandom.randomBytes(32).map(Base64.encodeUrl).getOrThrow();
+```
+
+## Functions
+
+### `randomBytes`
+
+```ts
+function randomBytes(size: number): Result<Uint8Array<ArrayBuffer>, CryptoError | InvalidRangeError>
+```
+
+Draw fresh random bytes. Large requests use multiple Web Crypto calls.
+
+| Parameter | Description |
+| --- | --- |
+| `size` | Non-negative safe integer byte count. |
+
+**Returns** A new byte array, InvalidRangeError for invalid sizes, or CryptoError on provider failure.
+
+**Example**
+
+```ts twoslash
+import { SecureRandom } from "@d4ario0/stdx/Crypto";
+// ---cut---
+SecureRandom.randomBytes(32).getOrThrow().length; // 32
+```
+
+### `intBetween`
+
+```ts
+function intBetween(min: number, max: number, options?: { readonly halfOpen?: boolean; } | undefined): Result<number, CryptoError | InvalidRangeError>
+```
+
+Sample uniformly from a safe integer interval using rejection sampling.
+
+| Parameter | Description |
+| --- | --- |
+| `min` | Inclusive safe integer lower bound. |
+| `max` | Safe integer upper bound, included by default. |
+| `options` | Set halfOpen to exclude max. |
+
+**Returns** A random integer, InvalidRangeError for invalid or empty ranges, or CryptoError.
+
+**Example**
+
+```ts twoslash
+import { SecureRandom } from "@d4ario0/stdx/Crypto";
+// ---cut---
+const die = SecureRandom.intBetween(1, 6).getOrThrow();
+```
+
+### `shuffle`
+
+```ts
+function shuffle<T>(elements: Iterable<T>): Result<T[], CryptoError>
+```
+
+Shuffle a copy using Fisher–Yates and secure uniform integers.
+
+| Parameter | Description |
+| --- | --- |
+| `elements` | Finite iterable to copy once. |
+
+**Returns** The shuffled array or a CryptoError if randomness is unavailable.
+
+**Example**
+
+```ts twoslash
+import { SecureRandom } from "@d4ario0/stdx/Crypto";
+// ---cut---
+const cards = SecureRandom.shuffle(["A", "K", "Q"]).getOrThrow();
+```
+
+### `uuidV4`
+
+```ts
+function uuidV4(): Result<string, CryptoError>
+```
+
+Generate a random version 4 UUID.
+
+**Returns** A lowercase, hyphenated UUID or a CryptoError.
+
+**Example**
+
+```ts twoslash
+import { SecureRandom } from "@d4ario0/stdx/Crypto";
+// ---cut---
+SecureRandom.uuidV4().getOrThrow().length; // 36
+```
+
+### `uuidV7`
+
+```ts
+function uuidV7(): Result<string, CryptoError>
+```
+
+Generate an RFC 9562 UUIDv7 with a millisecond timestamp and 74 suffix bits.
+Values increase lexicographically even when the clock moves backward.
+
+**Returns** A lowercase UUID or a CryptoError for clock, sequence or randomness failures.
+
+**Example**
+
+```ts twoslash
+import { SecureRandom } from "@d4ario0/stdx/Crypto";
+// ---cut---
+SecureRandom.uuidV7().getOrThrow()[14]; // "7"
+```
+
+### `ulid`
+
+```ts
+function ulid(): Result<string, CryptoError>
+```
+
+Generate a monotonic ULID with a 48-bit millisecond timestamp and 80 suffix bits.
+
+**Returns** 26 uppercase Crockford Base32 characters or a CryptoError.
+
+**Example**
+
+```ts twoslash
+import { SecureRandom } from "@d4ario0/stdx/Crypto";
+// ---cut---
+SecureRandom.ulid().getOrThrow().length; // 26
+```
+
+## Classes
+
+### `CryptoError`
+
+```ts
+class CryptoError extends TaggedError("Crypto.CryptoError")<{
+  operation: string;
+  message: string;
+  /** The category, when this library detected the failure itself. Provider failures are classified from `cause`. */
+  kind?: Reason;
+  cause?: unknown;
+}>
+new (props: { operation: string; message: string; kind?: Reason; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Crypto.CryptoError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason` | `{ readonly _tag: Reason; }` | The stable category of this failure. Provider exceptions are classified by name, never by message. |
+| `operation` | `string` |  |
+| `kind?` | `Reason \| undefined` | The category, when this library detected the failure itself. Provider failures are classified from `cause`. |
+| `kind?` | `Reason \| undefined` | The category, when this library detected the failure itself. Provider failures are classified from `cause`. |
+| `cause?` | `unknown` |  |
+
+A failed operation, including its original exception when available.
+
+### `InvalidRangeError`
+
+```ts
+class InvalidRangeError extends TaggedError("SecureRandom.InvalidRangeError")<{
+  message: string;
+}>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"SecureRandom.InvalidRangeError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+A byte count or integer interval is invalid.

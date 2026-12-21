@@ -1,0 +1,47 @@
+---
+title: "Checksum"
+description: "Non-cryptographic checksums for catching accidental corruption, the kind file formats embed (PNG chunks, gzip, ZIP)."
+---
+
+Non-cryptographic checksums for catching accidental corruption, the kind file formats embed (PNG chunks,
+gzip, ZIP). `crc32` returns the CRC-32 of the bytes as an unsigned 32-bit number.
+
+A checksum does not resist tampering: anyone can change data and recompute it. Use `Crypto.Hash` to
+fingerprint content and `Crypto.Mac` or `Crypto.Signature` to authenticate it.
+
+## Import
+
+```ts
+import { Checksum } from "@d4ario0/stdx";
+// or from the subpath
+import * as Checksum from "@d4ario0/stdx/Checksum";
+```
+
+## Example
+
+```ts twoslash
+import { Checksum, Utf8 } from "@d4ario0/stdx";
+
+Checksum.crc32(Utf8.encode("123456789")); // 0xcbf43926
+```
+
+## Functions
+
+### `crc32`
+
+```ts
+function crc32(bytes: Uint8Array, crc?: number): number
+```
+
+CRC-32 (ISO-HDLC, the variant in PNG, gzip and ZIP) as an unsigned 32-bit integer.
+Pass the previous result as `crc` to continue over data split into parts.
+
+**Example**
+
+```ts twoslash
+import { Checksum, Utf8 } from "@d4ario0/stdx";
+// ---cut---
+const whole = Checksum.crc32(Utf8.encode("123456789"));
+const parts = Checksum.crc32(Utf8.encode("6789"), Checksum.crc32(Utf8.encode("12345")));
+whole === parts; // true
+```

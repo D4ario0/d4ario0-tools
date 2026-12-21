@@ -1,0 +1,79 @@
+---
+title: "KeyAgreement"
+description: "Establish a shared secret between two parties with X25519 (the default) or ECDH on P-256."
+---
+
+Establish a shared secret between two parties with X25519 (the default) or ECDH on P-256. Each side
+generates a key pair, sends the other its public key, and derives the same secret from its own private
+key and the peer's public key.
+
+The raw secret is not a ready-to-use key: pass it through `Kdf.hkdf` with a context string for each
+purpose, then use the result with `Aead` or `Mac`. Key agreement does not authenticate the peer, so
+verify the peer's public key through another channel, for example with `Signature`, or an attacker in the
+middle can agree a secret with each side.
+
+## Import
+
+```ts
+import { Crypto } from "@d4ario0/stdx"; // used as Crypto.KeyAgreement
+// or from the folder subpath
+import { KeyAgreement } from "@d4ario0/stdx/Crypto";
+```
+
+## Example
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+import { KeyAgreement } from "@d4ario0/stdx/Crypto";
+
+const result = await Result.gen(async function* () {
+  const alice = yield* KeyAgreement.generateKey();
+  const bob = yield* KeyAgreement.generateKey();
+  return KeyAgreement.derive(alice.privateKey, bob.publicKey);
+});
+if (!result.ok) console.warn(result.error.reason._tag);
+```
+
+## Functions
+
+### `generateKey`
+
+```ts
+function generateKey(algorithm?: Algorithm, options?: KeyOptions): AsyncResult<CryptoKeyPair, CryptoError>
+```
+
+Generate a key pair for deriving shared secrets. Defaults to X25519.
+
+**Returns** A key pair or a `CryptoError` if the provider is unavailable or rejects the parameters.
+
+### `derive`
+
+```ts
+function derive(privateKey: CryptoKey, publicKey: CryptoKey, provider?: Crypto): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Derive 32 bytes using the local private key and the peer's public key.
+
+**Returns** The shared secret or a `CryptoError` for incompatible keys or provider failure.
+
+## Constants
+
+### `Algorithm`
+
+```ts
+const Algorithm: Readonly<{ readonly X25519: "X25519"; readonly ECDH: "ECDH"; }>
+```
+
+#### `Algorithm.X25519`
+
+```ts
+Algorithm.X25519: "X25519"
+```
+
+#### `Algorithm.ECDH`
+
+```ts
+Algorithm.ECDH: "ECDH"
+```
+
+Supported agreement algorithms.

@@ -1,0 +1,33 @@
+{
+  "name": "@d4ario0/pki",
+  "version": "0.1.0",
+  "files": [
+    "src",
+    "NOTICE",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./Runtime/Node": "./src/@Runtime/Node/index.ts",
+    "./Runtime/*": null,
+    "./@Runtime/*": null,
+    "./_internal/*": null,
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vp test run",
+    "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
+    "check:runtime": "sh ../../scripts/check-runtime.sh",
+    "conformance": "node conformance/pkits.mjs"
+  },
+  "devDependencies": {
+    "@d4ario0/stdx": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@d4ario0/stdx": "workspace:^"
+  }
+}

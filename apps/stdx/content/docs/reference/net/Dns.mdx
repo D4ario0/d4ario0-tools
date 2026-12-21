@@ -1,0 +1,234 @@
+---
+title: "Dns"
+description: "The DNS port: record types, the `Dns` interface that adapters implement, and `DnsError`."
+---
+
+The DNS port: record types, the `Dns` interface that adapters implement, and
+`DnsError`. `@d4ario0/stdx` ships no resolver: a runtime adapter (for example one built on
+`node:dns`) implements it, and tests can pass a plain object.
+
+Every operation returns at least one result or fails with a `DnsError`. Adapters receive
+validated `Host.DomainName` values, so they never parse names.
+
+## Import
+
+```ts
+import { Dns } from "@d4ario0/stdx";
+// or from the subpath
+import * as Dns from "@d4ario0/stdx/Net/Dns";
+```
+
+## Example
+
+```ts twoslash
+import { Dns, Host } from "@d4ario0/stdx";
+
+async function mailHosts(dns: Dns.Dns, domain: string) {
+  const name = Host.parseDomain(domain);
+  if (!name.ok) return name;
+  return (await dns.resolve(name.value, "MX")).map(records => records.map(r => r.exchange));
+}
+```
+
+## Functions
+
+### `dnsError`
+
+```ts
+function dnsError(reason: DnsErrorReason, method: DnsError["method"], hostname: string, options?: { recordType?: RecordType; cause?: unknown; }): DnsError
+```
+
+Build a `DnsError` with a standard message.
+
+### `isTemporary`
+
+```ts
+function isTemporary(error: DnsError): boolean
+```
+
+Whether retrying the same operation may succeed: `Timeout`, `Temporary` or `ServerFailure`.
+
+### `reverseName`
+
+```ts
+function reverseName(address: Ip.Address): Host.DomainName
+```
+
+The PTR query name of an address: `4.3.2.1.in-addr.arpa.` for IPv4, nibbles under
+`ip6.arpa.` for IPv6.
+
+**Example**
+
+```ts twoslash
+import { Ip, Dns } from "@d4ario0/stdx";
+// ---cut---
+Dns.reverseName(Ip.parse("192.0.2.1").getOrThrow()); // "1.2.0.192.in-addr.arpa."
+```
+
+## Classes
+
+### `DnsError`
+
+```ts
+class DnsError extends TaggedError("Net.DnsError")<{
+  reason: DnsErrorReason;
+  method: "lookup" | "resolve" | "reverse";
+  hostname: string;
+  recordType?: RecordType;
+  message: string;
+  cause?: unknown;
+}>
+new (props: { reason: DnsErrorReason; method: "lookup" | "resolve" | "reverse"; hostname: string; recordType?: RecordType; message: string; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Net.DnsError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason` | `DnsErrorReason` |  |
+| `method` | `"reverse" \| "lookup" \| "resolve"` |  |
+| `hostname` | `string` |  |
+| `recordType?` | `"A" \| "AAAA" \| "CAA" \| "CNAME" \| "MX" \| "NS" \| "PTR" \| "SOA" \| "SRV" \| "TXT" \| undefined` |  |
+| `recordType?` | `"A" \| "AAAA" \| "CAA" \| "CNAME" \| "MX" \| "NS" \| "PTR" \| "SOA" \| "SRV" \| "TXT" \| undefined` |  |
+| `cause?` | `unknown` |  |
+
+A failed lookup, record query or reverse lookup.
+
+## Interfaces
+
+### `Dns`
+
+```ts
+interface Dns
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `lookup` | `(host: Host.DomainName, options?: { readonly family?: 4 \| 6; }): AsyncResult<Ip.Address[], DnsError>` | Addresses to connect to for a host name, restricted to one IP version when `family` is set. |
+| `resolve` | `<T extends RecordType>(name: Host.DomainName, type: T): AsyncResult<RecordFor<T>[], DnsError>` | Records of one type for a name. |
+| `reverse` | `(address: Ip.Address): AsyncResult<Host.DomainName[], DnsError>` | Host names for an address (PTR). |
+
+Name resolution as a port. Implementations return results in the platform's preferred order
+and never return an empty array: they fail with `NotFound` instead.
+
+## Types
+
+### `DnsRecord`
+
+```ts
+type DnsRecord =
+  | { readonly type: "A"; readonly address: Ip.Address }
+  | { readonly type: "AAAA"; readonly address: Ip.Address }
+  | { readonly type: "CAA"; readonly critical: boolean; readonly tag: string; readonly value: string }
+  | { readonly type: "CNAME"; readonly name: Host.DomainName }
+  | { readonly type: "MX"; readonly priority: number; readonly exchange: Host.DomainName }
+  | { readonly type: "NS"; readonly name: Host.DomainName }
+  | { readonly type: "PTR"; readonly name: Host.DomainName }
+  | {
+    readonly type: "SOA";
+    readonly primary: Host.DomainName;
+    readonly admin: string;
+    readonly serial: number;
+    readonly refresh: number;
+    readonly retry: number;
+    readonly expire: number;
+    readonly minimumTtl: number;
+  }
+  | {
+    readonly type: "SRV";
+    readonly priority: number;
+    readonly weight: number;
+    readonly port: number;
+    readonly target: Host.DomainName;
+  }
+  /** One TXT record: its character strings in order. Join them for SPF or DKIM values. */
+  | { readonly type: "TXT"; readonly chunks: readonly string[] };
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly type` | `"A"` |  |
+| `readonly address` | `Ip.Address` |  |
+
+A DNS record. `type` is the discriminant.
+
+### `RecordType`
+
+```ts
+type RecordType = DnsRecord["type"];
+```
+
+Resolves to:
+
+```ts
+type RecordType =
+  | "A"
+  | "AAAA"
+  | "CAA"
+  | "CNAME"
+  | "MX"
+  | "NS"
+  | "PTR"
+  | "SOA"
+  | "SRV"
+  | "TXT";
+```
+
+The `type` values of `DnsRecord`.
+
+### `RecordFor`
+
+```ts
+type RecordFor<T extends RecordType> = Extract<DnsRecord, { readonly type: T }>;
+```
+
+Resolves to:
+
+```ts
+type RecordFor =
+  | Extract<{ readonly type: "A"; readonly address: Ip.Address; }, { readonly type: T; }>
+  | Extract<{ readonly type: "AAAA"; readonly address: Ip.Address; }, { readonly type: T; }>
+  | Extract<{ readonly type: "CAA"; readonly critical: boolean; readonly tag: string; readonly value: string; }, { readonly type: T; }>
+  | Extract<{ readonly type: "CNAME"; readonly name: Host.DomainName; }, { readonly type: T; }>
+  | Extract<{ readonly type: "MX"; readonly priority: number; readonly exchange: Host.DomainName; }, { readonly type: T; }>
+  | Extract<{ readonly type: "NS"; readonly name: Host.DomainName; }, { readonly type: T; }>
+  | Extract<{ readonly type: "PTR"; readonly name: Host.DomainName; }, { readonly type: T; }>
+  | Extract<{ readonly type: "SOA"; readonly primary: Host.DomainName; readonly admin: string; readonly serial: number; readonly refresh: number; readonly retry: number; readonly expire: number; readonly minimumTtl: number; }, { readonly type: T; }>
+  | Extract<{ readonly type: "SRV"; readonly priority: number; readonly weight: number; readonly port: number; readonly target: Host.DomainName; }, { readonly type: T; }>
+  | Extract<{ readonly type: "TXT"; readonly chunks: readonly string[]; }, { readonly type: T; }>;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly type` | `T & "A"` |  |
+| `readonly address` | `Ip.Address` |  |
+
+The record variant for a type name.
+
+### `DnsErrorReason`
+
+```ts
+type DnsErrorReason =
+  | "NotFound" | "Timeout" | "Temporary" | "Refused" | "ServerFailure"
+  | "BadName" | "InvalidResponse" | "Unsupported" | "Unknown";
+```
+
+Why a DNS operation failed.
+
+- `NotFound`: the name or record type does not exist, or the answer was empty.
+- `Timeout`, `Temporary`, `ServerFailure`: transient, see `isTemporary`.
+- `Refused`: the server refused the query.
+- `BadName`: the platform rejected the name.
+- `InvalidResponse`: the answer could not be converted to records.
+- `Unsupported`: the platform cannot run this operation or record type.
+- `Unknown`: anything else; inspect `cause`.
+
+## Constants
+
+### `recordTypes`
+
+```ts
+const recordTypes: readonly ("A" | "AAAA" | "CAA" | "CNAME" | "MX" | "NS" | "PTR" | "SOA" | "SRV" | "TXT")[]
+```
+
+Every supported `RecordType`.

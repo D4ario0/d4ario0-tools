@@ -1,0 +1,150 @@
+---
+title: Collections, Strings and Numbers
+description: Group, partition and sort arrays, update maps, sets and records, and parse, pad and round values without mutating anything.
+---
+
+`Arr`, `Map`, `Set`, `Obj`, `Str`, `Num`, `BigInt` and `Bytes` follow two rules. Nothing mutates its input: an update returns a new value, or the same one when nothing changed. And a function returns a plain value when it cannot fail, and a `Result` when it can (a malformed number, an invalid length).
+
+## Arrays
+
+Work on plain arrays with standalone functions:
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+
+const orders = [
+  { id: 1, team: "core", total: 30 },
+  { id: 2, team: "web", total: 10 },
+  { id: 3, team: "core", total: 5 },
+];
+
+Arr.groupByProp(orders, "team"); // { core: [orders 1 and 3], web: [order 2] }
+Arr.partition(orders, order => order.total > 9); // [[orders 1 and 2], [order 3]]
+Arr.sortBy(orders, order => order.total).map(order => order.id); // [3, 2, 1]
+Arr.uniqueBy(orders, order => order.team).map(order => order.id); // [1, 2]
+Arr.indexBy(orders, order => order.id); // { 1: order 1, 2: order 2, 3: order 3 }
+Arr.countBy(["core", "web", "core"], team => team); // { core: 2, web: 1 }
+```
+
+`chunk` checks the size first, so it returns a `Result`:
+
+```ts twoslash
+import { Arr } from "@d4ario0/stdx";
+
+Arr.chunk([1, 2, 3, 4, 5], 2); // Ok([[1, 2], [3, 4], [5]])
+Arr.chunk([1, 2, 3], 0); // Err: a chunk size must be positive
+```
+
+### Callbacks that return a Result
+
+Three functions decide what to do with failures. `traverse` stops at the first one, `filterMap` drops them, and `partitionMap` keeps both sides:
+
+```ts twoslash
+import { Arr, Num } from "@d4ario0/stdx";
+
+const inputs = ["1", "2", "x"];
+
+Arr.traverse(inputs, Num.parseInteger); // Err(ParseError): stops at "x"
+Arr.traverse(["1", "2"], Num.parseInteger); // Ok([1, 2])
+Arr.filterMap(inputs, Num.parseInteger); // [1, 2]
+Arr.partitionMap(inputs, Num.parseInteger); // [[1], [ParseError for "x"]]
+```
+
+A callback that throws is a bug, not a failure: it raises a `Panic`.
+
+## Maps and sets
+
+`Map` and `Set` shadow the global constructors. Import them under another name when you need both: `import { Map as Maps } from "@d4ario0/stdx"`.
+
+```ts twoslash
+import { Map, Set } from "@d4ario0/stdx";
+
+const stock = Map.make(["pear", 2], ["lime", 1]);
+const restocked = stock
+  .modify("pear", n => n + 10) // changes an existing key
+  .upsert("kiwi", 5, n => n + 5); // inserts, or updates when present
+
+[...stock.entries()]; // [["pear", 2], ["lime", 1]]: the original is unchanged
+[...restocked.entries()]; // [["pear", 12], ["lime", 1], ["kiwi", 5]]
+
+const granted = Set.make("read", "write");
+const effective = granted.add("admin").difference(Set.make("write"));
+[...effective.values()]; // ["read", "admin"]
+```
+
+Keys and members use native equality (SameValueZero): objects match by identity, not by contents, and `NaN` matches itself. Replacing a value keeps its key's position in iteration order. To compare by contents, use data classes with [`Equals`](/docs/reference/core/Equals).
+
+## Records
+
+`Obj` works on plain objects, shallowly:
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+
+const user = { id: 1, name: "Ada", secret: "x" };
+
+Obj.pick(user, ["id", "name"]); // { id: 1, name: "Ada" }
+Obj.omit(user, ["secret"]); // { id: 1, name: "Ada" }
+Obj.mapValues({ a: 2, b: 3 }, n => n * 2); // { a: 4, b: 6 }
+Obj.merge(user, { name: "Bo" }); // { id: 1, name: "Bo", secret: "x" }
+```
+
+A missing own property reads as `undefined`, and `Obj.has` tells a missing key from one whose value is `undefined`.
+
+## Strings
+
+Lengths and offsets count UTF-16 code units, as in JavaScript, so a character outside the Basic Multilingual Plane has length 2. A lookup that misses returns `undefined`. Padding, repeating, truncating and chunking return a `Result` because the length can be invalid:
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+
+Str.capitalize("hello"); // "Hello"
+Str.at("abc", -1); // "c"
+Str.indexOf("abc", "z"); // undefined
+Str.padStart("7", 3, "0"); // Ok("007")
+Str.truncate("Hello, world", 8); // Ok("Hello, …")
+```
+
+## Numbers
+
+`Num.parse` and `Num.parseInteger` return a `ParseError` for malformed text. Checked arithmetic reports `InvalidNumberError` for inputs such as a zero divisor:
+
+```ts twoslash
+import { Num } from "@d4ario0/stdx";
+
+Num.parseInteger("42"); // Ok(42)
+Num.parseInteger("4x"); // Err(ParseError)
+Num.round(2.345, 2); // Ok(2.35): rounds using the shortest decimal spelling of the input
+Num.sum([1, 2, 3]); // 6
+Num.average([1, 2, 3]); // Ok(2)
+Num.median([3, 1, 2]); // Ok(2)
+Num.floorToMultiple(125, 60).getOrThrow(); // 120
+```
+
+For money and other values that must not round, use [`BigDecimal` and `Rational`](/docs/exact-numbers). For whole numbers beyond `Number.MAX_SAFE_INTEGER`, `BigInt` rounds exactly:
+
+```ts twoslash
+import { BigInt } from "@d4ario0/stdx";
+
+BigInt.gcd(-54n, 24n); // 6n
+BigInt.divide(7n, 2n, "halfEven"); // 4n
+BigInt.divide(-7n, 2n, "floor"); // -4n
+```
+
+## Bytes
+
+Use `slice` for an independent copy and `view` for shared memory. Searches return `undefined` on a miss, and byte outputs are backed by an `ArrayBuffer`, so they work with Web Crypto:
+
+```ts twoslash
+import { Bytes } from "@d4ario0/stdx";
+
+const bytes = Bytes.concat(new Uint8Array([1, 2]), new Uint8Array([3]));
+Bytes.indexOf(bytes, new Uint8Array([2, 3])); // 1
+Bytes.equals(bytes, new Uint8Array([1, 2, 3])); // true
+```
+
+Use `Bytes.equalsConstantTime` to compare secrets, and [`Utf8`, `Hex` and `Base64`](/docs/encoding-bytes) for text and encodings.
+
+## Reference
+
+[`Arr`](/docs/reference/collections/Arr), [`Map`](/docs/reference/collections/Map), [`Set`](/docs/reference/collections/Set), [`Obj`](/docs/reference/collections/Obj), [`Str`](/docs/reference/collections/Str), [`Num`](/docs/reference/collections/Num), [`BigInt`](/docs/reference/collections/BigInt), [`Bytes`](/docs/reference/collections/Bytes)

@@ -1,0 +1,49 @@
+{
+  "name": "stdx",
+  "version": "0.0.75",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build",
+    "dev": "astro dev",
+    "preview": "astro preview",
+    "start": "astro dev",
+    "types:check": "astro sync && tsc --noEmit",
+    "astro": "astro",
+    "lint": "oxlint",
+    "reference": "node ../../scripts/generate-reference.mjs"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.9",
+    "@fumadocs/astro": "0.5.0",
+    "@fumadocs/satteri": "^0.10.0",
+    "astro": "^7.4.14",
+    "fumadocs-core": "17.0.2",
+    "fumadocs-twoslash": "^4.0.8",
+    "fumadocs-typescript": "^6.0.1",
+    "fumadocs-ui": "17.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "takumi-js": "^2.22.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "@d4ario0/stdx": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.4",
+    "effect": "^4.2.1",
+    "kysely": "^0.29.10",
+    "oxlint": "^1.96.0",
+    "resend": "^6.50.0",
+    "tailwindcss": "^4.3.5",
+    "ts6": "npm:typescript@6.0.3",
+    "typescript": "^7.1.2",
+    "valibot": "^1.6.0",
+    "zod": "^4.6.7"
+  }
+}

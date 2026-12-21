@@ -1,0 +1,604 @@
+---
+title: "Obj"
+description: "Shallow operations on plain data records: reading keys, building objects, copying with changes, and transforming values or keys."
+---
+
+Shallow operations on plain data records: reading keys, building objects, copying with
+changes, and transforming values or keys.
+
+Updates return new objects without mutating the source. Enumeration covers own
+enumerable string and symbol keys. Numeric keys appear as strings, as in JavaScript. Copies are
+ordinary objects with data properties, including when a key is named `"__proto__"`.
+
+Reading an own property that is missing returns `undefined`, and `has` tells a missing
+key apart from one whose value is `undefined`. A callback that throws produces a `Panic`.
+
+## Import
+
+```ts
+import { Obj } from "@d4ario0/stdx";
+// or from the subpath
+import * as Obj from "@d4ario0/stdx/Obj";
+```
+
+## Example
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+
+const user = { id: 1, name: "Ada", secret: "x" };
+Obj.pick(user, ["id", "name"]); // { id: 1, name: "Ada" }
+Obj.omit(user, ["secret"]); // { id: 1, name: "Ada" }
+Obj.mapValues({ a: 2, b: 3 }, n => n * 2); // { a: 4, b: 6 }
+```
+
+## Functions
+
+### `isObject`
+
+```ts
+function isObject(v: unknown): v is object
+```
+
+Type guard for any non-null object, including arrays, functions and class instances.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Any value. |
+
+**Returns** `true` for objects (and functions are excluded; see `isPlainObject` for records).
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.isObject([]); // true
+Obj.isObject(null); // false
+```
+
+### `isPlainObject`
+
+```ts
+function isPlainObject(v: unknown): v is Record<PropertyKey, unknown>
+```
+
+Type guard for records: objects whose prototype is `Object.prototype` or `null`. Arrays, class
+instances, `Date`s and `Map`s are rejected.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Any value. |
+
+**Returns** `true` for a plain data record.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.isPlainObject({ a: 1 }); // true
+Obj.isPlainObject(Object.create(null)); // true
+Obj.isPlainObject(new Date()); // false
+```
+
+### `has`
+
+```ts
+function has<T extends object, K extends PropertyKey>(v: T, key: K & SingleKey<K>): v is T & Record<K, unknown>
+function has(v: object, key: PropertyKey): boolean
+```
+
+Whether the object has the key as an own property. Includes non-enumerable own properties, and
+excludes inherited ones (such as `toString`).
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The object to inspect. |
+| `key` | The key to look for. |
+
+**Returns** `true` when the key is an own property, even if its value is `undefined`.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.has({ a: undefined }, "a"); // true
+Obj.has({}, "toString"); // false
+```
+
+### `isEmpty`
+
+```ts
+function isEmpty(v: object): boolean
+```
+
+Whether the object has no enumerable own keys. Non-enumerable properties are ignored.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The object to test. |
+
+**Returns** `true` when `keys` would return an empty array.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.isEmpty({}); // true
+Obj.isEmpty({ a: undefined }); // false
+```
+
+### `isNonEmpty`
+
+```ts
+function isNonEmpty(v: object): boolean
+```
+
+Whether the object has at least one enumerable own key. The negation of `isEmpty`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The object to test. |
+
+**Returns** `true` when there is at least one enumerable own key.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.isNonEmpty({ a: 1 }); // true
+```
+
+### `get`
+
+```ts
+function get<T extends object, K extends keyof T>(v: T, key: K): T[K] | undefined
+function get(v: object, key: PropertyKey): unknown
+```
+
+Look up an own property. Use `has` to distinguish a missing property from one whose value
+is explicitly `undefined`. Inherited properties are not returned.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The object to read. |
+| `key` | The property key. |
+
+**Returns** The value, or `undefined` if the property is missing or inherited.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.get({ name: "Ada" }, "nickname") ?? "guest"; // "guest"
+Obj.get({}, "toString"); // undefined
+```
+
+### `prop`
+
+```ts
+function prop<K extends PropertyKey>(key: K): <T extends Record<K, unknown>>(v: T) => T[K] | undefined
+```
+
+Build a reusable reader for one property, for use with `map`, `filter` and similar.
+
+| Parameter | Description |
+| --- | --- |
+| `key` | The property to read. |
+
+**Returns** A function that returns the property of an object, or `undefined` if it is missing.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+[{ id: 1 }, { id: 2 }].map(Obj.prop("id")); // [1, 2]
+```
+
+### `keys`
+
+```ts
+function keys<T extends object>(v: T): Key<T>[]
+```
+
+Enumerable own keys in JavaScript property order: integer keys ascending, then strings in
+insertion order, then symbols.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The object to enumerate. |
+
+**Returns** The keys.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.keys({ b: 1, a: 2 }); // ["b", "a"]
+```
+
+### `values`
+
+```ts
+function values<T extends object>(v: T): T[keyof T][]
+```
+
+Enumerable own values, in the same order as `keys`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The object to read. |
+
+**Returns** The values.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.values({ a: 1, b: 2 }); // [1, 2]
+```
+
+### `entries`
+
+```ts
+function entries<T extends object>(v: T): Entry<T>[]
+```
+
+Enumerable own `[key, value]` pairs. Each tuple keeps the association between its key and value
+types, so a union-valued object yields a union of tuples.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The object to read. |
+
+**Returns** The pairs, in `keys` order.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+for (const [k, v] of Obj.entries({ a: 1 })) console.log(k, v);
+```
+
+### `fromEntries`
+
+```ts
+function fromEntries<const E extends readonly Pair[]>(items: E): FromEntries<E>
+function fromEntries<const E extends Pair>(items: Iterable<E>): PossibleEntries<E>
+```
+
+Build an object from `[key, value]` pairs. With a literal tuple of pairs, the result type has
+each key. For a later duplicate key, the last value wins.
+
+Use the iterable overload for dynamic data; its keys are then optional in the type.
+
+| Parameter | Description |
+| --- | --- |
+| `items` | A tuple of pairs (typed precisely) or any iterable of pairs. |
+
+**Returns** The new object.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.fromEntries([["a", 1], ["b", "x"]]); // { a: 1, b: "x" }, typed with both keys
+Obj.fromEntries(new Map([["k", true]])); // { k: true } at runtime; keys are optional in the type
+```
+
+### `fromKeys`
+
+```ts
+function fromKeys<const K extends readonly PropertyKey[], V>(keys: K, make: (key: K[number]) => V): Record<RuntimeKey<KnownKeys<K>>, V> & Partial<Record<RuntimeKey<K[number]>, V>>
+function fromKeys<K extends PropertyKey, V>(keys: Iterable<K>, make: (key: K) => V): Partial<Record<RuntimeKey<K>, V>>
+```
+
+Build a record by calling `make` for each key in order. A throw inside `make` is a defect (`Panic`).
+With duplicate keys, the last call wins.
+
+| Parameter | Description |
+| --- | --- |
+| `keys` | The keys to visit. A tuple gives precise result keys; any iterable gives optional keys. |
+| `make` | Produces the value for each key. |
+
+**Returns** The record.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.fromKeys(["a", "b"] as const, k => k.toUpperCase()); // { a: "A", b: "B" }
+```
+
+### `pick`
+
+```ts
+function pick<T extends object, K extends keyof T>(v: T, selected: readonly K[]): Pick<T, K>
+```
+
+Copy only the requested own keys. Keys that are not own properties are skipped. Explicitly
+requested non-enumerable keys are copied.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source object. |
+| `selected` | The keys to keep. |
+
+**Returns** A new object with only the selected keys that exist.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.pick({ id: 1, secret: "x" }, ["id"]); // { id: 1 }
+```
+
+### `omit`
+
+```ts
+function omit<T extends object, K extends keyof T>(v: T, excluded: readonly K[]): Omit<T, K>
+```
+
+Copy enumerable own properties except the listed keys. Excluded values are never read.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source object. |
+| `excluded` | The keys to leave out. |
+
+**Returns** A new object without the excluded keys.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.omit({ id: 1, password: "p", name: "Ada" }, ["password"]); // { id: 1, name: "Ada" }
+```
+
+### `merge`
+
+```ts
+function merge<T extends object, U extends object>(v: T, other: U): Merge<T, U>
+```
+
+Shallow merge. Properties from `other` take precedence over those in `v`. Only top-level
+properties are merged; nested objects are replaced, not combined.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The base object. |
+| `other` | The object whose properties win on conflict. |
+
+**Returns** A new object with both sets of properties.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.merge({ a: 1, b: { x: 1 } }, { b: { y: 2 } }); // { a: 1, b: { y: 2 } }
+```
+
+### `set`
+
+```ts
+function set<T extends object, K extends PropertyKey, V>(v: T, key: K, value: V): Merge<T, Record<K, V>>
+```
+
+Add or replace one property on a shallow copy.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source object. |
+| `key` | The property to set. |
+| `value` | The new value. |
+
+**Returns** A new object with the property set.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.set({ a: 1 }, "b", 2); // { a: 1, b: 2 }
+```
+
+### `remove`
+
+```ts
+function remove<T extends object, K extends keyof T>(v: T, key: K): Omit<T, K>
+```
+
+Remove one property from a shallow copy.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source object. |
+| `key` | The property to remove. |
+
+**Returns** A new object without the key.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.remove({ a: 1, b: 2 }, "a"); // { b: 2 }
+```
+
+### `update`
+
+```ts
+function update<T extends object, K extends keyof T, V>(v: T, key: K, transform: (value: T[K]) => V): Result.Ok<Merge<T, Record<K, V>>> | Result.Error<MissingKeyError>
+```
+
+Transform an existing own property with a function. The callback runs only when the key exists.
+A throw inside the callback is a defect (`Panic`).
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source object. |
+| `key` | The own property to transform. |
+| `transform` | Receives the current value and returns the new one. |
+
+**Returns** `Ok` with the updated copy, or `Err` with a `MissingKeyError` when the key is absent.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.update({ count: 1 }, "count", n => n + 1); // Ok({ count: 2 })
+Obj.update({} as { count?: number }, "count", n => n); // Err(MissingKeyError)
+```
+
+### `mapValues`
+
+```ts
+function mapValues<T extends object, R>(v: T, transform: Mapper<T, R>): { [K in keyof T]: R; }
+```
+
+Transform each value and keep every key. The callback also receives the key.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source object. |
+| `transform` | Maps `(value, key)` to a new value. |
+
+**Returns** A new object with the same keys and transformed values.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.mapValues({ a: 2, b: 3 }, n => n * 2); // { a: 4, b: 6 }
+```
+
+### `mapKeys`
+
+```ts
+function mapKeys<T extends object, K extends PropertyKey>(v: T, transform: (key: Key<T>, value: T[keyof T]) => K): Partial<Record<K, T[keyof T]>>
+```
+
+Rename keys. When two keys map to the same name, the last one visited wins.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source object. |
+| `transform` | Maps `(key, value)` to the new key. |
+
+**Returns** A new object with renamed keys.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.mapKeys({ first_name: "Ada" }, k => k.replace(/_(\w)/g, (_, c) => c.toUpperCase()));
+// { firstName: "Ada" }
+```
+
+### `filter`
+
+```ts
+function filter<T extends object>(v: T, predicate: Mapper<T, boolean>): Partial<T>
+```
+
+Keep the entries for which the predicate returns `true`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source object. |
+| `predicate` | Called with `(value, key)`. |
+
+**Returns** A new object with the matching entries.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.filter({ a: 1, b: 2, c: 3 }, n => n > 1); // { b: 2, c: 3 }
+```
+
+### `filterMap`
+
+```ts
+function filterMap<T extends object, R>(v: T, transform: Mapper<T, R | undefined>): Partial<Record<keyof T, R>>
+```
+
+Transform values and drop entries whose callback returns `undefined`. `null` is kept.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source object. |
+| `transform` | Maps `(value, key)` to a new value, or `undefined` to drop the entry. |
+
+**Returns** A new object with the mapped entries.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.filterMap({ a: "1", b: "x", c: "3" }, s => /^\d+$/.test(s) ? Number(s) : undefined);
+// { a: 1, c: 3 }
+```
+
+### `compact`
+
+```ts
+function compact<T extends object>(v: T): Compact<T>
+```
+
+Drop `null` and `undefined` values. `false`, `0`, `""` and `NaN` are kept.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source object. |
+
+**Returns** A new object with only non-nullish values.
+
+**Example**
+
+```ts twoslash
+import { Obj } from "@d4ario0/stdx";
+// ---cut---
+Obj.compact({ a: 0, b: null, c: "", d: undefined }); // { a: 0, c: "" }
+```
+
+## Classes
+
+### `MissingKeyError`
+
+```ts
+class MissingKeyError extends TaggedError("Obj.MissingKeyError")<{
+  /** The key that was not found. */
+  key: PropertyKey;
+  message: string;
+}>
+new (props: { key: PropertyKey; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Obj.MissingKeyError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `key` | `PropertyKey` | The key that was not found. |
+
+`update` was asked to transform a property that does not exist as an own property.
+Inherited properties do not count.

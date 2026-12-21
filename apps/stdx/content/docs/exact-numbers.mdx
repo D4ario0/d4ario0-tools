@@ -1,0 +1,38 @@
+---
+title: Exact Numbers
+description: Compute with decimals and fractions without rounding errors.
+---
+
+JavaScript numbers cannot represent `0.1 + 0.2` exactly. Use `BigDecimal` for money and measurements, and `Rational` for fractions.
+
+## Decimals
+
+`BigDecimal` is exact. Parse text to keep the original digits:
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+
+const price = BigDecimal.parse("19.99").getOrThrow();
+const total = price.mul(BigDecimal.fromInt(3n)).map(p => p.add(BigDecimal.parse("0.03").getOrThrow()));
+total.map(t => t.toString()); // Ok("60")
+```
+
+## Fractions
+
+`Rational` reduces to lowest terms. Convert to a decimal only when you need fixed digits:
+
+```ts twoslash
+import { Rational } from "@d4ario0/stdx";
+
+const third = Rational.make(1n, 3n).getOrThrow();
+third.add(third).add(third).toString(); // "1"
+third.toBigDecimal(4).getOrThrow().toString(); // "0.3333"
+```
+
+## Reference
+
+[`DateTime`](/docs/reference/utilities/DateTime), [`BigDecimal`](/docs/reference/math/BigDecimal), [`Rational`](/docs/reference/math/Rational)
+
+## Reference
+
+[`BigDecimal`](/docs/reference/math/BigDecimal), [`Rational`](/docs/reference/math/Rational), [`Stats`](/docs/reference/math/Stats), [`IntegerMath`](/docs/reference/math/IntegerMath)

@@ -1,0 +1,1670 @@
+---
+title: "Str"
+description: "String utilities for predicates, lookups, search, trimming, padding, splitting and truncation."
+---
+
+String utilities for predicates, lookups, search, trimming, padding, splitting and truncation.
+
+Offsets and lengths count UTF-16 code units, as in JavaScript, so a character outside the
+Basic Multilingual Plane has length 2. Use `codePointAt` for code points.
+
+Lookups return `undefined` on a miss. Padding, repetition, truncation and chunking
+return `InvalidLength` for unsupported lengths. Use the casing and line helpers to
+transform identifiers or process multiline text.
+
+## Import
+
+```ts
+import { Str } from "@d4ario0/stdx";
+// or from the subpath
+import * as Str from "@d4ario0/stdx/Str";
+```
+
+## Example
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+
+Str.capitalize("hello"); // "Hello"
+Str.at("abc", -1); // "c"
+Str.indexOf("abc", "z"); // undefined
+Str.truncate("Hello, world", 8); // Ok("Hello, …")
+```
+
+## Functions
+
+### `linesWithSeparators`
+
+```ts
+function linesWithSeparators(v: string): Generator<string>
+```
+
+Split lazily at LF, CRLF or CR, keeping each line's own ending so the pieces join back to the original.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text. |
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+[...Str.linesWithSeparators("a\r\nb\nc")]; // ["a\r\n", "b\n", "c"]
+```
+
+### `linesIterator`
+
+```ts
+function linesIterator(v: string): Generator<string>
+```
+
+Split lazily into lines without their endings. A trailing line break ends the last line and does
+not add an empty one.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text. |
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+[...Str.linesIterator("a\r\nb\n")]; // ["a", "b"]
+```
+
+### `toLowerCase`
+
+```ts
+function toLowerCase<T extends string>(v: T): Lowercase<T>
+```
+
+Lowercase the string, keeping the literal type when the input is a literal.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to convert. |
+
+**Returns** The lowercase string. Locale-independent, unlike `toLocaleLowerCase`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.toLowerCase("ÄB"); // "äb"
+```
+
+### `stripMarginWith`
+
+```ts
+function stripMarginWith(v: string, marker: string): string
+```
+
+Remove leading whitespace and the marker from every line that starts with the marker (after
+whitespace). Other lines are kept as they are.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text. |
+| `marker` | The margin character or string. |
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.stripMarginWith("  >a\n  b", ">"); // "a\n  b"
+```
+
+### `isString`
+
+```ts
+function isString(v: unknown): v is string
+```
+
+Type guard for strings.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Any value. |
+
+**Returns** `true` when `v` is a primitive string (not a `String` object).
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.isString("a"); // true
+Str.isString(new String("a")); // false
+```
+
+### `toUpperCase`
+
+```ts
+function toUpperCase<T extends string>(v: T): Uppercase<T>
+```
+
+Uppercase the string, keeping the literal type when the input is a literal.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to convert. |
+
+**Returns** The uppercase string. Locale-independent, unlike `toLocaleUpperCase`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.toUpperCase("straße"); // "STRASSE"
+```
+
+### `isEmpty`
+
+```ts
+function isEmpty(v: string): v is ""
+```
+
+Whether the string has no code units. Narrows the type to `""`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to test. |
+
+**Returns** `true` for `""`. Whitespace-only strings are not empty.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.isEmpty(""); // true
+Str.isEmpty(" "); // false
+```
+
+### `stripMargin`
+
+```ts
+function stripMargin(v: string): string
+```
+
+Strip a `|` margin so indented multi-line text can sit inside code without its indentation.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text. |
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.stripMargin(`
+  |SELECT *
+  |FROM users`); // "\nSELECT *\nFROM users"
+```
+
+### `toLocaleLowerCase`
+
+```ts
+function toLocaleLowerCase(v: string, locales?: Intl.LocalesArgument): string
+```
+
+Lowercase using locale-specific rules, such as the Turkish dotted/dotless i.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to convert. |
+| `locales` | BCP 47 locale(s). Defaults to the runtime locale. |
+
+**Returns** The lowercase string.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.toLocaleLowerCase("I", "tr"); // "ı"
+```
+
+### `isNonEmpty`
+
+```ts
+function isNonEmpty(v: string): boolean
+```
+
+Whether the string has at least one code unit. Whitespace-only strings count as non-empty;
+combine with `hasNonWhitespace` to reject them.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to test. |
+
+**Returns** `true` when `v.length > 0`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.isNonEmpty(" "); // true
+Str.isNonEmpty(""); // false
+```
+
+### `toLocaleUpperCase`
+
+```ts
+function toLocaleUpperCase(v: string, locales?: Intl.LocalesArgument): string
+```
+
+Uppercase using locale-specific rules.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to convert. |
+| `locales` | BCP 47 locale(s). Defaults to the runtime locale. |
+
+**Returns** The uppercase string.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.toLocaleUpperCase("i", "tr"); // "İ"
+```
+
+### `isDigits`
+
+```ts
+function isDigits(v: string): boolean
+```
+
+Whether the string is one or more ASCII digits `0`–`9`. Leading zeroes are allowed, and
+the empty string is rejected.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to test. |
+
+**Returns** `true` for a non-empty run of ASCII digits only.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.isDigits("0042"); // true
+Str.isDigits("4.2"); // false
+Str.isDigits(""); // false
+```
+
+### `capitalize`
+
+```ts
+function capitalize(v: string): string
+```
+
+Uppercase the first Unicode code point, leaving the rest untouched. Works on surrogate pairs.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to capitalize. |
+
+**Returns** The string with its first character uppercased.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.capitalize("élan vital"); // "Élan vital"
+Str.capitalize("hELLO"); // "HELLO"
+```
+
+### `hasNonWhitespace`
+
+```ts
+function hasNonWhitespace(v: string): boolean
+```
+
+Whether the string contains at least one character that is not whitespace.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to test. |
+
+**Returns** `true` if any non-whitespace character is present.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.hasNonWhitespace(" \t\n"); // false
+Str.hasNonWhitespace(" a "); // true
+```
+
+### `uncapitalize`
+
+```ts
+function uncapitalize(v: string): string
+```
+
+Lowercase the first Unicode code point, leaving the rest untouched.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to change. |
+
+**Returns** The string with its first character lowercased.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.uncapitalize("HTTP"); // "hTTP"
+```
+
+### `isWellFormed`
+
+```ts
+function isWellFormed(v: string): boolean
+```
+
+Whether the string has no lone surrogates, so it can be encoded to UTF-8 without loss.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to test. |
+
+**Returns** `true` for well-formed UTF-16.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.isWellFormed("ok 😀"); // true
+Str.isWellFormed("\uD800"); // false (lone high surrogate)
+```
+
+### `length`
+
+```ts
+function length(v: string): number
+```
+
+The number of UTF-16 code units. Equivalent to `v.length`; provided for pipelines.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to measure. |
+
+**Returns** The code-unit count.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.length("😀"); // 2
+```
+
+### `equals`
+
+```ts
+function equals(v: string, other: string): boolean
+```
+
+Exact code-unit equality.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The first string. |
+| `other` | The second string. |
+
+**Returns** `true` when both strings have identical code units. No normalization is applied.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.equals("é", "é"); // false (different code units)
+```
+
+### `compare`
+
+```ts
+function compare(v: string, other: string): -1 | 0 | 1
+```
+
+Order strings by UTF-16 code units. This is not locale-aware: `"Z"` sorts before `"a"`.
+Use `localeCompare` for human-facing order.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The first string. |
+| `other` | The second string. |
+
+**Returns** `-1`, `0` or `1`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.compare("a", "b"); // -1
+Str.compare("Z", "a"); // -1 (uppercase sorts first in code-unit order)
+```
+
+### `localeCompare`
+
+```ts
+function localeCompare(v: string, other: string, locales?: Intl.LocalesArgument, options?: Intl.CollatorOptions): -1 | 0 | 1
+```
+
+Locale-aware ordering using `String.prototype.localeCompare`, normalized to `-1`, `0` or `1`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The first string. |
+| `other` | The second string. |
+| `locales` | BCP 47 locale(s). Defaults to the runtime locale. |
+| `options` | Collator options, such as `\{ sensitivity: "base" \}`. |
+
+**Returns** `-1`, `0` or `1`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.localeCompare("a", "B", "en"); // -1
+Str.localeCompare("a", "A", "en", { sensitivity: "base" }); // 0
+```
+
+### `words`
+
+```ts
+function words(v: string): string[]
+```
+
+Split text into words without changing their spelling or case. Acronyms, camel case and
+numeric runs are split at their natural boundaries.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | An identifier or free text. |
+
+**Returns** The words, in order. Empty for input with no letters, marks or digits.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.words("XMLHttpRequest2"); // ["XML", "Http", "Request", "2"]
+Str.words("  ¿qué pasa?  "); // ["qué", "pasa"]
+```
+
+### `noCase`
+
+```ts
+function noCase(v: string, options?: NoCaseOptions): string
+```
+
+General-purpose word joiner. The other case helpers are built on it. By default the result is
+lowercase words joined by spaces.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text to convert. |
+| `options` | Delimiter, split and strip patterns, and a per-word transform. |
+
+**Returns** The joined words.
+
+**Throws** \{
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.noCase("myHTTPServer"); // "my http server"
+Str.noCase("a.b/c", { delimiter: "+" }); // "a+b+c"
+```
+
+### `digitAt`
+
+```ts
+function digitAt(v: string, index: number): number | undefined
+```
+
+Read an ASCII digit at a non-negative integer offset, as a number.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to read. |
+| `index` | A zero-based UTF-16 offset. |
+
+**Returns** A number from 0 to 9, or `undefined` for a missing offset, a non-integer offset, or a non-digit.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.digitAt("09", 1); // 9
+Str.digitAt("a9", 0); // undefined
+```
+
+### `at`
+
+```ts
+function at(v: string, index: number): string | undefined
+```
+
+Read one UTF-16 code unit. A negative index counts from the end.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to read. |
+| `index` | An integer offset; negative values count from the end. |
+
+**Returns** The one-unit string, or `undefined` when the index is out of range.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.at("abc", -1); // "c"
+Str.at("abc", 5); // undefined
+```
+
+### `titleCase`
+
+```ts
+function titleCase(v: string): string
+```
+
+Capitalize each word, joined by spaces. Uses the same word boundaries as `pascalCase`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text to convert. |
+
+**Returns** The title-cased text.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.titleCase("the HTTP server"); // "The Http Server"
+```
+
+### `charAt`
+
+```ts
+function charAt(v: string, index: number): string | undefined
+```
+
+Read one UTF-16 code unit at a non-negative offset.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to read. |
+| `index` | A zero-based offset. |
+
+**Returns** The one-unit string, or `undefined` when the offset is out of range.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.charAt("abc", 1); // "b"
+Str.charAt("abc", 9); // undefined
+```
+
+### `camelCase`
+
+```ts
+function camelCase(v: string): string
+```
+
+Convert to camel case: the first word is lowercase, and each later word is capitalized.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text to convert. |
+
+**Returns** The camel-cased identifier.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.camelCase("user_id"); // "userId"
+Str.camelCase("HTTPServer"); // "httpServer"
+```
+
+### `charCodeAt`
+
+```ts
+function charCodeAt(v: string, index: number): number | undefined
+```
+
+Read the UTF-16 code unit at an offset as a number.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to read. |
+| `index` | A zero-based offset. |
+
+**Returns** The code unit (0–65535), or `undefined` when the offset is out of range.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.charCodeAt("A", 0); // 65
+```
+
+### `pascalCase`
+
+```ts
+function pascalCase(v: string): string
+```
+
+Convert to Pascal case: every word is capitalized and no delimiter is used.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text to convert. |
+
+**Returns** The Pascal-cased identifier.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.pascalCase("http-server"); // "HttpServer"
+```
+
+### `snakeCase`
+
+```ts
+function snakeCase(v: string): string
+```
+
+Convert to snake case: lowercase words joined by underscores.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text to convert. |
+
+**Returns** The snake-cased identifier.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.snakeCase("HTTPServer"); // "http_server"
+Str.snakeCase("Año Nuevo"); // "año_nuevo"
+```
+
+### `codePointAt`
+
+```ts
+function codePointAt(v: string, index: number): number | undefined
+```
+
+Read the Unicode code point that starts at a UTF-16 offset. A surrogate pair is returned as
+one code point, and a lone surrogate as its own value.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to read. |
+| `index` | A zero-based UTF-16 offset. |
+
+**Returns** The code point (0–0x10FFFF), or `undefined` when the offset is out of range.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.codePointAt("😀", 0); // 128512
+```
+
+### `kebabCase`
+
+```ts
+function kebabCase(v: string): string
+```
+
+Convert to kebab case: lowercase Unicode words joined by hyphens. Use `slugify` for ASCII output.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Identifier or free text. |
+
+**Returns** The converted string, empty when no words remain.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.kebabCase("Año Nuevo"); // "año-nuevo"
+```
+
+### `toKebabCase`
+
+```ts
+function toKebabCase(v: string): string
+```
+
+Alias for `kebabCase`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.toKebabCase("fooBarBaz"); // "foo-bar-baz"
+```
+
+### `includes`
+
+```ts
+function includes(v: string, part: string, position?: number): boolean
+```
+
+Whether `part` occurs in the string, optionally starting the search at `position`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to search. |
+| `part` | The substring to look for. The empty string always matches. |
+| `position` | The UTF-16 offset to start at. |
+
+**Returns** `true` when found.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.includes("hello", "ell"); // true
+```
+
+### `configCase`
+
+```ts
+function configCase(v: string): string
+```
+
+Convert to config case: uppercase words joined by underscores, keeping version groups together.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text to convert. |
+
+**Returns** The config-cased identifier.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.configCase("api-v2 xml"); // "API_V2_XML"
+```
+
+### `startsWith`
+
+```ts
+function startsWith(v: string, part: string, position?: number): boolean
+```
+
+Whether the string begins with `part`, optionally at `position`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to test. |
+| `part` | The expected prefix. |
+| `position` | The offset at which to test the prefix. |
+
+**Returns** `true` when the prefix matches.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.startsWith("https://x", "https:"); // true
+```
+
+### `constantCase`
+
+```ts
+function constantCase(v: string): string
+```
+
+Convert to constant case: uppercase words joined by underscores, with letters and digits split apart.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text to convert. |
+
+**Returns** The constant-cased identifier.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.constantCase("api-v2"); // "API_V_2"
+```
+
+### `endsWith`
+
+```ts
+function endsWith(v: string, part: string, end?: number): boolean
+```
+
+Whether the string ends with `part`, considering only the first `end` code units.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to test. |
+| `part` | The expected suffix. |
+| `end` | Treat the string as if it were this long. |
+
+**Returns** `true` when the suffix matches.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.endsWith("file.ts", ".ts"); // true
+```
+
+### `camelToSnake`
+
+```ts
+function camelToSnake(v: string): string
+```
+
+Alias for `snakeCase`. Converts camel case to snake case.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.camelToSnake("fooBarBaz"); // "foo_bar_baz"
+```
+
+### `pascalToSnake`
+
+```ts
+function pascalToSnake(v: string): string
+```
+
+Alias for `snakeCase`. Converts Pascal case to snake case.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.pascalToSnake("FooBar"); // "foo_bar"
+```
+
+### `indexOf`
+
+```ts
+function indexOf(v: string, part: string, position?: number): number | undefined
+```
+
+Find the first offset of a substring.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to search. |
+| `part` | The substring to find. |
+| `position` | The offset to start searching from. |
+
+**Returns** The first UTF-16 offset, or `undefined` when absent.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.indexOf("a-b-c", "-"); // 1
+Str.indexOf("abc", "z"); // undefined
+```
+
+### `snakeToCamel`
+
+```ts
+function snakeToCamel(v: string): string
+```
+
+Alias for `camelCase`. Converts snake case to camel case.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.snakeToCamel("foo_bar_baz"); // "fooBarBaz"
+```
+
+### `snakeToPascal`
+
+```ts
+function snakeToPascal(v: string): string
+```
+
+Alias for `pascalCase`. Converts snake case to Pascal case.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.snakeToPascal("foo_bar"); // "FooBar"
+```
+
+### `lastIndexOf`
+
+```ts
+function lastIndexOf(v: string, part: string, position?: number): number | undefined
+```
+
+Find the last offset of a substring.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to search. |
+| `part` | The substring to find. |
+| `position` | The offset to search backward from. |
+
+**Returns** The last UTF-16 offset, or `undefined` when absent.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.lastIndexOf("a-b-c", "-"); // 3
+```
+
+### `snakeToKebab`
+
+```ts
+function snakeToKebab(v: string): string
+```
+
+Replace every underscore with a hyphen. A plain substitution: no word splitting or case change.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text to convert. |
+
+**Returns** The text with `_` replaced by `-`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.snakeToKebab("user_profile_id"); // "user-profile-id"
+```
+
+### `search`
+
+```ts
+function search(v: string, pattern: RegExp): number | undefined
+```
+
+Find the first offset that matches a regular expression. The pattern's `g` and `y` flags are ignored.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to search. |
+| `pattern` | The pattern to find. |
+
+**Returns** The first match offset, or `undefined` when there is no match.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.search("abc123", /\d/); // 3
+```
+
+### `kebabToSnake`
+
+```ts
+function kebabToSnake(v: string): string
+```
+
+Replace every hyphen with an underscore. A plain substitution: no word splitting or case change.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text to convert. |
+
+**Returns** The text with `-` replaced by `_`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.kebabToSnake("user-profile-id"); // "user_profile_id"
+```
+
+### `isSlug`
+
+```ts
+function isSlug(v: string): boolean
+```
+
+Whether the string is a URL-safe slug: lowercase ASCII letters and digits, with single
+internal hyphens or underscores between runs.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to test. |
+
+**Returns** `true` for a valid slug. Empty strings and leading, trailing or doubled separators are rejected.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.isSlug("my-first_post2"); // true
+Str.isSlug("Not--a-slug"); // false
+```
+
+### `match`
+
+```ts
+function match(v: string, pattern: RegExp): RegExpMatchArray | undefined
+```
+
+Return the first match with its captures, or all full matches without captures for a global pattern.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to match. |
+| `pattern` | The pattern to match. |
+
+**Returns** The native `RegExpMatchArray`, or `undefined` when there is no match.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.match("v1.2", /(\d+)\.(\d+)/)?.[2]; // "2"
+```
+
+### `slugify`
+
+```ts
+function slugify(v: string): string
+```
+
+Convert to an ASCII URL slug. Compatibility forms and accents are folded (`é` → `e`), then all
+non-alphanumeric runs become single hyphens and the result is lowercased.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The text to convert. |
+
+**Returns** The slug, or `""` if no ASCII letters or digits remain.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.slugify("Crème brûlée!"); // "creme-brulee"
+Str.slugify("日本語"); // ""
+```
+
+### `matchAll`
+
+```ts
+function matchAll(v: string, pattern: RegExp): RegExpStringIterator<RegExpExecArray>
+```
+
+Iterate every match. A non-global pattern is treated as global, so `/\d/` and `/\d/g` give the
+same matches. The pattern's own `lastIndex` is not changed.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to match. |
+| `pattern` | The regular expression to apply repeatedly. |
+
+**Returns** An iterator of match results.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+[...Str.matchAll("a1b2", /\d/g)].map(m => m[0]); // ["1", "2"]
+```
+
+### `concat`
+
+```ts
+function concat<A extends string, B extends string>(v: A, other: B): Concat<A, B>
+```
+
+Concatenate two strings, with the result type tracking literal inputs.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The first string. |
+| `other` | The string to append. |
+
+**Returns** `v` followed by `other`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+const path = Str.concat("/api/", "users"); // type "/api/users"
+```
+
+### `trim`
+
+```ts
+function trim(v: string): string
+```
+
+Remove leading and trailing whitespace, using the native `String.prototype.trim` definition
+of whitespace (including line breaks and non-breaking spaces).
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to trim. |
+
+**Returns** The trimmed string.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.trim("  hi\n"); // "hi"
+```
+
+### `trimStart`
+
+```ts
+function trimStart(v: string): string
+```
+
+Remove leading whitespace only.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to trim. |
+
+**Returns** The string without its leading whitespace.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.trimStart("  hi "); // "hi "
+```
+
+### `trimEnd`
+
+```ts
+function trimEnd(v: string): string
+```
+
+Remove trailing whitespace only.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to trim. |
+
+**Returns** The string without its trailing whitespace.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.trimEnd("  hi  "); // "  hi"
+```
+
+### `toWellFormed`
+
+```ts
+function toWellFormed(v: string): string
+```
+
+Replace each lone surrogate with U+FFFD, so the string can be encoded as UTF-8.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to repair. |
+
+**Returns** A well-formed string.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.toWellFormed("a\uD800b"); // "a�b"
+```
+
+### `normalize`
+
+```ts
+function normalize(v: string, form?: "NFC" | "NFD" | "NFKC" | "NFKD"): string
+```
+
+Convert to a Unicode normalization form. Use `"NFC"` for the most common canonical composition.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to normalize. |
+| `form` | `"NFC"` (default), `"NFD"`, `"NFKC"` or `"NFKD"`. |
+
+**Returns** The normalized string.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.normalize("é", "NFC") === "é"; // true
+```
+
+### `slice`
+
+```ts
+function slice(v: string, start: number, end?: number): string
+```
+
+Extract a substring. Negative indices count from the end; the end is exclusive.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to slice. |
+| `start` | The starting offset (inclusive). |
+| `end` | The ending offset (exclusive). Defaults to the end of the string. |
+
+**Returns** The extracted substring.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.slice("abcdef", -3, -1); // "de"
+```
+
+### `substring`
+
+```ts
+function substring(v: string, start: number, end?: number): string
+```
+
+Extract a substring between two offsets. Unlike `slice`, negative values are treated as
+`0`, and a `start` greater than `end` swaps them.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to slice. |
+| `start` | The starting offset. |
+| `end` | The ending offset (exclusive). |
+
+**Returns** The extracted substring.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.substring("abcdef", 4, 1); // "bcd"
+```
+
+### `takeLeft`
+
+```ts
+function takeLeft(v: string, n: number): string
+```
+
+Keep the first `n` code units. Fractional counts round down, and non-positive counts or `NaN` give `""`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to take from. |
+| `n` | The number of code units to keep. |
+
+**Returns** The first `n` code units.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.takeLeft("hello", 2); // "he"
+Str.takeLeft("hello", 0); // ""
+```
+
+### `takeRight`
+
+```ts
+function takeRight(v: string, n: number): string
+```
+
+Keep the last `n` code units. Fractional counts round down, and counts below 1 give `""`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to take from. |
+| `n` | The number of code units to keep. |
+
+**Returns** The last `n` code units.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.takeRight("hello", 3); // "llo"
+```
+
+### `padStart`
+
+```ts
+function padStart(v: string, size: number, fill?: string): Result<string, InvalidLength>
+```
+
+Pad at the start to a target length, repeating `fill` as needed.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to pad. |
+| `size` | The target length in code units. |
+| `fill` | The padding to repeat. Defaults to a space. |
+
+**Returns** The padded string, or `v` if it already fits. `InvalidLength` indicates a negative
+or unsafe size, a fractional size or an output beyond runtime string limits.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.padStart("7", 3, "0"); // Ok("007")
+```
+
+### `padEnd`
+
+```ts
+function padEnd(v: string, size: number, fill?: string): Result<string, InvalidLength>
+```
+
+Pad at the end to a target length, repeating `fill` as needed.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to pad. |
+| `size` | The target length in code units. |
+| `fill` | The padding to repeat. Defaults to a space. |
+
+**Returns** The padded string, or `v` if it already fits. `InvalidLength` indicates a negative
+or unsafe size, a fractional size or an output beyond runtime string limits.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.padEnd("ab", 5, "."); // Ok("ab...")
+```
+
+### `repeat`
+
+```ts
+function repeat(v: string, n: number): Result<string, InvalidLength>
+```
+
+Repeat the string `n` times.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to repeat. |
+| `n` | A non-negative integer count. |
+
+**Returns** The concatenated repetitions.
+Invalid lengths or outputs beyond runtime string limits return `InvalidLength`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.repeat("ab", 3); // Ok("ababab")
+```
+
+### `replace`
+
+```ts
+function replace(v: string, pattern: string | RegExp, replacement: string): string
+```
+
+Replace the first match, or every match for a global regular expression.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to edit. |
+| `pattern` | A literal string or a regular expression. |
+| `replacement` | The replacement. `$1`-style capture references work with a regular expression. |
+
+**Returns** A new string.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.replace("a-b-c", "-", "+"); // "a+b-c"
+```
+
+### `replaceAll`
+
+```ts
+function replaceAll(v: string, pattern: string | RegExp, replacement: string): string
+```
+
+Replace every match of a string or pattern. A non-global regular expression is treated as global.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to edit. |
+| `pattern` | A literal string or a regular expression. |
+| `replacement` | The replacement text. |
+
+**Returns** A new string.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.replaceAll("a-b-c", "-", "+"); // "a+b+c"
+```
+
+### `split`
+
+```ts
+function split(v: string, separator: string | RegExp): [string, ...string[]]
+```
+
+Split on a separator. Always returns at least one part: an empty input yields `[""]`. When a
+regular expression has unmatched capture groups, those parts become `""` rather than `undefined`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to split. |
+| `separator` | A literal string or a regular expression. |
+
+**Returns** A non-empty tuple of parts.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.split("a,b,,c", ","); // ["a", "b", "", "c"]
+Str.split("", ","); // [""]
+```
+
+### `truncate`
+
+```ts
+function truncate(v: string, max: number, suffix?: string): Result<string, InvalidLength>
+```
+
+Limit a string to `max` UTF-16 code units, including the `suffix`. Cuts are moved back one unit
+if they would split a surrogate pair. If `max` is smaller than the suffix, the suffix itself is truncated.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The string to shorten. |
+| `max` | The maximum length in code units. Must be a non-negative safe integer. |
+| `suffix` | Appended when truncation happens. Defaults to `"…"`. |
+
+**Returns** `v` unchanged when it already fits, otherwise the shortened text with as much of `suffix` as fits.
+Invalid lengths or outputs beyond runtime string limits return `InvalidLength`.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.truncate("Hello, world", 8); // Ok("Hello, …")
+Str.truncate("Hi", 8); // Ok("Hi")
+```
+
+### `chunks`
+
+```ts
+function chunks(v: string, size: number): Result<string[], InvalidLength>
+```
+
+Split into chunks of at most `size` UTF-16 code units. May split surrogate pairs.
+
+**Returns** An empty array for empty input, or `InvalidLength` unless `size` is a positive safe integer.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.chunks("abcde", 2); // Ok(["ab", "cd", "e"])
+```
+
+## Classes
+
+### `InvalidLength`
+
+```ts
+class InvalidLength extends TaggedError("Str.InvalidLength")<{
+  length: number;
+  message: string;
+  cause?: unknown;
+}>
+new (props: { length: number; message: string; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Str.InvalidLength"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `length` | `number` |  |
+| `cause?` | `unknown` |  |
+
+The requested string length or count is invalid.
+
+## Interfaces
+
+### `NoCaseOptions`
+
+```ts
+interface NoCaseOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly delimiter?` | `string \| undefined` | Text placed between words. Defaults to a single space. |
+| `readonly splitRegExp?` | `Patterns \| undefined` | Patterns that mark a boundary between words. Each match inserts a boundary between capture groups 1 and 2, so the pattern should have exactly two groups. |
+| `readonly stripRegExp?` | `Patterns \| undefined` | Matches are removed and act as word boundaries. Defaults to anything that is not a letter, mark or digit. |
+| `readonly transform?` | `((part: string, index: number, parts: readonly string[]) => string) \| undefined` | Applied to each word, with its index and all words. Defaults to lowercasing. |
+
+Options for `noCase` and the helpers built on it.
+
+## Types
+
+### `Concat`
+
+```ts
+type Concat<A extends string, B extends string> = `${A}${B}`;
+```
+
+The type-level result of `concat`: the template literal of `A` and `B`.
+
+## Constants
+
+### `empty`
+
+```ts
+const empty: ""
+```
+
+The empty string.
+
+**Example**
+
+```ts twoslash
+import { Str } from "@d4ario0/stdx";
+// ---cut---
+Str.empty === ""; // true
+```

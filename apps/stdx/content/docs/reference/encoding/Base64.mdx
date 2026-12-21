@@ -1,0 +1,207 @@
+---
+title: "Base64"
+description: "Encode text or bytes and decode standard or URL-safe Base64 (RFC 4648)."
+---
+
+Encode text or bytes and decode standard or URL-safe Base64 (RFC 4648).
+The standard alphabet uses `+` and `/` and requires padding where needed.
+The URL-safe alphabet uses `-` and `_`, omits padding on output and accepts
+optional padding on input. Use `decodeUrlCanonical` for stricter input.
+
+Decoders return `DecodeError` for malformed input or, for string decoders, invalid UTF-8.
+
+## Import
+
+```ts
+import { Base64 } from "@d4ario0/stdx";
+// or from the subpath
+import * as Base64 from "@d4ario0/stdx/Encoding/Base64";
+```
+
+## Example
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+
+Base64.encode("hi?>"); // "aGk/Pg=="
+Base64.encodeUrl("hi?>"); // "aGk_Pg"
+Base64.decodeStrUrl("aGk_Pg").getOrThrow(); // "hi?>"
+```
+
+## Functions
+
+### `encode`
+
+```ts
+function encode(v: string | Uint8Array): string
+```
+
+Encode text or bytes to padded base64 (standard alphabet).
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A string (encoded as UTF-8) or raw bytes. |
+
+**Returns** The base64 text.
+
+**Example**
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+// ---cut---
+Base64.encode("hi?>"); // "aGk/Pg=="
+Base64.encode(new Uint8Array([1, 2, 3])); // "AQID"
+```
+
+### `decode`
+
+```ts
+function decode(v: string): Result<Uint8Array<ArrayBuffer>, DecodeError>
+```
+
+Decode base64 (standard alphabet) to bytes. Padding is required and the URL-safe alphabet is rejected.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Padded base64 text. |
+
+**Returns** `Ok` with the bytes, or `Err` with a `DecodeError`.
+
+**Example**
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+// ---cut---
+Base64.decode("AQID").getOrThrow(); // Uint8Array [1, 2, 3]
+Base64.decode("not base64!!"); // Err(DecodeError)
+```
+
+### `decodeStr`
+
+```ts
+function decodeStr(v: string): Result<string, DecodeError>
+```
+
+Decode base64 (standard alphabet) to a UTF-8 string.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Padded base64 text. |
+
+**Returns** `Ok` with the string, or `Err` with a `DecodeError` if the base64 is invalid
+or the bytes are not valid UTF-8 (never silently replaced).
+
+**Example**
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+// ---cut---
+Base64.decodeStr("aGk/Pg==").getOrThrow(); // "hi?>"
+```
+
+### `encodeUrl`
+
+```ts
+function encodeUrl(v: string | Uint8Array): string
+```
+
+Encode text or bytes to unpadded base64url (URL-safe alphabet).
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A string (encoded as UTF-8) or raw bytes. |
+
+**Returns** The base64url text.
+
+**Example**
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+// ---cut---
+Base64.encodeUrl("hi?>"); // "aGk_Pg"
+```
+
+### `decodeUrl`
+
+```ts
+function decodeUrl(v: string): Result<Uint8Array<ArrayBuffer>, DecodeError>
+```
+
+Decode base64url (URL-safe alphabet) to bytes. Padding is optional; the standard alphabet is rejected.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | base64url text, padded or not. |
+
+**Returns** `Ok` with the bytes, or `Err` with a `DecodeError`.
+
+**Example**
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+// ---cut---
+Base64.decodeUrl("aGk_Pg").getOrThrow(); // Uint8Array of "hi?>"
+Base64.decodeUrl("aGk/Pg=="); // Err(DecodeError): standard alphabet
+```
+
+### `decodeStrUrl`
+
+```ts
+function decodeStrUrl(v: string): Result<string, DecodeError>
+```
+
+Decode base64url (URL-safe alphabet) to a UTF-8 string.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | base64url text, padded or not. |
+
+**Returns** `Ok` with the string, or `Err` with a `DecodeError` if the base64url is invalid
+or the bytes are not valid UTF-8 (never silently replaced).
+
+**Example**
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+// ---cut---
+Base64.decodeStrUrl("aGk_Pg").getOrThrow(); // "hi?>"
+```
+
+### `decodeUrlCanonical`
+
+```ts
+function decodeUrlCanonical(v: string): Result<Uint8Array<ArrayBuffer>, DecodeError>
+```
+
+Decode only the exact unpadded form produced by `encodeUrl`.
+Rejects whitespace, padding and nonzero unused bits.
+
+**Example**
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+// ---cut---
+Base64.decodeUrlCanonical("YQ"); // Ok(Uint8Array [97])
+Base64.decodeUrlCanonical("YQ=="); // Err(DecodeError)
+```
+
+## Classes
+
+### `DecodeError`
+
+```ts
+class DecodeError extends TaggedError("Base64.DecodeError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Base64.DecodeError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The input was not valid base64 for the alphabet used, or decoded to invalid UTF-8
+(`decodeStr`, `decodeStrUrl`).

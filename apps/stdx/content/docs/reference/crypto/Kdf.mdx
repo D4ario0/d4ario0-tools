@@ -1,0 +1,71 @@
+---
+title: "Kdf"
+description: "Derive key bytes from a secret with HKDF or PBKDF2."
+---
+
+Derive key bytes from a secret with HKDF or PBKDF2. Choose by what you have:
+
+- `hkdf` expands key material that is already random, such as a `KeyAgreement` result or a master key.
+  Give each purpose its own `info` string so keys for different uses never match.
+- `pbkdf2` stretches a low-entropy password, with an iteration count you choose. To store a password
+  for later verification, use `Password` instead, which also manages the salt and the record format.
+
+The hash defaults to SHA-256 (SHA-2 only) and the output to 32 bytes. Lengths are in bytes. A password
+may be wrapped in `Redacted`. Both functions return a `CryptoError` for an unsupported hash or an invalid
+length.
+
+## Import
+
+```ts
+import { Crypto } from "@d4ario0/stdx"; // used as Crypto.Kdf
+// or from the folder subpath
+import { Kdf } from "@d4ario0/stdx/Crypto";
+```
+
+## Example
+
+```ts twoslash
+import { Kdf } from "@d4ario0/stdx/Crypto";
+const secret = crypto.getRandomValues(new Uint8Array(32));
+const salt = crypto.getRandomValues(new Uint8Array(16));
+const bytes = await Kdf.hkdf(secret, { salt, info: "app/v1" });
+```
+
+## Functions
+
+### `hkdf`
+
+```ts
+function hkdf(secret: Uint8Array, options: Options & { info: string | Uint8Array; }): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Derive a context-specific key from high-entropy secret bytes.
+
+**Returns** Derived bytes (32 by default) or a `CryptoError` for an unsupported hash, invalid length or provider failure.
+
+### `pbkdf2`
+
+```ts
+function pbkdf2(password: string | Uint8Array | Redacted<string | Uint8Array>, options: Options & { iterations: number; }): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Derive bytes with an explicit PBKDF2 iteration count and salt.
+
+**Returns** Derived bytes (32 by default) or a `CryptoError` for invalid parameters or provider failure.
+
+## Interfaces
+
+### `Options`
+
+```ts
+interface Options
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `salt` | `Uint8Array<ArrayBufferLike>` |  |
+| `hash?` | `Algorithm \| undefined` | Defaults to SHA-256. |
+| `length?` | `number \| undefined` | Output bytes, default 32. |
+| `provider?` | `Crypto \| undefined` |  |
+
+Common key derivation parameters.

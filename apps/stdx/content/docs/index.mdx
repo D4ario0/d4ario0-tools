@@ -1,0 +1,119 @@
+---
+title: "@d4ario0/stdx"
+description: A TypeScript standard library where failures are values, with encodings, Web Crypto, HTTP, logging and async primitives for every JavaScript runtime.
+---
+
+Operations that can fail return a `Result` you check, not an exception you catch:
+
+```ts twoslash
+import { Json } from "@d4ario0/stdx";
+
+const parsed = Json.parse('{"port":8080}');
+if (parsed.ok) console.log(parsed.value);
+else console.log(parsed.error._tag);
+```
+
+<Cards>
+  <Card title="Philosophy" href="/docs/philosophy" description="Why `@d4ario0/stdx` exists, and what it leaves out." />
+  <Card title="Quick start" href="/docs/quick-start" description="Install it and handle your first failure." />
+  <Card title="Errors as values" href="/docs/errors-as-values" description="Check, transform and recover from a Result." />
+  <Card title="Imports and subpaths" href="/docs/imports" description="Root versus subpath, runtime adapters, unstable modules." />
+  <Card title="API reference" href="/docs/reference" description="Every module, export and signature." />
+  <Card title="Runtime support" href="/docs/runtime-support" description="Node, Workers, browsers and Deno." />
+</Cards>
+
+## Browse by area
+
+The sidebar groups the guides by library area.
+
+### Core
+
+<Cards>
+  <Card title="Errors as Values" href="/docs/errors-as-values" description="Return expected failures as Result values, give them typed names, and decide what they mean where the function is called." />
+  <Card title="Composing Steps" href="/docs/composing-steps" description="Write several fallible steps in order with Result.fn and yield*, including async steps that return AsyncResult." />
+  <Card title="Narrowing and Matching" href="/docs/narrowing-and-matching" description="Check which case a Result holds, fold both cases into one value, and handle each error type separately." />
+  <Card title="Validating Input" href="/docs/validating-input" description="Check unknown data against any Standard Schema validator and get a Result." />
+  <Card title="Holding State" href="/docs/holding-state" description="Share a value, subscribe to changes and derive read-only views with Ref." />
+  <Card title="Creating a Service" href="/docs/services" description="Group related operations behind explicit dependencies with Service." />
+</Cards>
+
+### Encoding
+
+<Cards>
+  <Card title="Encoding Bytes and Text" href="/docs/encoding-bytes" description="Convert between text, bytes, hex and Base64 with typed decode failures." />
+  <Card title="Data Formats at a Glance" href="/docs/tabular-and-config-formats" description="Pick the module for CSV, JSON, TOML, YAML, XML and PNG, and see how each reports failure." />
+  <Card title="Reading and Writing CSV" href="/docs/csv" description="Parse CSV with headers and custom delimiters, stream large files, and write selected columns." />
+  <Card title="Reading and Writing XML" href="/docs/xml" description="Decode XML with a schema, read it as a tree, process huge files record by record and write canonical output." />
+</Cards>
+
+### HTTP
+
+<Cards>
+  <Card title="Making HTTP Requests" href="/docs/http-requests" description="Fetch JSON with typed failures, validate responses, define named routes and handle cookies." />
+</Cards>
+
+### Crypto
+
+<Cards>
+  <Card title="Cryptography" href="/docs/crypto" description="Choose a crypto module, encrypt a message, verify a signature and store passwords with Web Crypto." />
+</Cards>
+
+### Async
+
+<Cards>
+  <Card title="Retries and Schedules" href="/docs/retrying-and-scheduling" description="Retry a failing operation with a policy, compute recurring times with Cron and fire them with Alarm." />
+  <Card title="Limiting Concurrency and Caching" href="/docs/concurrency-and-caching" description="Bound parallel work with semaphores and queues, share a result with a deferred and cache with expiry." />
+</Cards>
+
+### Streams
+
+<Cards>
+  <Card title="Working with Streams" href="/docs/streams" description="Read files and responses as lines, stop early, batch items and handle per-item errors." />
+</Cards>
+
+### Logging
+
+<Cards>
+  <Card title="Logging" href="/docs/logging" description="Log with levels and bound context, route records to sinks and keep secrets out of output." />
+</Cards>
+
+### Math and time
+
+<Cards>
+  <Card title="Exact Numbers" href="/docs/exact-numbers" description="Compute with decimals and fractions without rounding errors." />
+  <Card title="Dates and Time Zones" href="/docs/dates-and-time-zones" description="Parse dates and times with typed errors, show one moment in several cities, schedule a local time and handle daylight-saving changes." />
+</Cards>
+
+### Network
+
+<Cards>
+  <Card title="IP Addresses and Hosts" href="/docs/network-addresses" description="Parse, format and compare addresses, test CIDR membership and read host:port pairs." />
+</Cards>
+
+### Collections and utilities
+
+<Cards>
+  <Card title="Collections, Strings and Numbers" href="/docs/collections" description="Group, partition and sort arrays, update maps, sets and records, and parse, pad and round values without mutating anything." />
+  <Card title="Trie, Graph and Priority Queue" href="/docs/data-structures" description="Match routes by prefix, find the cheapest path or a task order, and take items by priority, all as immutable values." />
+</Cards>
+
+### Runtimes
+
+<Cards>
+  <Card title="Reading and Writing Files" href="/docs/files" description="Use one file system interface in memory, on Node or on another backend." />
+  <Card title="Using Browser APIs" href="/docs/browser" description="Camera, clipboard, geolocation, permissions and printing with failures as values." />
+</Cards>
+
+### Unstable
+
+<Cards>
+  <Card title="Caching and Storage Ports" href="/docs/caching-and-storage" description="Implement key-value, blob and rate-limit adapters, build typed keys and cache loaders with cache-aside." />
+</Cards>
+
+### Concepts
+
+<Cards>
+  <Card title="@d4ario0/stdx and Effect" href="/docs/effect" description="How @d4ario0/stdx compares with Effect, what each is good at, and how to use both in one codebase." />
+  <Card title="Imports and Subpaths" href="/docs/imports" description="Where each export comes from, and what never comes from the root." />
+  <Card title="Runtime Support" href="/docs/runtime-support" description="Supported Node, Workers, browser and Deno versions, and how Temporal is chosen." />
+</Cards>

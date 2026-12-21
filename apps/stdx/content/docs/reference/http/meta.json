@@ -1,0 +1,13 @@
+{
+  "title": "HTTP reference",
+  "pages": [
+    "Cookies",
+    "Fetch",
+    "FormData",
+    "HttpBody",
+    "HttpClient",
+    "HttpError",
+    "HttpStatus",
+    "MediaType"
+  ]
+}

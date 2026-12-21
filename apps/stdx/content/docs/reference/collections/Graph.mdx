@@ -1,0 +1,376 @@
+---
+title: "Graph"
+description: "Build immutable weighted graphs for routes and dependencies."
+---
+
+Build immutable weighted graphs for routes and dependencies. Traverse by hop count
+with `bfs`, find the cheapest route with `shortestPath` or order tasks with `topologicalSort`.
+
+Graphs are directed by default. For two-way edges, pass `false` to `empty` or `fromIterable`.
+Object vertices match by identity. Adding an edge creates missing vertices.
+Inspect `GraphError.code` when an update, route or dependency ordering fails.
+
+## Import
+
+```ts
+import { Graph } from "@d4ario0/stdx";
+// or from the subpath
+import * as Graph from "@d4ario0/stdx/Graph";
+```
+
+## Example
+
+```ts twoslash
+import * as Graph from "@d4ario0/stdx/Graph";
+
+const routes = Graph.empty<string>(false)
+  .addEdge("Port", "Park", 9)
+  .flatMap(g => g.addEdge("Port", "Market", 2))
+  .flatMap(g => g.addEdge("Market", "Park", 3))
+  .getOrThrow();
+
+// Both destinations are one hop away. The cheaper route takes two hops.
+routes.bfs("Port"); // ["Port", "Park", "Market"]
+routes.shortestPath("Port", "Park").getOrThrow();
+// { path: ["Port", "Market", "Park"], distance: 5 }
+```
+
+## Functions
+
+### `fromIterable`
+
+```ts
+function fromIterable<V>(items: Iterable<V>, directed?: boolean): Graph<V>
+```
+
+Create a graph with no edges, keeping each vertex once in first-seen order.
+
+| Parameter | Description |
+| --- | --- |
+| `directed` | Defaults to `true`. Pass `false` for an undirected graph. |
+
+**Example**
+
+```ts twoslash
+import { Graph } from "@d4ario0/stdx";
+// ---cut---
+const people = Graph.fromIterable(["ana", "bo", "cy"], false);
+people.size;     // 3
+people.directed; // false
+```
+
+### `from`
+
+```ts
+function from<V>(items: Iterable<V>, directed?: boolean): Graph<V>
+```
+
+Alias for `fromIterable`.
+
+### `make`
+
+```ts
+function make<V = never>(...items: V[]): Graph<V>
+```
+
+Create a directed graph with the given vertices and no edges.
+
+**Example**
+
+```ts twoslash
+import { Graph } from "@d4ario0/stdx";
+// ---cut---
+const tasks = Graph.make("install", "build", "test")
+  .addEdge("install", "build")
+  .flatMap(g => g.addEdge("build", "test"))
+  .getOrThrow();
+tasks.topologicalSort().getOrThrow(); // ["install", "build", "test"]
+```
+
+### `empty`
+
+```ts
+function empty<V = never>(directed?: boolean): Graph<V>
+```
+
+Create a graph with no vertices. It is directed unless you pass `false`. Give the vertex type,
+since there are no vertices to infer it from.
+
+**Example**
+
+```ts twoslash
+import { Graph } from "@d4ario0/stdx";
+// ---cut---
+const friends = Graph.empty<string>(false).addEdge("ana", "bo").getOrThrow();
+friends.toArray(); // ["ana", "bo"]
+```
+
+### `size`
+
+```ts
+function size<V>(graph: Graph<V>): number
+```
+
+Number of vertices, the same as `graph.size`.
+
+### `hasVertex`
+
+```ts
+function hasVertex<V>(graph: Graph<V>, vertex: V): boolean
+```
+
+Whether the vertex is in the graph. Objects match by identity.
+
+### `vertices`
+
+```ts
+function vertices<V>(graph: Graph<V>): IterableIterator<V>
+```
+
+Iterate vertices in insertion order. Iterating the graph itself does the same.
+
+### `neighbors`
+
+```ts
+function neighbors<V>(graph: Graph<V>, vertex: V): IterableIterator<[V, number]>
+```
+
+Iterate `[neighbor, weight]` pairs for the vertex's outgoing edges, in the order the edges were
+added. In an undirected graph that is every edge touching the vertex. A missing vertex has no
+neighbors.
+
+**Example**
+
+```ts twoslash
+import { Graph } from "@d4ario0/stdx";
+// ---cut---
+const g = Graph.make("a").addEdge("a", "b", 2).flatMap(g => g.addEdge("a", "c", 5)).getOrThrow();
+Array.from(g.neighbors("a")); // [["b", 2], ["c", 5]]
+Array.from(g.neighbors("b")); // []: the graph is directed
+```
+
+### `addVertex`
+
+```ts
+function addVertex<V>(graph: Graph<V>, vertex: V): Graph<V>
+```
+
+Return a graph that also contains the vertex, with no edges. An existing vertex is left as it
+is, and the same graph is returned. You rarely need this, because `addEdge` adds missing
+endpoints.
+
+### `addEdge`
+
+```ts
+function addEdge<V>(graph: Graph<V>, from: V, to: V, weight?: number): Result<Graph<V>, GraphError>
+```
+
+Add an edge from `from` to `to`, or change its weight if it exists. Missing endpoints are added
+as vertices. In an undirected graph the edge goes both ways.
+
+| Parameter | Description |
+| --- | --- |
+| `weight` | The edge's cost, used by `shortestPath`. A finite number of 0 or more; defaults to 1. |
+
+**Returns** The updated graph, or `GraphError` with code `InvalidWeight` for a negative or non-finite weight.
+
+**Example**
+
+```ts twoslash
+import { Graph } from "@d4ario0/stdx";
+// ---cut---
+const g = Graph.make("a").addEdge("a", "b", 4).getOrThrow();
+Array.from(g.neighbors("a")); // [["b", 4]]
+g.addEdge("a", "b", -1).ok; // false: InvalidWeight
+```
+
+### `removeEdge`
+
+```ts
+function removeEdge<V>(graph: Graph<V>, from: V, to: V): Graph<V>
+```
+
+Return a graph without the edge from `from` to `to`. In an undirected graph the edge is removed
+in both directions. Both vertices stay. A missing edge returns the same graph.
+
+### `removeVertex`
+
+```ts
+function removeVertex<V>(graph: Graph<V>, vertex: V): Graph<V>
+```
+
+Return a graph without the vertex and every edge to or from it. A missing vertex returns the
+same graph.
+
+**Example**
+
+```ts twoslash
+import { Graph } from "@d4ario0/stdx";
+// ---cut---
+const g = Graph.make("a").addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).getOrThrow();
+const smaller = g.removeVertex("b");
+Array.from(smaller.neighbors("a")); // [["c", 1]]
+```
+
+### `bfs`
+
+```ts
+function bfs<V>(graph: Graph<V>, start: V): V[]
+```
+
+Visit each reachable vertex once, starting at `start` and moving outward one hop
+at a time. Breadth-first search ignores weights. It visits each vertex’s neighbors
+in edge insertion order. A missing `start` returns an empty array.
+
+**Example**
+
+```ts twoslash
+import { Graph } from "@d4ario0/stdx";
+// ---cut---
+const g = Graph.make("a")
+  .addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).flatMap(g => g.addEdge("b", "d"))
+  .getOrThrow();
+g.bfs("a"); // ["a", "b", "c", "d"]
+g.bfs("c"); // ["c"]: nothing leaves c
+```
+
+### `dfs`
+
+```ts
+function dfs<V>(graph: Graph<V>, start: V): V[]
+```
+
+List every vertex reachable from `start`, following each branch as deep as it goes before
+trying the next (depth-first, preorder). Neighbors are tried in the order their edges were
+added. A missing `start` returns an empty array.
+
+**Example**
+
+```ts twoslash
+import { Graph } from "@d4ario0/stdx";
+// ---cut---
+const g = Graph.make("a")
+  .addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).flatMap(g => g.addEdge("b", "d"))
+  .getOrThrow();
+g.dfs("a"); // ["a", "b", "d", "c"]
+```
+
+### `shortestPath`
+
+```ts
+function shortestPath<V>(graph: Graph<V>, start: V, end: V): Result<{ path: V[]; distance: number; }, GraphError>
+```
+
+Find the path from `start` to `end` with the smallest total weight, using Dijkstra's algorithm.
+The path includes both endpoints. A path from an existing vertex to itself has distance 0. When
+several paths tie, one of them is returned.
+
+**Returns** `{ path, distance }` on success. `GraphError.code` is `MissingVertex` for an absent
+endpoint, `Unreachable` for no route or `DistanceOverflow` for a non-finite distance.
+
+**Example**
+
+```ts twoslash
+import { Graph } from "@d4ario0/stdx";
+// ---cut---
+const g = Graph.make("a")
+  .addEdge("a", "b", 1).flatMap(g => g.addEdge("b", "c", 1)).flatMap(g => g.addEdge("a", "c", 5))
+  .getOrThrow();
+g.shortestPath("a", "c").getOrThrow();    // { path: ["a", "b", "c"], distance: 2 }
+const path = g.shortestPath("c", "a");
+if (!path.ok) console.log(path.error.code); // "Unreachable": edges point one way
+```
+
+### `topologicalSort`
+
+```ts
+function topologicalSort<V>(graph: Graph<V>): Result<V[], GraphError>
+```
+
+Order tasks so each prerequisite comes before the tasks that depend on it.
+If a build requires installation, add the edge `install → build`.
+Vertices with no incoming edges enter the queue in insertion order. As each
+vertex is processed, neighbors whose last prerequisite has been met join the
+back of the queue in edge insertion order.
+
+**Returns** Every vertex in order, or `GraphError` with code `"Cycle"` when some vertices depend on
+each other, or `"Undirected"` for an undirected graph.
+
+**Example**
+
+```ts twoslash
+import { Graph } from "@d4ario0/stdx";
+// ---cut---
+const steps = Graph.make("migrate", "seed", "serve")
+  .addEdge("migrate", "seed").flatMap(g => g.addEdge("seed", "serve"))
+  .getOrThrow();
+steps.topologicalSort().getOrThrow(); // ["migrate", "seed", "serve"]
+const looped = steps.addEdge("serve", "migrate").getOrThrow();
+const order = looped.topologicalSort();
+if (!order.ok) console.log(order.error.code); // "Cycle"
+```
+
+## Classes
+
+### `Graph`
+
+```ts
+class Graph implements Iterable<V>
+new (directed: boolean, map: ReadonlyMap<V, ReadonlyMap<V, number>>)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly directed` | `boolean` | `false` for an undirected graph, where every edge goes both ways. |
+| `readonly size` | `number` | How many vertices the graph has. |
+| `vertices` | `(): IterableIterator<V>` | Iterate vertices in insertion order. See `vertices`. |
+| `neighbors` | `(vertex: V): IterableIterator<[V, number]>` | Iterate `[neighbor, weight]` pairs for a vertex's outgoing edges. See `neighbors`. |
+| `hasVertex` | `(vertex: V): boolean` | Whether the vertex exists. See `hasVertex`. |
+| `addVertex` | `(vertex: V): Graph<V>` | Return a graph that also contains the vertex, with no edges. See `addVertex`. |
+| `removeVertex` | `(vertex: V): Graph<V>` | Return a graph without the vertex and every edge touching it. See `removeVertex`. |
+| `addEdge` | `(from: V, to: V, weight?: number): Result<Graph<V>, GraphError>` | Add or reweigh an edge, creating missing endpoints. Fails for a negative or non-finite weight. See `addEdge`. |
+| `removeEdge` | `(from: V, to: V): Graph<V>` | Return a graph without the edge. See `removeEdge`. |
+| `bfs` | `(start: V): V[]` | Vertices reachable from `start`, fewest hops first. See `bfs`. |
+| `dfs` | `(start: V): V[]` | Vertices reachable from `start`, following each branch to its end first. See `dfs`. |
+| `shortestPath` | `(start: V, end: V): Result<{ path: V[]; distance: number; }, GraphError>` | The cheapest path between two vertices and its total weight. See `shortestPath`. |
+| `topologicalSort` | `(): Result<V[], GraphError>` | An order where every vertex comes before the vertices it points to. See `topologicalSort`. |
+| `toArray` | `(): V[]` | All vertices in insertion order, as a new array. |
+
+An immutable graph. Create one with `make`, `fromIterable` or `empty`.
+
+Methods mirror the module functions of the same name, so `graph.addEdge("a", "b")` is
+`Graph.addEdge(graph, "a", "b")`. Because `addEdge` returns a `Result`, chain several
+edges with `.flatMap`. Iterating a graph yields its vertices in insertion order.
+
+### `GraphError`
+
+```ts
+class GraphError extends TaggedError("Graph.GraphError")<{
+    code:
+      | "InvalidWeight"
+      | "MissingVertex"
+      | "Unreachable"
+      | "Cycle"
+      | "Undirected"
+      | "DistanceOverflow";
+    message: string;
+  }>
+new (props: { code: "InvalidWeight" | "MissingVertex" | "Unreachable" | "Cycle" | "Undirected" | "DistanceOverflow"; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Graph.GraphError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `code` | `"InvalidWeight" \| "MissingVertex" \| "Unreachable" \| "Cycle" \| "Undirected" \| "DistanceOverflow"` |  |
+
+Why a graph operation failed. Branch on `code`:
+
+| `code` | Returned by | Meaning |
+|---|---|---|
+| `"InvalidWeight"` | `addEdge` | The weight is negative, `NaN` or infinite |
+| `"MissingVertex"` | `shortestPath` | The start or end vertex is not in the graph |
+| `"Unreachable"` | `shortestPath` | No path leads from start to end |
+| `"DistanceOverflow"` | `shortestPath` | Every route to the destination overflows the finite number range |
+| `"Cycle"` | `topologicalSort` | Some vertices depend on each other in a loop |
+| `"Undirected"` | `topologicalSort` | The graph is undirected, so it has no dependency order |

@@ -1,0 +1,56 @@
+---
+title: "Fetch"
+description: "Native `fetch` that returns errors as values."
+---
+
+Native `fetch` that returns errors as values. The body is never read and every status,
+including 4xx and 5xx, is a successful `Response`. On top of `RequestInit` it adds `{name}`
+URL parameters, authorization, retries and a timeout.
+
+## Import
+
+```ts
+import { Fetch } from "@d4ario0/stdx";
+import { Fetch } from "@d4ario0/stdx/Http/Fetch";
+```
+
+## Example
+
+```ts twoslash
+import { Fetch } from "@d4ario0/stdx/Http";
+
+const controller = new AbortController();
+const res = await Fetch("https://api.example.com/users/{id}", {
+  params: { id: 42 },
+  query: { tag: ["a", "b"], page: 2 },
+  auth: { type: "bearer", token: () => "token" },
+  retry: { type: "linear", attempts: 3, delay: 100 },
+  signal: controller.signal,
+  timeout: 5_000,
+});
+if (res.ok) console.log(res.value.status);
+else console.error(res.error._tag);
+```
+
+## Functions
+
+### `Fetch`
+
+```ts
+function Fetch<const U extends Input>(input: U, ...[options]: Fetch.Args<U>): AsyncResult<Response, Fetch.Error>
+```
+
+Send a request. Any HTTP status is `Ok`; only failures to get a response are errors.
+
+- `params` fills `{name}` placeholders in the path of a string URL, percent-encoded.
+- A string URL fails with `BadUrlError`, before anything is sent, when a path value is
+  missing, empty, `.` or `..`, a placeholder sits in the query or fragment, a `{name}` is left
+  unfilled, or the string does not parse. Relative URLs are allowed. Write a literal brace as
+  `%7B` / `%7D`.
+- `query` is merged into the query after the path is filled. It also works with `URL` and
+  `Request` inputs.
+- Network failures are `FetchError`. The caller's signal gives `AbortError`;
+  `timeout` gives `TimeoutError`.
+- An invalid `retry` setting is `Schedule.InvalidPolicy`, returned before any request.
+- A throwing `shouldRetry` or `onRetry` is a defect and rejects with a `Panic`.
+Types for `Fetch`.

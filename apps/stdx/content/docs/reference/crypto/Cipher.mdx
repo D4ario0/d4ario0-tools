@@ -1,0 +1,101 @@
+---
+title: "Cipher"
+description: "Unauthenticated AES-CTR and AES-CBC for protocol compatibility."
+---
+
+Unauthenticated AES-CTR and AES-CBC for protocol compatibility. Prefer Aead
+for new applications. Authenticate the IV and ciphertext independently before
+decrypting. Never reuse a counter block with the same CTR key.
+
+## Import
+
+```ts
+import { Crypto } from "@d4ario0/stdx"; // used as Crypto.Cipher
+// or from the folder subpath
+import { Cipher } from "@d4ario0/stdx/Crypto";
+```
+
+## Example
+
+```ts twoslash
+import { Cipher } from "@d4ario0/stdx/Crypto";
+
+const key = await Cipher.generateKey("AES-CBC");
+const iv = crypto.getRandomValues(new Uint8Array(16));
+if (key.ok) {
+  const encrypted = await Cipher.encrypt("hello", key.value, { iv });
+  // Authenticate both iv and encrypted.value before transport.
+  if (encrypted.ok) console.log(encrypted.value.length); // 16
+}
+```
+
+## Functions
+
+### `generateKey`
+
+```ts
+function generateKey(algorithm: Algorithm, options?: KeyOptions & { length?: AesSize; }): AsyncResult<CryptoKey, CryptoError>
+```
+
+Generate a mode-specific key. Defaults to 256 bits.
+
+**Returns** A key or a `CryptoError` if the provider is unavailable or rejects the parameters.
+
+### `encrypt`
+
+```ts
+function encrypt(value: string | Uint8Array, key: CryptoKey, options: Options): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Encrypt bytes using the key's mode. CBC applies PKCS#7 padding.
+
+**Returns** Ciphertext or a `CryptoError` for an incompatible key, invalid IV or counter length, or provider failure.
+
+### `decrypt`
+
+```ts
+function decrypt(value: Uint8Array, key: CryptoKey, options: Options): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Decrypt previously authenticated bytes using the original IV and counter settings.
+
+**Returns** Plaintext or a `CryptoError` for invalid settings, bad CBC padding or provider failure.
+Successful decryption does not prove authenticity.
+
+## Interfaces
+
+### `Options`
+
+```ts
+interface Options
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `iv` | `Uint8Array<ArrayBufferLike>` |  |
+| `counterLength?` | `number \| undefined` | Number of low-order counter bits for CTR, from 1 to 128. Defaults to 64. |
+| `provider?` | `Crypto \| undefined` |  |
+
+Supply 16 bytes: a fresh unpredictable IV for CBC or a unique initial counter for CTR.
+
+## Constants
+
+### `Algorithm`
+
+```ts
+const Algorithm: Readonly<{ readonly AesCtr: "AES-CTR"; readonly AesCbc: "AES-CBC"; }>
+```
+
+#### `Algorithm.AesCtr`
+
+```ts
+Algorithm.AesCtr: "AES-CTR"
+```
+
+#### `Algorithm.AesCbc`
+
+```ts
+Algorithm.AesCbc: "AES-CBC"
+```
+
+Supported unauthenticated AES modes.

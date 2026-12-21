@@ -1,0 +1,558 @@
+---
+title: "HttpError"
+description: "Every failure the HTTP modules can return, with groups to match them by."
+---
+
+Every failure the HTTP modules can return, with groups to match them by. Each is a tagged error, so
+`error.match` or a `_tag` check tells them apart.
+
+- `RequestError`: the request itself failed: an invalid retry policy, `FetchError` (transport),
+  `TimeoutError`, `AbortError` or a JSON encoding error.
+- `ResponseError`: the server answered with a non-2xx status: `BadRequestError`, `UnauthorizedError`,
+  `ForbiddenError`, `NotFoundError`, `ConflictError`, `UnprocessableContentError`, `TooManyRequestsError`,
+  `BadGatewayError`, `ServiceUnavailableError`, `GatewayTimeoutError`, or `StatusError` for any other status.
+  They keep the unread `response`.
+- `JsonRequestError`: a `RequestError`, a `ResponseError` or a `ReadError` while reading the body.
+- `CookiesError` and `MediaTypeParseError` come from the cookie and media type helpers.
+
+`isHttpError` is true for these and false for JSON, schedule and schema errors, which belong to other
+modules.
+
+## Import
+
+```ts
+import { UrlParseError, JsonError, CookiesErrorReason, CookiesError } from "@d4ario0/stdx";
+import { UrlParseError, JsonError, CookiesErrorReason } from "@d4ario0/stdx/Http/HttpError";
+```
+
+## Example
+
+```ts twoslash
+import { Url, isHttpError } from "@d4ario0/stdx";
+
+const result = Url.parse("/missing-base");
+if (!result.ok && isHttpError(result.error)) console.log(result.error._tag); // "Url.ParseError"
+```
+
+## Functions
+
+### `isHttpError`
+
+```ts
+function isHttpError(value: unknown): value is HttpError
+```
+
+Narrow an unknown value to `HttpError` by checking its constructor.
+
+## Classes
+
+### `UrlParseError`
+
+```ts
+class UrlParseError extends TaggedError("Url.ParseError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Url.ParseError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+Parsing failed because the input or base was not a valid URL.
+
+### `JsonError`
+
+```ts
+class JsonError extends TaggedError("Json.JsonError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Json.JsonError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+Parsing or serializing JSON failed.
+
+### `CookiesErrorReason`
+
+```ts
+class CookiesErrorReason extends Error
+new (options: { _tag: CookiesErrorReason["_tag"]; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"InvalidCookieName" \| "InvalidCookieValue" \| "InvalidCookieDomain" \| "InvalidCookiePath" \| "CookieInfinityMaxAge" \| "InvalidCookieMaxAge" \| "InvalidCookieExpires" \| "InvalidCookieSameSite"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly _tag` | `"InvalidCookieName" \| "InvalidCookieValue" \| "InvalidCookieDomain" \| "InvalidCookiePath" \| "CookieInfinityMaxAge" \| "InvalidCookieMaxAge" \| "InvalidCookieExpires" \| "InvalidCookieSameSite"` |  |
+
+The validation failure carried by `CookiesError`. A malformed Unicode value
+preserves the original `URIError` in `cause`.
+
+- `InvalidCookieName` or `InvalidCookieValue` identifies a bad name or encoding failure.
+- `InvalidCookieDomain`, `InvalidCookiePath`, `InvalidCookieExpires` and `InvalidCookieSameSite` identify invalid attributes.
+- `CookieInfinityMaxAge` covers either infinity. Other values that fail the safe integer check produce `InvalidCookieMaxAge`.
+
+### `CookiesError`
+
+```ts
+class CookiesError extends TaggedError("CookiesError")<{
+  readonly reason: CookiesErrorReason;
+  message: string;
+}>
+new (props: { readonly reason: CookiesErrorReason; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"CookiesError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly reason` | `CookiesErrorReason` |  |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `fromReason` | `(tag: CookiesErrorReason["_tag"], cause?: unknown): CookiesError` | Create a validation error with an optional underlying cause. |
+
+Returned by `RequestCookieJar.applyTo` when a `Set-Cookie` header cannot be written.
+Use `reason._tag` to distinguish failures.
+
+**Example**
+
+```ts twoslash
+import { Cookies } from "@d4ario0/stdx";
+// ---cut---
+const jar = Cookies.CookieJar.fromHeader(null);
+jar.set("theme", "dark", { path: "account" });
+const result = jar.applyTo(new Headers());
+if (!result.ok) {
+  result.error._tag;        // "CookiesError"
+  result.error.reason._tag; // "InvalidCookiePath"
+}
+```
+
+### `ReadError`
+
+```ts
+class ReadError extends TaggedError("HttpBody.ReadError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpBody.ReadError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The body could not be read: the stream errored, was aborted, or was already consumed.
+
+### `FetchError`
+
+```ts
+class FetchError extends TaggedError("HttpClient.FetchError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpClient.FetchError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The network request failed before a response arrived (DNS, connection refused, TLS, and
+similar). Also returned when a route call cannot build the URL or headers, or a
+completion hook throws or rejects with a non-`Panic` error.
+
+### `TimeoutError`
+
+```ts
+class TimeoutError extends TaggedError("HttpClient.TimeoutError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpClient.TimeoutError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The request timed out before a response arrived, including time spent retrying.
+If the timeout interrupts a body read instead, the reader returns `ReadError`.
+
+### `AbortError`
+
+```ts
+class AbortError extends TaggedError("HttpClient.AbortError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpClient.AbortError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The request was cancelled through the caller's `AbortSignal` (including one carried by a
+`Request` input).
+
+### `BadUrlError`
+
+```ts
+class BadUrlError extends TaggedError("Fetch.BadUrlError")<{
+  /** The URL as passed to `Fetch`, before parameters were filled. */
+  url: string;
+  /** The offending placeholder, when there is one. */
+  param?: string;
+  message: string;
+}>
+new (props: { url: string; param?: string; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Fetch.BadUrlError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `url` | `string` | The URL as passed to `Fetch`, before parameters were filled. |
+| `param?` | `string \| undefined` | The offending placeholder, when there is one. |
+| `param?` | `string \| undefined` | The offending placeholder, when there is one. |
+
+`Fetch` could not build a URL from its input: a path parameter was missing, empty, `.` or `..`,
+a `{name}` placeholder was left unfilled or sat outside the path, or the string does not parse.
+Nothing was sent.
+
+### `BadRequestError`
+
+```ts
+class BadRequestError extends TaggedError("HttpStatus.BadRequestError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.BadRequestError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `400` | The status code, 400. |
+| `response` | `Response` | The unread response. |
+
+The server rejected the request as malformed (400).
+
+### `UnauthorizedError`
+
+```ts
+class UnauthorizedError extends TaggedError("HttpStatus.UnauthorizedError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.UnauthorizedError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `401` | The status code, 401. |
+| `response` | `Response` | The unread response. |
+
+Authentication is missing or invalid (401).
+
+### `ForbiddenError`
+
+```ts
+class ForbiddenError extends TaggedError("HttpStatus.ForbiddenError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.ForbiddenError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `403` | The status code, 403. |
+| `response` | `Response` | The unread response. |
+
+The caller is authenticated but not allowed (403).
+
+### `NotFoundError`
+
+```ts
+class NotFoundError extends TaggedError("HttpStatus.NotFoundError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.NotFoundError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `404` | The status code, 404. |
+| `response` | `Response` | The unread response. |
+
+The resource does not exist (404).
+
+### `ConflictError`
+
+```ts
+class ConflictError extends TaggedError("HttpStatus.ConflictError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.ConflictError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `409` | The status code, 409. |
+| `response` | `Response` | The unread response. |
+
+The request conflicts with the current state of the resource (409).
+
+### `UnprocessableContentError`
+
+```ts
+class UnprocessableContentError extends TaggedError("HttpStatus.UnprocessableContentError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.UnprocessableContentError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `422` | The status code, 422. |
+| `response` | `Response` | The unread response. |
+
+The request was well-formed but semantically invalid (422).
+
+### `TooManyRequestsError`
+
+```ts
+class TooManyRequestsError extends TaggedError("HttpStatus.TooManyRequestsError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.TooManyRequestsError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `429` | The status code, 429. |
+| `response` | `Response` | The unread response. |
+
+The caller is rate limited (429). Check `response.headers.get("retry-after")`.
+
+### `BadGatewayError`
+
+```ts
+class BadGatewayError extends TaggedError("HttpStatus.BadGatewayError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.BadGatewayError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `502` | The status code, 502. |
+| `response` | `Response` | The unread response. |
+
+An upstream server returned an invalid response (502). Usually safe to retry.
+
+### `ServiceUnavailableError`
+
+```ts
+class ServiceUnavailableError extends TaggedError("HttpStatus.ServiceUnavailableError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.ServiceUnavailableError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `503` | The status code, 503. |
+| `response` | `Response` | The unread response. |
+
+The server is overloaded or down for maintenance (503). Check `retry-after`; usually safe to retry.
+
+### `GatewayTimeoutError`
+
+```ts
+class GatewayTimeoutError extends TaggedError("HttpStatus.GatewayTimeoutError")<{
+  /** The unread response. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpStatus.GatewayTimeoutError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly status` | `504` | The status code, 504. |
+| `response` | `Response` | The unread response. |
+
+An upstream server did not answer in time (504). Usually safe to retry.
+
+### `StatusError`
+
+```ts
+class StatusError extends TaggedError("HttpClient.StatusError")<{
+  /** The unread response. Read it with `HttpBody` helpers if needed. */
+  response: Response;
+  message: string;
+}>
+new (props: { response: Response; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"HttpClient.StatusError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `status` | `number` | The status code of the response. |
+| `response` | `Response` | The unread response. Read it with `HttpBody` helpers if needed. |
+
+Any other non-2xx response: unmapped 4xx, 3xx, 5xx, and so on. Read the code from
+`response.status`.
+
+### `MediaTypeParseError`
+
+```ts
+class MediaTypeParseError extends TaggedError("MediaType.ParseError")<{
+  message: string;
+}>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"MediaType.ParseError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+A missing or malformed Content-Type header.
+
+## Types
+
+### `ResponseError`
+
+```ts
+type ResponseError =
+  | BadRequestError | UnauthorizedError | ForbiddenError | NotFoundError
+  | ConflictError | UnprocessableContentError | TooManyRequestsError
+  | BadGatewayError | ServiceUnavailableError | GatewayTimeoutError | StatusError;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly status` | `400` | The status code, 400. |
+| `response` | `Response` | The unread response. |
+
+Every error `HttpStatus.fromResponse` can produce.
+
+### `RequestError`
+
+```ts
+type RequestError = InvalidPolicy | FetchError | TimeoutError | AbortError | JsonError;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `field` | `"delay" \| "retries" \| "factor" \| "maxDelay" \| "random"` |  |
+| `value` | `number` |  |
+
+Failures from a request that has no body read, or that reads the response as `"response"`.
+
+### `JsonRequestError`
+
+```ts
+type JsonRequestError = RequestError | ResponseError | ReadError;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `field` | `"delay" \| "retries" \| "factor" \| "maxDelay" \| "random"` |  |
+| `value` | `number` |  |
+
+Failures from a JSON request before optional schema validation.
+
+### `HttpError`
+
+```ts
+type HttpError = InstanceType<(typeof constructors)[number]>;
+```
+
+Resolves to:
+
+```ts
+type HttpError =
+  | UrlParseError
+  | CookiesError
+  | FetchError
+  | AbortError
+  | TimeoutError
+  | BadUrlError
+  | ReadError
+  | BadRequestError
+  | UnauthorizedError
+  | ForbiddenError
+  | NotFoundError
+  | ConflictError
+  | UnprocessableContentError
+  | TooManyRequestsError
+  | BadGatewayError
+  | ServiceUnavailableError
+  | GatewayTimeoutError
+  | StatusError
+  | MediaTypeParseError;
+```
+
+HTTP-specific errors recognized by `isHttpError`. JSON, schedule and schema errors are
+not included.

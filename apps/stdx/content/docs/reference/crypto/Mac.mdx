@@ -1,0 +1,197 @@
+---
+title: "Mac"
+description: "Message authentication codes with HMAC over SHA-2."
+---
+
+Message authentication codes with HMAC over SHA-2. Use a MAC when two parties share a key and one
+must be sure a message came from the other and was not changed, for example a signed cookie or a webhook.
+When they do not share a key, use `Signature`.
+
+`generateKey` takes the hash (SHA-256 by default) and makes a non-extractable key; `key` imports raw
+bytes. `verify` uses Web Crypto's HMAC verification and returns `Ok(false)` for a wrong tag. It returns an error only
+when the key is unusable. Sign and verify exactly the same bytes: text is UTF-8, including any whitespace.
+
+## Import
+
+```ts
+import { Crypto } from "@d4ario0/stdx"; // used as Crypto.Mac
+// or from the folder subpath
+import { Mac } from "@d4ario0/stdx/Crypto";
+```
+
+## Example
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+import { Base64 } from "@d4ario0/stdx";
+import { Mac } from "@d4ario0/stdx/Crypto";
+
+const signed = await Result.gen(async function* () {
+  const key = yield* Mac.generateKey();
+  const payload = "quantity=42";
+  const tag = yield* Mac.sign(payload, key);
+  const verified = yield* Mac.verify(payload, tag, key);
+  return Result.ok({ tag: Base64.encodeUrl(tag), verified });
+});
+
+if (signed.ok) console.log(signed.value.verified); // true
+```
+
+## Functions
+
+### `generateKey`
+
+```ts
+function generateKey(algorithm?: Algorithm, provider?: Crypto): AsyncResult<CryptoKey, CryptoError>
+```
+
+Generate a non-extractable HMAC key for signing and verification.
+
+| Parameter | Description |
+| --- | --- |
+| `algorithm` | SHA-2 hash to bind to the key. Defaults to SHA-256. |
+| `provider` | Optional Web Crypto provider for this call. |
+
+**Returns** A secret CryptoKey or a CryptoError if generation fails.
+
+**Example**
+
+```ts twoslash
+import { Mac } from "@d4ario0/stdx/Crypto";
+// ---cut---
+(await Mac.generateKey("SHA-512")).getOrThrow().extractable; // false
+```
+
+### `key`
+
+```ts
+function key(v: Uint8Array, algorithm?: Algorithm, provider?: Crypto): AsyncResult<CryptoKey, CryptoError>
+```
+
+Import existing secret bytes as a non-extractable HMAC key.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Non-empty secret bytes. The caller retains the original buffer. |
+| `algorithm` | SHA-2 hash to bind to the key. Defaults to SHA-256. |
+| `provider` | Optional Web Crypto provider for this call. |
+
+**Returns** A secret CryptoKey or a CryptoError for an invalid key or unavailable provider.
+
+**Example**
+
+```ts twoslash
+import { Mac } from "@d4ario0/stdx/Crypto";
+// ---cut---
+const secret = crypto.getRandomValues(new Uint8Array(32));
+const key = await Mac.key(secret);
+if (key.ok) console.log(key.value.extractable); // false
+```
+
+### `sign`
+
+```ts
+function sign(v: string | Uint8Array, key: CryptoKey, provider?: Crypto): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Authenticate a message using the hash bound to the key.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | UTF-8 text or raw bytes. |
+| `key` | HMAC key with sign usage. |
+| `provider` | Optional Web Crypto provider for this call. |
+
+**Returns** The full tag or a CryptoError for an incompatible key or provider failure.
+
+**Example**
+
+```ts twoslash
+import { Mac } from "@d4ario0/stdx/Crypto";
+// ---cut---
+const key = (await Mac.generateKey()).getOrThrow();
+(await Mac.sign("hello", key)).getOrThrow().length; // 32
+```
+
+### `verify`
+
+```ts
+function verify(v: string | Uint8Array, tag: Uint8Array, key: CryptoKey, provider?: Crypto): AsyncResult<boolean, CryptoError>
+```
+
+Verify a complete HMAC tag with Web Crypto.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | UTF-8 text or raw bytes to authenticate. |
+| `tag` | Expected tag bytes, decoded from their transport encoding. |
+| `key` | HMAC key with verify usage. |
+| `provider` | Optional Web Crypto provider for this call. |
+
+**Returns** Ok(false) for a mismatch. Incompatible keys and provider failures give CryptoError.
+
+**Example**
+
+```ts twoslash
+import { Mac } from "@d4ario0/stdx/Crypto";
+// ---cut---
+const key = (await Mac.generateKey()).getOrThrow();
+const tag = (await Mac.sign("hello", key)).getOrThrow();
+(await Mac.verify("changed", tag, key)).getOrThrow(); // false
+```
+
+## Classes
+
+### `CryptoError`
+
+```ts
+class CryptoError extends TaggedError("Crypto.CryptoError")<{
+  operation: string;
+  message: string;
+  /** The category, when this library detected the failure itself. Provider failures are classified from `cause`. */
+  kind?: Reason;
+  cause?: unknown;
+}>
+new (props: { operation: string; message: string; kind?: Reason; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Crypto.CryptoError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason` | `{ readonly _tag: Reason; }` | The stable category of this failure. Provider exceptions are classified by name, never by message. |
+| `operation` | `string` |  |
+| `kind?` | `Reason \| undefined` | The category, when this library detected the failure itself. Provider failures are classified from `cause`. |
+| `kind?` | `Reason \| undefined` | The category, when this library detected the failure itself. Provider failures are classified from `cause`. |
+| `cause?` | `unknown` |  |
+
+A failed operation, including its original exception when available.
+
+## Constants
+
+### `Algorithm`
+
+```ts
+const Algorithm: Readonly<{ readonly SHA256: "SHA-256"; readonly SHA384: "SHA-384"; readonly SHA512: "SHA-512"; }>
+```
+
+#### `Algorithm.SHA256`
+
+```ts
+Algorithm.SHA256: "SHA-256"
+```
+
+#### `Algorithm.SHA384`
+
+```ts
+Algorithm.SHA384: "SHA-384"
+```
+
+#### `Algorithm.SHA512`
+
+```ts
+Algorithm.SHA512: "SHA-512"
+```
+
+Supported SHA-2 algorithms for hashing and HMAC, as constants: `Algorithm.SHA256` is `"SHA-256"`.
+The string literals are accepted everywhere the constants are.

@@ -1,0 +1,244 @@
+---
+title: "Ip"
+description: "Parse, format and compare IPv4 and IPv6 addresses, convert network masks and test CIDR membership."
+---
+
+Parse, format and compare IPv4 and IPv6 addresses, convert network masks and test CIDR membership.
+Addresses store bytes in network order.
+
+Parsing is strict: IPv4 needs four decimal parts without leading zeros, and IPv6 accepts one
+`::` and an IPv4 tail, but no zone ID (`%eth0`). `format` writes the RFC 5952 canonical
+form, so formatting a parsed address normalizes it.
+
+## Import
+
+```ts
+import { Ip } from "@d4ario0/stdx";
+// or from the subpath
+import * as Ip from "@d4ario0/stdx/Net/Ip";
+```
+
+## Example
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+
+const address = Ip.parse("2001:DB8:0:0:0:0:0:1").getOrThrow();
+Ip.format(address); // "2001:db8::1"
+Ip.contains(Ip.parseNetwork("2001:db8::/32").getOrThrow(), address); // true
+```
+
+## Functions
+
+### `parse`
+
+```ts
+function parse(text: string): Result<Address, NetError>
+```
+
+Parse an IPv4 or IPv6 address.
+
+| Parameter | Description |
+| --- | --- |
+| `text` | Such as `"192.0.2.1"`, `"2001:db8::1"` or `"::ffff:192.0.2.1"`. At most 64 characters. |
+
+**Returns** The address, or a `NetError` with kind `InvalidAddress`.
+
+**Example**
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+// ---cut---
+Ip.parse("10.0.0.1").map(a => a.bytes); // Ok(Uint8Array [10, 0, 0, 1])
+Ip.parse("010.0.0.1");                  // Error: leading zeros are ambiguous
+```
+
+### `fromBytes`
+
+```ts
+function fromBytes(bytes: Uint8Array): Result<Address, NetError>
+```
+
+Read an address from its 4 or 16 network-order bytes. The bytes are copied.
+
+**Returns** The address, or a `NetError` with kind `InvalidAddress` for any other length.
+
+**Example**
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+// ---cut---
+Ip.fromBytes(Uint8Array.of(192, 0, 2, 1)).map(Ip.format); // Ok("192.0.2.1")
+```
+
+### `format`
+
+```ts
+function format(address: Address): string
+```
+
+Write the canonical text form: dotted decimal for IPv4, and RFC 5952 for IPv6 (lowercase,
+no leading zeros, the first longest run of two or more zero groups as `::`). IPv6 addresses
+are never written with an IPv4 tail.
+
+**Example**
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+// ---cut---
+Ip.format(Ip.parse("2001:0db8:0:0:1:0:0:1").getOrThrow()); // "2001:db8::1:0:0:1"
+```
+
+### `equals`
+
+```ts
+function equals(a: Address, b: Address): boolean
+```
+
+Whether two addresses have the same version and bytes.
+
+**Example**
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+// ---cut---
+Ip.equals(Ip.parse("::1").getOrThrow(), Ip.parse("0:0::1").getOrThrow()); // true
+```
+
+### `network`
+
+```ts
+function network(address: Address, prefix: number): Result<Network, NetError>
+```
+
+Build a network from an address and prefix length.
+
+**Returns** The network, or a `NetError` with kind `InvalidNetwork` when the prefix is out of
+range or the address has bits set after the prefix, such as `10.0.0.1/8`.
+
+**Example**
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+// ---cut---
+Ip.network(Ip.parse("10.0.0.0").getOrThrow(), 8).map(Ip.formatNetwork); // Ok("10.0.0.0/8")
+```
+
+### `parseNetwork`
+
+```ts
+function parseNetwork(text: string): Result<Network, NetError>
+```
+
+Parse CIDR notation such as `"10.0.0.0/8"` or `"2001:db8::/32"`. Host bits must be zero.
+
+**Returns** The network, or a `NetError`: `InvalidAddress` for the address part, `InvalidNetwork`
+for a missing, malformed or out-of-range prefix or host bits.
+
+**Example**
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+// ---cut---
+Ip.parseNetwork("192.0.2.0/24");  // Ok
+Ip.parseNetwork("192.0.2.1/24");  // Error InvalidNetwork: host bits set
+```
+
+### `formatNetwork`
+
+```ts
+function formatNetwork(value: Network): string
+```
+
+Write CIDR notation, such as `"10.0.0.0/8"`.
+
+**Example**
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+// ---cut---
+Ip.formatNetwork(Ip.parseNetwork("2001:DB8::/32").getOrThrow()); // "2001:db8::/32"
+```
+
+### `fromMaskBytes`
+
+```ts
+function fromMaskBytes(bytes: Uint8Array): Result<Network, NetError>
+```
+
+Read a network from an address followed by a contiguous netmask, the 8 or 32-byte form of
+X.509 name constraints.
+
+**Returns** The network, or a `NetError` with kind `InvalidNetwork` for another length, a
+non-contiguous mask or host bits outside the mask.
+
+**Example**
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+// ---cut---
+Ip.fromMaskBytes(Uint8Array.of(10, 0, 0, 0, 255, 0, 0, 0)).map(Ip.formatNetwork); // Ok("10.0.0.0/8")
+```
+
+### `toMaskBytes`
+
+```ts
+function toMaskBytes(value: Network): Uint8Array
+```
+
+Write the address followed by its netmask: 8 bytes for IPv4 and 32 for IPv6.
+
+**Example**
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+// ---cut---
+Ip.toMaskBytes(Ip.parseNetwork("10.0.0.0/8").getOrThrow()); // [10, 0, 0, 0, 255, 0, 0, 0]
+```
+
+### `contains`
+
+```ts
+function contains(value: Network, address: Address): boolean
+```
+
+Whether `address` lies inside `network`. Addresses of the other IP version never match,
+including IPv4-mapped IPv6 addresses against IPv4 networks.
+
+**Example**
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+// ---cut---
+const net = Ip.parseNetwork("10.0.0.0/8").getOrThrow();
+Ip.contains(net, Ip.parse("10.1.2.3").getOrThrow());        // true
+Ip.contains(net, Ip.parse("::ffff:10.1.2.3").getOrThrow()); // false: another version
+```
+
+## Interfaces
+
+### `Address`
+
+```ts
+interface Address
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly version` | `6 \| 4` | 4 or 6. |
+| `readonly bytes` | `Uint8Array<ArrayBufferLike>` | 4 or 16 bytes in network order. |
+
+An IPv4 (4 bytes) or IPv6 (16 bytes) address. `bytes` is in network order.
+
+### `Network`
+
+```ts
+interface Network
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly address` | `Address` | The network address, with every bit after the prefix zero. |
+| `readonly prefix` | `number` | Leading network bits: 0 to 32 for IPv4, 0 to 128 for IPv6. |
+
+A CIDR network: an address with every bit after `prefix` zero.

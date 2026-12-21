@@ -1,0 +1,31 @@
+---
+title: IP Addresses and Hosts
+description: Parse, format and compare addresses, test CIDR membership and read host:port pairs.
+---
+
+Parsing is strict and returns a `Result`. Formatting writes the canonical form:
+
+```ts twoslash
+import { Ip } from "@d4ario0/stdx";
+
+const address = Ip.parse("2001:DB8:0:0:0:0:0:1").getOrThrow();
+Ip.format(address); // "2001:db8::1"
+Ip.contains(Ip.parseNetwork("2001:db8::/32").getOrThrow(), address); // true
+```
+
+IPv4 needs four decimal parts without leading zeros. IPv6 accepts one `::` and an IPv4 tail, but no zone ID such as `%eth0`.
+
+## Hosts and ports
+
+Domain names are lowercased and checked against RFC 1123 label rules:
+
+```ts twoslash
+import { Host } from "@d4ario0/stdx";
+
+Host.parseHostPort("[2001:db8::1]:443").map(Host.formatHostPort); // Ok("[2001:db8::1]:443")
+Host.parseHostPort("Example.COM:8080").map(Host.formatHostPort); // Ok("example.com:8080")
+```
+
+## Reference
+
+[`Ip`](/docs/reference/net/Ip), [`Host`](/docs/reference/net/Host)

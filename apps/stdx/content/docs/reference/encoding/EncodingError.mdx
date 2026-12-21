@@ -1,0 +1,253 @@
+---
+title: "EncodingError"
+description: "The error types of the text-format codecs, in one place, with `isEncodingError` to tell a codec failure from a schema or I/O error."
+---
+
+The error types of the text-format codecs, in one place, with `isEncodingError` to tell a codec failure
+from a schema or I/O error. Each codec has its own tagged class so a caller can handle them separately:
+
+| Codec | Errors (tag) |
+| --- | --- |
+| `Csv` | `CsvError` (`Csv.CsvError`), `CsvStringifyError` (`Csv.StringifyError`) |
+| `Toml` | `TomlParseError` (`Toml.ParseError`) |
+| `Yaml` | `YamlParseError` (`Yaml.ParseError`), `YamlStringifyError` (`Yaml.StringifyError`) |
+| `Xml` | `XmlParseError` (`Xml.ParseError`), `XmlWriteError` (`Xml.WriteError`), `XmlShapeError` (`Xml.ShapeError`) |
+| `Png` | `PngInvalidImage` (`Png.InvalidImage`) |
+
+You rarely import these classes: each codec module re-exports its own. Use `isEncodingError` when one
+handler covers several formats, for example a loader that accepts YAML or TOML configuration.
+
+## Import
+
+```ts
+import { EncodingError, isEncodingError } from "@d4ario0/stdx";
+import { CsvError, CsvStringifyError, TomlParseError } from "@d4ario0/stdx/Encoding/EncodingError";
+```
+
+## Example
+
+```ts twoslash
+import { Yaml, isEncodingError } from "@d4ario0/stdx";
+
+const result = Yaml.parse("a: [");
+if (!result.ok && isEncodingError(result.error)) console.log(result.error._tag); // "Yaml.ParseError"
+```
+
+## Functions
+
+### `isEncodingError`
+
+```ts
+function isEncodingError(value: unknown): value is EncodingError
+```
+
+Narrow an unknown value to a package error without inspecting its message.
+
+## Classes
+
+### `CsvError`
+
+```ts
+class CsvError extends TaggedError("Csv.CsvError")<{
+  kind: "Options" | "Syntax" | "RecordSize" | "Header";
+  /** One-based record number, counting headers and skipped blank lines. */
+  record: number;
+  /** One-based physical line where this record starts. */
+  line: number;
+  /** One-based field index for syntax errors only. */
+  column?: number;
+  message: string;
+}>
+new (props: { kind: "Options" | "Syntax" | "RecordSize" | "Header"; record: number; line: number; column?: number; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Csv.CsvError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `kind` | `"Options" \| "Syntax" \| "RecordSize" \| "Header"` |  |
+| `record` | `number` | One-based record number, counting headers and skipped blank lines. |
+| `line` | `number` | One-based physical line where this record starts. |
+| `column?` | `number \| undefined` | One-based field index for syntax errors only. |
+| `column?` | `number \| undefined` | One-based field index for syntax errors only. |
+
+A malformed record, record size violation or header mismatch encountered while reading CSV.
+
+### `CsvStringifyError`
+
+```ts
+class CsvStringifyError extends TaggedError("Csv.StringifyError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Csv.StringifyError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+An invalid row or writer option passed to `Csv.stringify`. The original exception is available as `cause`.
+
+### `TomlParseError`
+
+```ts
+class TomlParseError extends TaggedError("Toml.ParseError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Toml.ParseError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The input was not valid TOML. The message includes the line and column.
+
+### `YamlParseError`
+
+```ts
+class YamlParseError extends TaggedError("Yaml.ParseError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Yaml.ParseError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The input was not valid YAML. `cause` holds the parser's error.
+
+### `YamlStringifyError`
+
+```ts
+class YamlStringifyError extends TaggedError("Yaml.StringifyError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Yaml.StringifyError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The value cannot be represented as YAML.
+
+### `XmlParseError`
+
+```ts
+class XmlParseError extends TaggedError("Xml.ParseError")<{
+  message: string;
+  /** 1-based line of the problem, when known. */
+  line?: number;
+  /** 1-based column of the problem, when known. */
+  column?: number;
+}>
+new (props: { message: string; line?: number; column?: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Xml.ParseError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `line?` | `number \| undefined` | 1-based line of the problem, when known. |
+| `column?` | `number \| undefined` | 1-based column of the problem, when known. |
+| `line?` | `number \| undefined` | 1-based line of the problem, when known. |
+| `column?` | `number \| undefined` | 1-based column of the problem, when known. |
+
+XML input was malformed, exceeded a configured limit or contained invalid UTF-8.
+Namespace-aware readers also report undeclared prefixes.
+
+### `XmlWriteError`
+
+```ts
+class XmlWriteError extends TaggedError("Xml.WriteError")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Xml.WriteError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The tree cannot be written: an invalid name or character, or a construct the canonical writer
+does not support (default namespaces, prefixed attributes).
+
+### `XmlShapeError`
+
+```ts
+class XmlShapeError extends TaggedError("Xml.ShapeError")<{
+  message: string;
+  /** `"unavailable"`: the schema does not expose its structure (`Xml.decode` then reads it generically). */
+  reason?: "unavailable";
+}>
+new (props: { message: string; reason?: "unavailable"; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Xml.ShapeError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason?` | `"unavailable" \| undefined` | `"unavailable"`: the schema does not expose its structure (`Xml.decode` then reads it generically). |
+| `reason?` | `"unavailable" \| undefined` | `"unavailable"`: the schema does not expose its structure (`Xml.decode` then reads it generically). |
+
+The schema's structure could not be read, or is not something XML can be decoded into.
+
+### `PngInvalidImage`
+
+```ts
+class PngInvalidImage extends TaggedError("Png.InvalidImage")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Png.InvalidImage"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The image is malformed: zero or oversized dimensions, `data`/`pixels` length does not match,
+a palette that is empty or above 256 colors, an out-of-range channel, or an index past the palette.
+
+## Types
+
+### `EncodingError`
+
+```ts
+type EncodingError = InstanceType<(typeof constructors)[number]>;
+```
+
+Resolves to:
+
+```ts
+type EncodingError =
+  | CsvError
+  | CsvStringifyError
+  | TomlParseError
+  | YamlParseError
+  | YamlStringifyError
+  | XmlParseError
+  | XmlWriteError
+  | XmlShapeError
+  | PngInvalidImage;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `kind` | `"Options" \| "Syntax" \| "RecordSize" \| "Header"` |  |
+| `record` | `number` | One-based record number, counting headers and skipped blank lines. |
+| `line` | `number` | One-based physical line where this record starts. |
+| `column?` | `number \| undefined` | One-based field index for syntax errors only. |
+
+Errors defined by this package. External schema and dependency errors retain their own types.

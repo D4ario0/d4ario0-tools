@@ -1,0 +1,81 @@
+---
+title: "MemoryEmailAdapter"
+description: "In-process adapter for `EmailClient.make` that records messages instead of sending them, for tests and local development."
+---
+
+<Callout type="warn" title="Unstable">
+  Not covered by semver: any release may change or remove this module.
+</Callout>
+
+In-process adapter for `EmailClient.make` that records messages instead of sending them,
+for tests and local development. It provides every capability, so the client has `sendBatch`,
+`schedule`, `cancel` and the `idempotencyKey` option. `sent` holds every accepted message in
+order, `scheduled` the scheduled ones until cancelled (they are never delivered). `fail` makes
+chosen messages throw, to exercise retries and error handling.
+
+## Import
+
+```ts
+import { MemoryEmailAdapter } from "@d4ario0/stdx/Unstable";
+```
+
+## Example
+
+```ts twoslash
+import { EmailClient, EmailUnavailableError, MemoryEmailAdapter } from "@d4ario0/stdx/Unstable";
+
+const outbox = MemoryEmailAdapter({
+  fail: (_message, attempt) => (attempt === 0 ? new EmailUnavailableError({ message: "down" }) : undefined),
+});
+const mail = EmailClient.make("Mail", outbox, { from: "hi@example.com" });
+const message = {
+  to: "ada@example.com",
+  subject: "Hi",
+  text: "Hello",
+};
+await mail.send(message, { idempotencyKey: "hi:ada" }); // Err(EmailUnavailableError)
+await mail.send(message, { idempotencyKey: "hi:ada" }); // Ok({ messageId: "memory-1" })
+await mail.send(message, { idempotencyKey: "hi:ada" }); // Ok({ messageId: "memory-1" }), not sent again
+outbox.sent.length; // 1
+```
+
+## Functions
+
+### `MemoryEmailAdapter`
+
+```ts
+function MemoryEmailAdapter(options?: MemoryEmailAdapterOptions): MemoryEmailAdapter
+```
+
+Create a recording adapter. Message ids are `memory-1`, `memory-2`, ... per adapter. A repeated
+`idempotencyKey` returns the first call's result without recording anything, whatever the
+message; a failed call stores nothing under its key.
+The adapter callbacks plus what they recorded.
+
+## Interfaces
+
+### `MemoryEmailAdapterOptions`
+
+```ts
+interface MemoryEmailAdapterOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly fail?` | `((message: EmailMessage, attempt: number) => unknown) \| undefined` | Return a value to throw it instead of accepting the message. `attempt` counts every message handed to `send`, `sendBatch` or `schedule`, starting at 0. A batch with one failing message records none of them. |
+
+Options for `MemoryEmailAdapter`.
+
+### `MemoryScheduledEmail`
+
+```ts
+interface MemoryScheduledEmail
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly message` | `EmailMessage` |  |
+| `readonly at` | `Temporal.Instant` |  |
+| `readonly messageId` | `string` | The provider's id for the message, for logs, delivery lookups and `cancel`. |
+
+A message waiting in `MemoryEmailAdapter.scheduled`.

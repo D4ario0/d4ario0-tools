@@ -1,0 +1,192 @@
+name: pki
+
+on:
+  push:
+    branches: [main]
+    # Release: push a tag named pki-v<version in pkgs/@pki/package.json>, e.g. pki-v0.1.0.
+    # Path filters are not evaluated for tag pushes, so a release tag always runs.
+    tags: ["pki-v*"]
+    paths:
+      - pkgs/@pki/**
+      # pki builds on stdx through the workspace, so a stdx change can break it.
+      - pkgs/@stdx/src/**
+      - pkgs/_wasm-helpers/**
+      - scripts/build-wasm.mjs
+      - scripts/check-runtime.sh
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/actions/setup/**
+      - .github/workflows/pki.yml
+  pull_request:
+    paths:
+      - pkgs/@pki/**
+      - pkgs/@stdx/src/**
+      - pkgs/_wasm-helpers/**
+      - scripts/build-wasm.mjs
+      - scripts/check-runtime.sh
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/actions/setup/**
+      - .github/workflows/pki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pki-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  check:
+    name: Typecheck and runtime imports
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @d4ario0/pki run typecheck
+      - run: pnpm --filter @d4ario0/pki run check:runtime
+
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24", "26"]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
+      # The interop tests run the openssl CLI, which ubuntu-latest ships.
+      - run: openssl version
+      - run: pnpm --filter @d4ario0/pki test
+
+  wasm:
+    name: Vendored WebAssembly matches its source
+    runs-on: ubuntu-latest
+    env:
+      # Must match the toolchain line in pkgs/@pki/src/_internal/wasm/pkcs12-kdf/VERSION;
+      # build-wasm.mjs --check compares it along with the module bytes.
+      BINARYEN: version_133
+      BINARYEN_SHA256: 2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+
+      - name: Rust toolchain from pkgs/_wasm-helpers/rust-toolchain.toml
+        working-directory: pkgs/_wasm-helpers
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal --target wasm32-unknown-unknown
+          rustc --version
+
+      - name: binaryen (wasm-opt)
+        run: |
+          archive="binaryen-$BINARYEN-x86_64-linux.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/$archive"
+          echo "$BINARYEN_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/binaryen-$BINARYEN/bin" >> "$GITHUB_PATH"
+
+      - run: pnpm wasm:build pkcs12 pkgs/@pki --check
+
+  publish:
+    name: Publish to npm
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/pki-v')
+    needs: [check, test, wasm]
+    runs-on: ubuntu-latest
+    # Add required reviewers to this environment in the repo settings to gate releases.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # provenance attestation
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+
+      - name: Tag matches package version
+        run: |
+          version=$(jq -r .version pkgs/@pki/package.json)
+          if [ "$GITHUB_REF_NAME" != "pki-v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pkgs/@pki/package.json version $version"
+            exit 1
+          fi
+
+      - name: Package has a repository URL
+        # npm rejects a provenance attestation when package.json repository.url does not match this repo.
+        run: |
+          if ! jq -e '.repository.url' pkgs/@pki/package.json > /dev/null; then
+            echo "::error::Add repository.url (https://github.com/${GITHUB_REPOSITORY}) and repository.directory (pkgs/@pki) to pkgs/@pki/package.json"
+            exit 1
+          fi
+
+      - name: The stdx range pki needs is on npm
+        # pnpm rewrites the workspace:^ peer dependency to ^<stdx version>. Publishing pki before
+        # that stdx exists would leave users with an unresolvable peer.
+        run: |
+          stdx=$(jq -r .version pkgs/@stdx/package.json)
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@d4ario0%2fstdx/$stdx")" != "200" ]; then
+            echo "::error::@d4ario0/stdx@$stdx is not on npm yet. Release stdx (tag stdx-v$stdx) first."
+            exit 1
+          fi
+
+      - name: Publish
+        run: |
+          # The token stays in the environment; the file only references it.
+          printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > "$RUNNER_TEMP/npmrc"
+          pnpm publish pkgs/@pki --access public --provenance --no-git-checks --npmrc-auth-file "$RUNNER_TEMP/npmrc"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  docs:
+    name: Deploy docs to D4ario0/d4ario0-pki
+    # Runs after a release, or by hand: "Run workflow" on a pki-v* tag redeploys that release's docs
+    # without publishing to npm again.
+    needs: [check, test, wasm, publish]
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/pki-v') &&
+      needs.check.result == 'success' &&
+      needs.test.result == 'success' &&
+      needs.wasm.result == 'success' &&
+      (needs.publish.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.publish.result == 'skipped'))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pki-docs
+      cancel-in-progress: false
+    env:
+      DOCS_REPO: D4ario0/d4ario0-pki
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+
+      # Regenerate the API reference from this tag's source, then build the site.
+      - run: pnpm --filter pki run reference
+      - run: pnpm --filter pki run build
+
+      - name: Push apps/pki/dist to the gh-pages branch of D4ario0/d4ario0-pki
+        env:
+          # Private half of a deploy key with write access on D4ario0/d4ario0-pki.
+          DEPLOY_KEY: ${{ secrets.PKI_DOCS_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::Add the PKI_DOCS_DEPLOY_KEY secret (a deploy key with write access to $DOCS_REPO)"
+            exit 1
+          fi
+          key="$RUNNER_TEMP/deploy_key"
+          install -m 600 /dev/null "$key"
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          # Pin GitHub's host keys from its API instead of trusting the first connection.
+          curl -fsS https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+
+          # One commit per deploy: the branch holds the current site, not a history of builds.
+          cd apps/pki/dist
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Docs for $GITHUB_REF_NAME ($GITHUB_SHA)"
+          git push --force "git@github.com:$DOCS_REPO.git" gh-pages

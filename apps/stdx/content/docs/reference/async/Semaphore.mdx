@@ -1,0 +1,230 @@
+---
+title: "Semaphore"
+description: "Limit how much work runs at once."
+---
+
+Limit how much work runs at once. A semaphore has a capacity of permits, and each acquisition takes a
+weight of them (one by default; the weight must be an integer from one to the capacity). Local requests wait in
+first-in, first-out order.
+
+`withPermits(semaphore, weight, fn)` acquires, runs the callback and releases when it settles, including when it
+throws: use it unless you need manual control. `acquire` waits and `tryAcquire` does not queue (it returns
+`Ok(undefined)` under contention). Cancelling a wait is an `Interrupted` error, and a cancel after the grant
+has no effect. A local `release` works once. Pass a backend to `make` to delegate acquisition and release to your own coordination.
+
+## Import
+
+```ts
+import { Semaphore } from "@d4ario0/stdx";
+// or from the subpath
+import * as Semaphore from "@d4ario0/stdx/Async/Semaphore";
+```
+
+## Example
+
+```ts twoslash
+import { Semaphore } from "@d4ario0/stdx";
+
+const pool = Semaphore.make(2).getOrThrow();
+await Semaphore.withPermits(pool, 1, () => 42); // Ok(42)
+```
+
+## Functions
+
+### `make`
+
+```ts
+function make(capacity: number): Result<Semaphore, InvalidCapacity>
+function make<E>(capacity: number, options: { backend: (capacity: number) => Backend<E>; }): Result<BackedSemaphore<E>, InvalidCapacity>
+```
+
+Create a local semaphore or bind a custom backend once at construction.
+
+**Returns** `InvalidCapacity` unless capacity is a positive safe integer.
+
+### `isSemaphore`
+
+```ts
+function isSemaphore(v: unknown): v is Semaphore | BackedSemaphore<unknown>
+```
+
+Recognize a local or backend-managed semaphore.
+
+### `available`
+
+```ts
+function available(s: Semaphore): number
+function available<E>(s: BackedSemaphore<E>): AsyncResult<number, E>
+```
+
+Snapshot of free permits. A queued request may still have priority.
+
+### `tryAcquire`
+
+```ts
+function tryAcquire(s: Semaphore, count?: number): Result<Permit | undefined, InvalidWeight>
+function tryAcquire<E>(s: BackedSemaphore<E>, count?: number): AsyncResult<Lease<E> | undefined, E | InvalidWeight>
+```
+
+Try once without joining the queue.
+
+**Returns** A permit, `undefined` on contention, `InvalidWeight` for an invalid count or a backend error.
+
+### `acquire`
+
+```ts
+function acquire(s: Semaphore, count?: number, signal?: AbortSignal): AsyncResult<Permit, Interrupted | InvalidWeight>
+function acquire<E>(s: BackedSemaphore<E>, count?: number, signal?: AbortSignal): AsyncResult<Lease<E>, E | Interrupted | InvalidWeight>
+```
+
+Wait for permits. Cancellation applies only until the request is granted.
+
+**Returns** A permit or lease, `InvalidWeight` for an invalid count, `Interrupted` on cancellation or a backend error.
+
+### `release`
+
+```ts
+function release<E>(permit: Lease<E>): AsyncResult<void, E>
+function release(permit: Permit): void
+```
+
+Return permits acquired manually.
+
+### `withPermits`
+
+```ts
+function withPermits<A, E = never>(s: Semaphore | BackedSemaphore<E>, count: number, fn: () => A | Promise<A>, signal?: AbortSignal): AsyncResult<A, E | Interrupted | InvalidWeight>
+```
+
+Hold permits until the callback settles, including when it throws.
+
+**Returns** The callback value, an acquisition failure or a backend release error. A thrown or rejected callback rejects the promise with `Panic`.
+
+## Classes
+
+### `Interrupted`
+
+```ts
+class Interrupted extends TaggedError("Semaphore.Interrupted")<{}>
+new ()
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Semaphore.Interrupted"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The caller cancelled the wait before receiving permits.
+
+### `InvalidCapacity`
+
+```ts
+class InvalidCapacity extends TaggedError("Semaphore.InvalidCapacity")<{
+  capacity: number;
+}>
+new (props: { capacity: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Semaphore.InvalidCapacity"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `capacity` | `number` |  |
+
+Capacity must be a positive safe integer.
+
+### `InvalidWeight`
+
+```ts
+class InvalidWeight extends TaggedError("Semaphore.InvalidWeight")<{
+  count: number;
+  capacity: number;
+}>
+new (props: { count: number; capacity: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Semaphore.InvalidWeight"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `count` | `number` |  |
+| `capacity` | `number` |  |
+
+The requested number of permits must be an integer from one through capacity.
+
+## Interfaces
+
+### `Permit`
+
+```ts
+interface Permit
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `release` | `(): void` |  |
+
+Local permits can be released synchronously and at most once.
+
+### `Lease`
+
+```ts
+interface Lease<E>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `release` | `(): Promise<Result<void, E>>` |  |
+
+Capture any backend-specific lease identifier in this method's closure.
+
+### `Backend`
+
+```ts
+interface Backend<E>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `available` | `(): Promise<Result<number, E>>` |  |
+| `tryAcquire` | `(count: number): Promise<Result<Lease<E> \| undefined, E>>` |  |
+| `acquire` | `(count: number, signal?: AbortSignal): Promise<Result<Lease<E>, E \| Interrupted>>` |  |
+
+One logical semaphore, configured for the capacity supplied to the factory.
+Reserve permits atomically. Return Ok(undefined) for contention in tryAcquire.
+Honour cancellation until grant, and make release idempotent. The backend owns
+fairness, lease renewal, expiry and recovery. Report expected failures as E.
+
+## Types
+
+### `Semaphore`
+
+```ts
+type Semaphore = Memory;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly capacity` | `number` |  |
+| `available` | `(): number` |  |
+| `tryAcquire` | `(count?: number): Result<Permit \| undefined, InvalidWeight>` |  |
+| `acquire` | `(count?: number, signal?: AbortSignal): AsyncResult<Permit, Interrupted \| InvalidWeight>` |  |
+| `withPermits` | `<A>(count: number, fn: () => A \| Promise<A>, signal?: AbortSignal): AsyncResult<A, InvalidWeight \| Interrupted>` |  |
+
+A local pool of weighted permits with a first-in, first-out queue.
+
+### `BackedSemaphore`
+
+```ts
+type BackedSemaphore<E> = Custom<E>;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly capacity` | `number` |  |
+| `available` | `(): AsyncResult<number, E>` |  |
+| `tryAcquire` | `(count?: number): AsyncResult<Lease<E> \| undefined, E \| InvalidWeight>` |  |
+| `acquire` | `(count?: number, signal?: AbortSignal): AsyncResult<Lease<E>, E \| InvalidWeight \| Interrupted>` |  |
+| `withPermits` | `<A>(count: number, fn: () => A \| Promise<A>, signal?: AbortSignal): AsyncResult<A, E \| InvalidWeight \| Interrupted>` |  |
+
+A pool whose backend manages acquisition, release and availability.

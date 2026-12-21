@@ -1,0 +1,48 @@
+---
+title: "Service"
+description: "Group related operations behind explicit dependencies."
+---
+
+Group related operations behind explicit dependencies. Extend `Service<Dependencies>`, build an instance
+with `Service.make(deps)` (or `new`), and read the dependencies as `this.deps`. Inside a method, `this.gen`
+and `this.genCatching` run a `Result` generator with the service as `this`, so `yield*` steps can use
+`this.deps` and the error type is inferred from them. Use `genCatching` when a dependency may throw or reject.
+
+There is no container: the caller creates and closes the clients, and the service only uses them. See
+"Creating a service" in the guides.
+
+## Import
+
+```ts
+import { Service } from "@d4ario0/stdx";
+import { Service } from "@d4ario0/stdx/Service";
+```
+
+## Example
+
+```ts twoslash
+import { Service } from "@d4ario0/stdx";
+
+class Greeter extends Service<{ name: string }> {
+  greet() { return `Hi ${this.deps.name}`; }
+}
+Greeter.make({ name: "Ada" }).greet(); // "Hi Ada"
+```
+
+## Classes
+
+### `Service`
+
+```ts
+class Service
+new (deps: Dependencies)
+```
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `make` | `<Args extends unknown[], S>(this: new (...args: Args) => S, ...args: NoInfer<Args>): S` | Construct the calling subclass with its own constructor arguments. |
+
+Extend with the dependencies your service needs. The inherited constructor
+accepts them as one object and keeps the original references.

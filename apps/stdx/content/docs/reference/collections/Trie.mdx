@@ -1,0 +1,455 @@
+---
+title: "Trie"
+description: "Store values by string key in an immutable trie."
+---
+
+Store values by string key in an immutable trie. Look up exact keys, list
+matches for an autocomplete prefix or find the longest matching route.
+
+Updates share unchanged branches with the original trie. Use `get` for
+an exact key and `longestPrefixOf` to match the start of an input.
+
+Keys are compared exactly: case-sensitive, with no Unicode normalization. Iteration is in
+ascending JavaScript string order (UTF-16 code units), so `"B"` comes before `"a"`. The empty
+string is a valid key, and it is a prefix of every input, which makes it a natural fallback
+route. Callbacks that throw become a `Panic`.
+
+## Import
+
+```ts
+import { Trie } from "@d4ario0/stdx";
+// or from the subpath
+import * as Trie from "@d4ario0/stdx/Trie";
+```
+
+## Example
+
+```ts twoslash
+import * as Trie from "@d4ario0/stdx/Trie";
+
+const routes = Trie.make(["/", "home"], ["/users/", "users"], ["/users/me", "profile"]);
+
+routes.longestPrefixOf("/users/42"); // ["/users/", "users"]
+routes.longestPrefixOf("/about");    // ["/", "home"]
+Array.from(routes.keysWithPrefix("/users")); // ["/users/", "/users/me"]
+```
+
+## Functions
+
+### `empty`
+
+```ts
+function empty<V = never>(): Trie<V>
+```
+
+Create a trie with no keys. Give the value type, since there are no values to infer it from.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const words = Trie.empty<number>().insert("tea", 1);
+words.get("tea"); // 1
+```
+
+### `fromIterable`
+
+```ts
+function fromIterable<V>(items: Iterable<Entry<V>>): Trie<V>
+```
+
+Create a trie from any iterable of `[key, value]` pairs, such as a `Map` or `Object.entries(...)`.
+When a key repeats, the last value wins.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const commands = Trie.from(Object.entries({ build: 1, bundle: 2, test: 3 }));
+Array.from(commands.keysWithPrefix("bu")); // ["build", "bundle"]
+```
+
+### `make`
+
+```ts
+function make<T extends Entry<unknown>[]>(...items: T): Trie<T[number][1]>
+```
+
+Create a trie from `[key, value]` arguments. When a key repeats, the last value wins.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const t = Trie.make(["car", 1], ["cart", 2], ["cat", 3]);
+t.size; // 3
+```
+
+### `size`
+
+```ts
+function size<V>(v: Trie<V>): number
+```
+
+Number of keys, the same as `trie.size`. Takes constant time.
+
+### `isEmpty`
+
+```ts
+function isEmpty<V>(v: Trie<V>): boolean
+```
+
+Whether the trie has no keys.
+
+### `get`
+
+```ts
+function get<V>(v: Trie<V>, key: string): V | undefined
+```
+
+The value stored under exactly `key`, or `undefined` when it is missing. A key that only
+starts a longer key is not a match. Use `has` when `undefined` is also a stored value.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const t = Trie.make(["cart", 2]);
+t.get("cart"); // 2
+t.get("car");  // undefined: only a prefix of "cart"
+```
+
+### `has`
+
+```ts
+function has<V>(v: Trie<V>, key: string): boolean
+```
+
+Whether exactly `key` is stored, including keys whose value is `undefined`.
+
+### `longestPrefixOf`
+
+```ts
+function longestPrefixOf<V>(v: Trie<V>, input: string): [string, V] | undefined
+```
+
+Find the longest stored key that `input` starts with, and return it with its value as a new
+`[key, value]` pair. Returns `undefined` when no stored key is a prefix of `input`. The empty
+key, if stored, matches every input.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const t = Trie.make(["", "fallback"], ["car", 1], ["cart", 2]);
+t.longestPrefixOf("cartoon"); // ["cart", 2]
+t.longestPrefixOf("cargo");   // ["car", 1]
+t.longestPrefixOf("dog");     // ["", "fallback"]
+```
+
+### `insert`
+
+```ts
+function insert<V>(v: Trie<V>, key: string, value: V): Trie<V>
+```
+
+Return a trie with `key` set to `value`. The original trie is unchanged. When the same value (by
+`Object.is`) is already stored, the same trie is returned.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const before = Trie.make(["a", 1]);
+const after = Trie.insert(before, "ab", 2);
+[before.size, after.size]; // [1, 2]
+```
+
+### `insertMany`
+
+```ts
+function insertMany<V>(v: Trie<V>, items: Iterable<Entry<V>>): Trie<V>
+```
+
+Return a trie with every pair inserted, in order. When a key repeats, the last value wins.
+
+### `remove`
+
+```ts
+function remove<V>(v: Trie<V>, key: string): Trie<V>
+```
+
+Return a trie without exactly `key`. Longer keys that start with it are kept. A missing key
+returns the same trie.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const t = Trie.make(["car", 1], ["cart", 2]);
+Array.from(t.remove("car").keys()); // ["cart"]
+```
+
+### `removeMany`
+
+```ts
+function removeMany<V>(v: Trie<V>, keys: Iterable<string>): Trie<V>
+```
+
+Return a trie without any of the given keys. Missing keys are ignored.
+
+### `modify`
+
+```ts
+function modify<V>(v: Trie<V>, key: string, fn: (value: V) => V): Trie<V>
+```
+
+Return a trie where the value under `key` is replaced by `fn(value)`. A missing key returns the
+same trie without calling `fn`.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const hits = Trie.make(["/home", 1]);
+hits.modify("/home", n => n + 1).get("/home"); // 2
+```
+
+### `entries`
+
+```ts
+function entries<V>(v: Trie<V>): IterableIterator<[string, V]>
+```
+
+Iterate `[key, value]` pairs in ascending key order. Iterating the trie itself does the same.
+
+### `toEntries`
+
+```ts
+function toEntries<V>(v: Trie<V>): [string, V][]
+```
+
+Every `[key, value]` pair in ascending key order, as a new array.
+
+### `entriesWithPrefix`
+
+```ts
+function entriesWithPrefix<V>(v: Trie<V>, prefix: string): IterableIterator<[string, V]>
+```
+
+Iterate the `[key, value]` pairs whose key starts with `prefix`, in ascending key order. The
+prefix itself is included when it is stored. An empty prefix matches every key.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const t = Trie.make(["car", 1], ["cart", 2], ["cat", 3]);
+Array.from(t.entriesWithPrefix("car")); // [["car", 1], ["cart", 2]]
+```
+
+### `toEntriesWithPrefix`
+
+```ts
+function toEntriesWithPrefix<V>(v: Trie<V>, prefix: string): [string, V][]
+```
+
+The pairs whose key starts with `prefix`, as a new array. See `entriesWithPrefix`.
+
+### `keysWithPrefix`
+
+```ts
+function keysWithPrefix<V>(v: Trie<V>, prefix: string): IterableIterator<string>
+```
+
+Iterate the keys that start with `prefix`, in ascending order. Use it for autocomplete; stop
+iterating early to show only the first few.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const words = Trie.make(["tea", 1], ["team", 2], ["tear", 3], ["ten", 4]);
+Array.from(words.keysWithPrefix("tea")); // ["tea", "team", "tear"]
+```
+
+### `valuesWithPrefix`
+
+```ts
+function valuesWithPrefix<V>(v: Trie<V>, prefix: string): IterableIterator<V>
+```
+
+Iterate the values whose key starts with `prefix`, in ascending key order.
+
+### `keys`
+
+```ts
+function keys<V>(v: Trie<V>): IterableIterator<string>
+```
+
+Iterate every key in ascending order.
+
+### `values`
+
+```ts
+function values<V>(v: Trie<V>): IterableIterator<V>
+```
+
+Iterate every value in ascending key order.
+
+### `forEach`
+
+```ts
+function forEach<V>(v: Trie<V>, fn: (value: V, key: string) => void): void
+```
+
+Call `fn(value, key)` for each entry, in ascending key order.
+
+### `reduce`
+
+```ts
+function reduce<V, A>(v: Trie<V>, initial: A, fn: (acc: A, value: V, key: string) => A): A
+```
+
+Fold the entries into one value, in ascending key order.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+Trie.make(["a", 1], ["b", 2]).reduce(0, (sum, n) => sum + n); // 3
+```
+
+### `map`
+
+```ts
+function map<V, A>(v: Trie<V>, fn: (value: V, key: string) => A): Trie<A>
+```
+
+Return a trie with every value transformed. The keys stay the same.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+Trie.make(["a", 1], ["b", 2]).map(n => n * 10).toEntries(); // [["a", 10], ["b", 20]]
+```
+
+### `filter`
+
+```ts
+function filter<V, A extends V>(v: Trie<V>, fn: (value: V, key: string) => value is A): Trie<A>
+function filter<V>(v: Trie<V>, fn: (value: V, key: string) => boolean): Trie<V>
+```
+
+Return a trie with only the entries that pass the predicate. With a type guard, the result has
+the narrowed value type.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+const t = Trie.make(["draft/a", false], ["post/b", true]);
+Array.from(t.filter(published => published).keys()); // ["post/b"]
+```
+
+### `filterMap`
+
+```ts
+function filterMap<V, A, E>(v: Trie<V>, fn: (value: V, key: string) => Result<A, E>): Trie<A>
+```
+
+Run a fallible transform on every value. Keys whose result is `Ok` keep the new value; keys
+whose result is `Err` are dropped.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+import { Num } from "@d4ario0/stdx";
+
+const raw = Trie.make(["age", "42"], ["height", "tall"]);
+raw.filterMap(Num.parseInteger).toEntries(); // [["age", 42]]
+```
+
+### `compact`
+
+```ts
+function compact<V>(v: Trie<V>): Trie<Exclude<V, undefined>>
+```
+
+Return a trie without the keys whose value is `undefined`. `null`, `0`, `""` and `false` are kept.
+
+**Example**
+
+```ts twoslash
+import { Trie } from "@d4ario0/stdx";
+// ---cut---
+Trie.make(["a", undefined], ["b", null]).compact().toEntries(); // [["b", null]]
+```
+
+### `from`
+
+```ts
+function from<V>(items: Iterable<Entry<V>>): Trie<V>
+```
+
+Alias for `fromIterable`.
+
+## Classes
+
+### `Trie`
+
+```ts
+class Trie implements Iterable<[string, V]>
+new (node: Node<V>, size: number)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly size` | `number` | Number of keys. |
+| `isEmpty` | `(): boolean` | Whether the trie has no keys. |
+| `has` | `(key: string): boolean` | Whether the exact key is stored, even with the value `undefined`. See `has`. |
+| `get` | `(key: string): V \| undefined` | The value for the exact key, or `undefined`. See `get`. |
+| `longestPrefixOf` | `(input: string): [string, V] \| undefined` | The longest stored key that `input` starts with, as `[key, value]`. See `longestPrefixOf`. |
+| `insert` | `(key: string, value: V): Trie<V>` | Return a trie with the key set to `value`. See `insert`. |
+| `insertMany` | `(items: Iterable<Entry<V>>): Trie<V>` | Return a trie with all the pairs inserted, in order. See `insertMany`. |
+| `remove` | `(key: string): Trie<V>` | Return a trie without the exact key. Longer keys that start with it stay. See `remove`. |
+| `removeMany` | `(keys: Iterable<string>): Trie<V>` | Return a trie without any of the keys. See `removeMany`. |
+| `modify` | `(key: string, fn: (value: V) => V): Trie<V>` | Transform the value of an existing key. Missing keys are left alone. See `modify`. |
+| `entries` | `(): IterableIterator<[string, V]>` | Iterate `[key, value]` pairs in ascending key order. |
+| `keys` | `(): IterableIterator<string>` | Iterate keys in ascending order. |
+| `values` | `(): IterableIterator<V>` | Iterate values in ascending key order. |
+| `entriesWithPrefix` | `(prefix: string): IterableIterator<[string, V]>` | Iterate `[key, value]` pairs whose key starts with `prefix`. See `entriesWithPrefix`. |
+| `keysWithPrefix` | `(prefix: string): IterableIterator<string>` | Iterate keys that start with `prefix`. See `keysWithPrefix`. |
+| `valuesWithPrefix` | `(prefix: string): IterableIterator<V>` | Iterate values whose key starts with `prefix`. See `valuesWithPrefix`. |
+| `toEntriesWithPrefix` | `(prefix: string): [string, V][]` | Pairs whose key starts with `prefix`, as a new array. See `toEntriesWithPrefix`. |
+| `toEntries` | `(): [string, V][]` | All `[key, value]` pairs in key order, as a new array. |
+| `toArray` | `(): [string, V][]` | Same as `toEntries()`. |
+| `toMap` | `(): Map<string, V>` | Copy the entries into a new, mutable native `Map`, in key order. |
+| `forEach` | `(fn: (value: V, key: string) => void): void` | Visit each value and key in key order. See `forEach`. |
+| `reduce` | `<A>(initial: A, fn: (acc: A, value: V, key: string) => A): A` | Fold the entries into one value, in key order. See `reduce`. |
+| `map` | `<A>(fn: (value: V, key: string) => A): Trie<A>` | Transform every value, keeping the keys. See `map`. |
+| `filter` | `<A>(fn: (value: V, key: string) => value is A): Trie<A>; (fn: (value: V, key: string) => boolean): Trie<V>` | Keep the entries that pass the predicate. A type guard narrows the value type. See `filter`. |
+| `filterMap` | `<A, E>(fn: (value: V, key: string) => Result<A, E>): Trie<A>` | Keep the `Ok` values of a fallible transform, dropping keys that return `Err`. See `filterMap`. |
+| `compact` | `(): Trie<Exclude<V, undefined>>` | Drop the keys whose value is `undefined`. See `compact`. |
+
+An immutable trie. Create one with `make`, `from` or `empty`.
+
+Methods mirror the module functions of the same name, so `trie.insert("k", v)` is
+`Trie.insert(trie, "k", v)`. Iterating yields `[key, value]` pairs in ascending key order, and
+`size` is the number of keys. Use `toMap()` for a native `Map`.

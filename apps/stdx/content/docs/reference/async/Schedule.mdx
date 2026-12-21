@@ -1,0 +1,196 @@
+---
+title: "Schedule"
+description: "Retry operations that return a `Result` or a promise of one."
+---
+
+Retry operations that return a `Result` or a promise of one. The first attempt
+runs immediately. After each `Err`, the policy decides how long to wait in
+milliseconds or whether to return that error. An `Ok` always stops the loop.
+
+Use `recurs` for immediate retries, `fixed` for a constant delay, or
+`exponential` to increase the delay after each failure. Wrap a policy in
+`whileError` to retry only transient failures.
+
+## Import
+
+```ts
+import { Schedule } from "@d4ario0/stdx";
+// or from the subpath
+import * as Schedule from "@d4ario0/stdx/Async/Schedule";
+```
+
+## Example
+
+```ts twoslash
+import { Result, Schedule } from "@d4ario0/stdx";
+
+const policy = Schedule.whileError(
+  Schedule.exponential(100, { retries: 3, maxDelay: 250 }),
+  (error: string) => error === "busy",
+);
+let attempts = 0;
+const result = await Schedule.retry(policy, () =>
+  ++attempts < 3 ? Result.error("busy") : Result.ok("ready")
+);
+if (result.ok) console.log(result.value); // "ready" after waits of 100 ms and 200 ms
+```
+
+## Functions
+
+### `recurs`
+
+```ts
+function recurs(retries: number): Policy
+```
+
+Retry immediately up to the given number of times.
+
+**Returns** `InvalidPolicy` unless `retries` is a non-negative safe integer.
+
+### `fixed`
+
+```ts
+function fixed(delay: number, options: Options): Policy
+```
+
+Use the same delay in milliseconds before every retry.
+
+**Returns** `InvalidPolicy` for a negative or unsafe retry count, or a delay outside the finite range from zero to `Number.MAX_SAFE_INTEGER` milliseconds.
+
+### `exponential`
+
+```ts
+function exponential(delay: number, options: Options & { readonly factor?: number; readonly maxDelay?: number; }): Policy
+```
+
+The maximum caps every wait, including the first.
+
+**Returns** `InvalidPolicy` for invalid retry counts or delays, or a non-finite factor or one below 1. The factor defaults to 2.
+
+### `jitter`
+
+```ts
+function jitter<E>(input: Input<E>, random?: () => number): Policy<E>
+```
+
+Multiply each delay by a random fraction in `[0, 1)`. The policy returns `InvalidPolicy`
+if the sample is non-finite or out of range.
+
+### `whileError`
+
+```ts
+function whileError<E>(input: Input<E>, predicate: (error: E) => boolean): Policy<E>
+```
+
+Retry only while the latest error satisfies the predicate and the policy permits another attempt.
+
+### `retry`
+
+```ts
+function retry<R extends Outcome>(schedule: Input<NoInfer<R["$inferError"]>>, operation: () => R | Promise<R>, options?: RetryOptions<NoInfer<R["$inferError"]>>): AsyncResult<R["$inferValue"], R["$inferError"] | RetryError>
+```
+
+Run the operation once, then retry each `Err` until the policy stops.
+Return the first `Ok` or the last `Err`. A thrown exception or rejected promise
+from a callback rejects the retry promise with a `Panic`.
+
+Supply `sleep` to control positive waits. Zero delays skip `sleep`. Supply `onRetry` to see each
+failure that gets retried, which an `Ok` result otherwise hides.
+
+**Returns** `InvalidPolicy` for invalid settings or decisions, or the clock failure if waiting fails.
+An invalid initial policy prevents even the first attempt.
+
+**Example**
+
+```ts twoslash
+import { Result, Schedule } from "@d4ario0/stdx";
+
+const waits: number[] = [];
+const result = await Schedule.retry(
+  Schedule.fixed(50, { retries: 2 }),
+  () => Result.error("busy"),
+  { sleep: ms => { waits.push(ms); } },
+);
+// Three attempts return Err("busy"). waits is [50, 50].
+```
+
+## Classes
+
+### `InvalidPolicy`
+
+```ts
+class InvalidPolicy extends TaggedError("Schedule.InvalidPolicy")<{
+  field: "delay" | "retries" | "factor" | "maxDelay" | "random";
+  value: number;
+}>
+new (props: { field: "delay" | "retries" | "factor" | "maxDelay" | "random"; value: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Schedule.InvalidPolicy"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `field` | `"delay" \| "retries" \| "factor" \| "maxDelay" \| "random"` |  |
+| `value` | `number` |  |
+
+A retry setting, delay decision or random sample is out of range.
+
+## Interfaces
+
+### `Options`
+
+```ts
+interface Options
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly retries` | `number` | Excludes the initial attempt. |
+
+Settings for constructing a schedule.
+
+### `RetryOptions`
+
+```ts
+interface RetryOptions<E = unknown>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly clock?` | `Pick<Clock.Clock, "sleep"> \| undefined` |  |
+| `readonly sleep?` | `((milliseconds: number) => void \| Promise<void>) \| undefined` | A custom wait overrides the clock. |
+| `readonly onRetry?` | `((event: RetryEvent<E>) => void) \| undefined` | Called after a failure the policy will retry, before the wait: log it, count it, trace it. `retry` starts at 1 and `delay` is in milliseconds. Not called for the final failure. |
+
+Override how the retry loop waits between attempts.
+
+### `RetryEvent`
+
+```ts
+interface RetryEvent<E = unknown>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly retry` | `number` | The retry about to run, starting at 1. |
+| `readonly delay` | `number` | The wait before it, in milliseconds. |
+| `readonly error` | `E` | The failure being retried. |
+
+A failure that is about to be retried, passed to `RetryOptions.onRetry`.
+
+## Types
+
+### `RetryError`
+
+```ts
+type RetryError = InvalidPolicy | Clock.InvalidDuration | Clock.Interrupted;
+```
+
+A policy validation or clock failure, distinct from an operation error.
+
+### `Schedule`
+
+```ts
+type Schedule<E = unknown> = (retry: number, error: E) => number | undefined | Decision;
+```
+
+A retry number starts at 1. Returning undefined stops after the latest failure.

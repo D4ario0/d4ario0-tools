@@ -1,0 +1,182 @@
+---
+title: "BigInt"
+description: "Integer helpers for `bigint`: absolute value, greatest common divisor, least common multiple, powers of ten and division with an explicit rounding mode."
+---
+
+Integer helpers for `bigint`: absolute value, greatest common divisor, least common multiple,
+powers of ten and division with an explicit rounding mode. For `number`, see `Num`.
+Every operation is exact. A zero divisor or a negative exponent is a caller bug and throws `Panic`.
+
+`BigInt` shadows the global function. When you need both, import it under another name:
+`import { BigInt as BigInts } from "@d4ario0/stdx"`.
+
+## Import
+
+```ts
+import { BigInt } from "@d4ario0/stdx";
+// or from the subpath
+import * as BigInt from "@d4ario0/stdx/BigInt";
+```
+
+## Example
+
+```ts twoslash
+import { BigInt } from "@d4ario0/stdx";
+
+BigInt.gcd(-54n, 24n);              // 6n
+BigInt.divide(7n, 2n, "halfEven");  // 4n
+BigInt.divide(-7n, 2n, "floor");    // -4n
+```
+
+## Functions
+
+### `abs`
+
+```ts
+function abs(n: bigint): bigint
+```
+
+Absolute value. `Math.abs` does not accept `bigint`.
+
+| Parameter | Description |
+| --- | --- |
+| `n` | Any bigint. |
+
+**Returns** `n` without its sign.
+
+**Example**
+
+```ts twoslash
+import { BigInt } from "@d4ario0/stdx";
+// ---cut---
+BigInt.abs(-5n); // 5n
+```
+
+### `gcd`
+
+```ts
+function gcd(a: bigint, b: bigint): bigint
+```
+
+Greatest common divisor, by the Euclidean algorithm.
+
+| Parameter | Description |
+| --- | --- |
+| `a` | Any bigint. |
+| `b` | Any bigint. |
+
+**Returns** The non-negative greatest common divisor of `|a|` and `|b|`. `gcd(0n, 0n)` is `0n`.
+
+**Example**
+
+```ts twoslash
+import { BigInt } from "@d4ario0/stdx";
+// ---cut---
+BigInt.gcd(-54n, 24n); // 6n
+```
+
+### `lcm`
+
+```ts
+function lcm(a: bigint, b: bigint): bigint
+```
+
+Least common multiple.
+
+| Parameter | Description |
+| --- | --- |
+| `a` | Any bigint. |
+| `b` | Any bigint. |
+
+**Returns** The non-negative least common multiple of `|a|` and `|b|`, or `0n` if either is zero.
+
+**Example**
+
+```ts twoslash
+import { BigInt } from "@d4ario0/stdx";
+// ---cut---
+BigInt.lcm(6n, -8n); // 24n
+```
+
+### `pow10`
+
+```ts
+function pow10(exponent: number): bigint
+```
+
+Ten to a power, for scaling decimal coefficients.
+
+| Parameter | Description |
+| --- | --- |
+| `exponent` | A non-negative safe integer. |
+
+**Returns** `10n ** exponent`.
+
+**Throws** `Panic` when `exponent` is negative or not a safe integer.
+
+**Example**
+
+```ts twoslash
+import { BigInt } from "@d4ario0/stdx";
+// ---cut---
+BigInt.pow10(3); // 1000n
+```
+
+### `divide`
+
+```ts
+function divide(numerator: bigint, denominator: bigint, rounding: Rounding): bigint
+```
+
+Divide and round the exact quotient to an integer. The native `/` always rounds `"down"`.
+
+| Parameter | Description |
+| --- | --- |
+| `numerator` | Any bigint. |
+| `denominator` | Any nonzero bigint, of either sign. |
+| `rounding` | Which neighbour to pick when the quotient is not exact. See `Rounding`. |
+
+**Returns** The rounded quotient. Exact quotients are returned unchanged in every mode.
+
+**Throws** `Panic` when `denominator` is zero.
+
+**Example**
+
+```ts twoslash
+import { BigInt } from "@d4ario0/stdx";
+// ---cut---
+BigInt.divide(7n, 2n, "halfEven");   // 4n
+BigInt.divide(5n, 2n, "halfEven");   // 2n
+BigInt.divide(-5n, 2n, "halfCeil");  // -2n
+BigInt.divide(-7n, 2n, "floor");     // -4n
+```
+
+## Types
+
+### `Rounding`
+
+```ts
+type Rounding =
+  | "down"
+  | "up"
+  | "floor"
+  | "ceil"
+  | "halfUp"
+  | "halfDown"
+  | "halfEven"
+  | "halfCeil"
+  | "halfFloor";
+```
+
+How to pick an integer when a quotient is not exact. The `java.math.RoundingMode` names, plus
+`halfCeil` and `halfFloor`.
+
+- `down`: toward zero, like the native `/`.
+- `up`: away from zero.
+- `floor`: toward negative infinity.
+- `ceil`: toward positive infinity.
+- `halfUp`: to the nearest integer, ties away from zero.
+- `halfDown`: to the nearest integer, ties toward zero.
+- `halfEven`: to the nearest integer, ties to the even neighbour (banker's rounding).
+- `halfCeil`: to the nearest integer, ties toward positive infinity.
+- `halfFloor`: to the nearest integer, ties toward negative infinity.

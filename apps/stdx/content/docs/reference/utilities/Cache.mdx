@@ -1,0 +1,138 @@
+---
+title: "Cache"
+description: "Store values in a bounded least-recently-used cache."
+---
+
+Store values in a bounded least-recently-used cache. Entries can expire after a
+configured TTL, and concurrent requests for the same key can share a loader.
+A custom clock that throws causes a `Panic` when read.
+
+## Import
+
+```ts
+import { Cache } from "@d4ario0/stdx";
+// or from the subpath
+import * as Cache from "@d4ario0/stdx/Cache";
+```
+
+## Example
+
+```ts twoslash
+import { Cache } from "@d4ario0/stdx";
+
+const cache = Cache.make<string, number>({ capacity: 100, ttl: 60_000 }).getOrThrow();
+Cache.set(cache, "answer", 42);
+Cache.get(cache, "answer"); // 42
+```
+
+## Functions
+
+### `make`
+
+```ts
+function make<K, V, E = never>(options: Options): Result<Cache<K, V, E>, InvalidConfig>
+```
+
+Validate capacity and lifetime before allocating state.
+
+**Returns** `InvalidConfig` unless capacity is a non-negative safe integer and any TTL is finite and non-negative.
+
+### `get`
+
+```ts
+function get<K, V, E>(cache: Cache<K, V, E>, key: K): V | undefined
+```
+
+Read a value and mark it as most recently used. Returns undefined on a miss.
+
+### `set`
+
+```ts
+function set<K, V, E>(cache: Cache<K, V, E>, key: K, value: V): void
+```
+
+Store a value, replacing any pending load and evicting the least recently used entry if full.
+
+### `invalidate`
+
+```ts
+function invalidate<K, V, E>(cache: Cache<K, V, E>, key: K): boolean
+```
+
+Remove a key and prevent any in-flight load from storing its result.
+
+### `clear`
+
+```ts
+function clear<K, V, E>(cache: Cache<K, V, E>): void
+```
+
+Remove all entries and prevent in-flight loads from repopulating the cache.
+
+### `size`
+
+```ts
+function size<K, V, E>(cache: Cache<K, V, E>): number
+```
+
+Count live entries, removing expired entries first.
+
+### `getOrLoad`
+
+```ts
+function getOrLoad<K, V, E>(cache: Cache<K, V, E>, key: K, load: (key: K) => Result<V, E> | Promise<Result<V, E>>): AsyncResult<V, E>
+```
+
+Return a cached value or share a same-key load. Failed results are never cached.
+
+**Returns** The cached value or loader outcome. A thrown or rejected loader rejects all shared waits with `Panic`.
+
+## Classes
+
+### `InvalidConfig`
+
+```ts
+class InvalidConfig extends TaggedError("Cache.InvalidConfig")<{
+  field: "capacity" | "ttl";
+  value: number;
+}>
+new (props: { field: "capacity" | "ttl"; value: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Cache.InvalidConfig"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `field` | `"capacity" \| "ttl"` |  |
+| `value` | `number` |  |
+
+The capacity or time to live is invalid.
+
+## Interfaces
+
+### `Options`
+
+```ts
+interface Options
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly capacity` | `number` |  |
+| `readonly ttl?` | `number \| undefined` |  |
+| `readonly clock?` | `Pick<Clock.Clock, "monotonic"> \| (() => number) \| undefined` |  |
+
+Cache configuration. TTL is measured in milliseconds from insertion.
+
+### `Cache`
+
+```ts
+interface Cache<K, V, E = never>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly capacity` | `number` |  |
+| `readonly ttl?` | `number \| undefined` |  |
+
+A bounded store with optional expiration and shared loads per key.

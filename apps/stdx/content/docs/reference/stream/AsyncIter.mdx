@@ -1,0 +1,511 @@
+---
+title: "AsyncIter"
+description: "Transform, combine and collect synchronous or asynchronous sources, including readable streams."
+---
+
+Transform, combine and collect synchronous or asynchronous sources, including readable streams.
+Generators pull on demand. Ending iteration early closes upstream iterators. Callback exceptions
+and rejections become `Panic`; errors from the source propagate unchanged.
+
+`collectResult` stops at the first `Err`; `partitionResult` collects all failures
+and `filterMap` skips failed items.
+
+## Import
+
+```ts
+import { AsyncIter } from "@d4ario0/stdx";
+// or from the subpath
+import * as AsyncIter from "@d4ario0/stdx/Stream/AsyncIter";
+```
+
+## Example
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+
+const doubled = AsyncIter.map([1, 2, 3], async n => n * 2);
+await AsyncIter.collect(doubled); // [2, 4, 6]
+```
+
+## Functions
+
+### `map`
+
+```ts
+function map<T, U>(v: Source<T>, f: (t: T, index: number) => U | Promise<U>): AsyncGenerator<U, void, undefined>
+```
+
+Transform each item. The callback may be async; items are processed one at a time, in order.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `f` | Receives the item and its index. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collect(AsyncIter.map([1, 2, 3], async n => n * 2)); // [2, 4, 6]
+```
+
+### `filter`
+
+```ts
+function filter<T>(v: Source<T>, p: (t: T, index: number) => boolean | Promise<boolean>): AsyncGenerator<T, void, undefined>
+```
+
+Keep the items for which the predicate is true. The predicate may be async.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `p` | Receives the item and its index. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collect(AsyncIter.filter([1, 2, 3, 4], n => n % 2 === 0)); // [2, 4]
+```
+
+### `filterMap`
+
+```ts
+function filterMap<T, U, E>(v: Source<T>, f: (item: T, index: number) => Result<U, E> | Promise<Result<U, E>>): AsyncGenerator<U, void, undefined>
+```
+
+Lazily transform plain items and yield only successful values. Each callback
+`Err` skips one item. The index counts all inputs, including skipped items.
+
+**Example**
+
+```ts twoslash
+import { Num, AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collect(AsyncIter.filterMap(["2", "bad", "3"], Num.parseInteger)); // [2, 3]
+```
+
+### `tap`
+
+```ts
+function tap<T>(v: Source<T>, f: (t: T, index: number) => void | Promise<void>): AsyncGenerator<T, void, undefined>
+```
+
+Run a side effect on each item, passing it through unchanged. The effect may be async and is
+awaited before the item is yielded.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `f` | Receives the item and its index. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+const seen = await AsyncIter.collect(AsyncIter.tap([1, 2], n => console.log("saw", n))); // logs, then [1, 2]
+```
+
+### `take`
+
+```ts
+function take<T>(v: Source<T>, n: number): AsyncGenerator<T, void, undefined>
+```
+
+The first `n` items, then stop and close the source. Never pulls an `n + 1`th item, and
+`n <= 0` does not touch the source at all.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `n` | How many items to take. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+async function* counter() { for (let i = 0; ; i++) yield i; }
+await AsyncIter.collect(AsyncIter.take(counter(), 3)); // [0, 1, 2], and the source is closed
+```
+
+### `drop`
+
+```ts
+function drop<T>(v: Source<T>, n: number): AsyncGenerator<T, void, undefined>
+```
+
+Skip the first `n` items, then yield the rest.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `n` | How many items to skip. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collect(AsyncIter.drop([1, 2, 3, 4], 2)); // [3, 4]
+```
+
+### `flatMap`
+
+```ts
+function flatMap<T, U>(v: Source<T>, f: (t: T, index: number) => Source<U>): AsyncGenerator<U, void, undefined>
+```
+
+Map each item to a source and yield its items in turn.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `f` | Returns a sync or async iterable for each item. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collect(AsyncIter.flatMap(["a b", "c"], s => s.split(" "))); // ["a", "b", "c"]
+```
+
+### `scan`
+
+```ts
+function scan<T, A>(v: Source<T>, init: A, f: (acc: A, t: T) => A | Promise<A>): AsyncGenerator<A, void, undefined>
+```
+
+Running accumulation: yields the accumulator after each item (a `reduce` that shows its steps).
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `init` | The starting accumulator (not yielded). |
+| `f` | Combines the accumulator and the next item; may be async. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collect(AsyncIter.scan([1, 2, 3], 0, (a, n) => a + n)); // [1, 3, 6]
+```
+
+### `chunk`
+
+```ts
+function chunk<T>(v: Source<T>, n: number): Result.Error<InvalidChunkSize> | Result.Ok<AsyncGenerator<T[], void, undefined>>
+```
+
+Group items into arrays of `n`; the last group may be shorter.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `n` | Group size, a positive integer. Invalid sizes return an error before iteration. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collect(AsyncIter.chunk([1, 2, 3, 4, 5], 2).getOrThrow()); // [[1, 2], [3, 4], [5]]
+```
+
+### `chunkValues`
+
+```ts
+function chunkValues<T>(v: Source<T>, n: number): Result.Error<InvalidChunkSize> | Result.Ok<AsyncGenerator<T[], void, undefined>>
+```
+
+Batch plain values. Alias of `chunk`.
+
+### `concat`
+
+```ts
+function concat<T>(...sources: Source<T>[]): AsyncGenerator<T, void, undefined>
+```
+
+Each source in turn: the next is opened only when the previous is exhausted.
+
+| Parameter | Description |
+| --- | --- |
+| `sources` | The sources, in order. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collect(AsyncIter.concat([1, 2], [3])); // [1, 2, 3]
+```
+
+### `merge`
+
+```ts
+function merge<T>(...sources: Source<T>[]): AsyncGenerator<T, void, undefined>
+```
+
+Interleave sources in the order items arrive. Each source has at most one read in flight, so
+memory is bounded by the number of sources. An error from any source ends the merge, and the
+others are closed.
+
+| Parameter | Description |
+| --- | --- |
+| `sources` | The sources to read concurrently. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+async function* ticks(label: string, ms: number) {
+  for (let i = 0; i < 2; i++) yield await new Promise<string>(done => setTimeout(done, ms, label + i));
+}
+for await (const tick of AsyncIter.merge(ticks("slow", 20), ticks("fast", 5))) console.log(tick); // fast0, fast1, slow0, slow1
+```
+
+### `collect`
+
+```ts
+function collect<T>(v: Source<T>): Promise<T[]>
+```
+
+Read the whole source into an array.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+function first100<T>(stream: AsyncIterable<T>) {
+  return AsyncIter.collect(AsyncIter.take(stream, 100)); // Promise<T[]>
+}
+```
+
+### `reduce`
+
+```ts
+function reduce<T, A>(v: Source<T>, init: A, f: (acc: A, t: T) => A | Promise<A>): Promise<A>
+```
+
+Fold the whole source into one value.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+| `init` | The starting accumulator. |
+| `f` | Combines the accumulator and the next item; may be async. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.reduce([1, 2, 3], 0, (sum, n) => sum + n); // 6
+```
+
+### `ok`
+
+```ts
+function ok<T>(v: Source<T>): AsyncGenerator<Result<T, never>, void, undefined>
+```
+
+Lift plain items into an infallible stream of `Ok`, to feed the Result-aware functions.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The source. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collectResult(AsyncIter.ok([1, 2])); // Ok([1, 2])
+```
+
+### `collectResult`
+
+```ts
+function collectResult<T, E>(v: Source<Result<T, E>>): AsyncResult<T[], E>
+```
+
+Collect every `Ok` into an array, or return the first `Err` and close the source.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream. |
+
+**Returns** `Ok` with all values, or the first `Err`.
+
+**Example**
+
+```ts twoslash
+import { AsyncIter, TextStream } from "@d4ario0/stdx";
+// ---cut---
+function readLines(chunks: AsyncIterable<Uint8Array>) {
+  return AsyncIter.collectResult(TextStream.lines(TextStream.decode(chunks))); // Ok(lines) or the first DecodeError
+}
+```
+
+### `partitionResult`
+
+```ts
+function partitionResult<T, E>(v: Source<Result<T, E>>): Promise<[T[], E[]]>
+```
+
+Split into `[oks, errors]` in input order, draining the whole source: an `Err` does not stop
+it. For streams whose errors are per item, not terminal.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A stream of Results. |
+
+**Example**
+
+```ts twoslash
+import { Num, AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+const [values, errors] = await AsyncIter.partitionResult(["1", "x", "3"].map(Num.parseInteger));
+// values: [1, 3], errors: one ParseError. Every row is read; failures do not stop the stream.
+```
+
+### `mapOk`
+
+```ts
+function mapOk<T, U, E>(v: Source<Result<T, E>>, f: (t: T) => U | Promise<U>): AsyncGenerator<Result<U, E>, void, undefined>
+```
+
+Transform each `Ok`; the callback may be async. The first `Err` is passed through and ends the stream.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream. |
+| `f` | Maps a success value. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+const doubled = AsyncIter.mapOk(AsyncIter.ok([1, 2]), async n => n * 2);
+await AsyncIter.collectResult(doubled); // Ok([2, 4])
+```
+
+### `mapError`
+
+```ts
+function mapError<T, E, E2>(v: Source<Result<T, E>>, f: (e: E) => E2): AsyncGenerator<Result<T, E2>, void, undefined>
+```
+
+Transform the error of the `Err` that ends the stream; successes pass through untouched.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream. |
+| `f` | Maps the error. |
+
+**Example**
+
+```ts twoslash
+import { AsyncIter, TextStream } from "@d4ario0/stdx";
+// ---cut---
+function decodeUpload(chunks: AsyncIterable<Uint8Array>) {
+  return AsyncIter.mapError(TextStream.decode(chunks), e => new Error("bad upload", { cause: e }));
+}
+```
+
+### `andThen`
+
+```ts
+function andThen<T, U, E, E2>(v: Source<Result<T, E>>, f: (t: T) => Result<U, E2> | Promise<Result<U, E2>>): AsyncGenerator<Result<U, E | E2>, void, undefined>
+```
+
+Chain an async fallible step onto each `Ok`. The first `Err`, from the source or from `f`,
+ends the stream.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream. |
+| `f` | Returns a `Result` (or a promise of one) for each success value. |
+
+**Example**
+
+```ts twoslash
+import { Num, AsyncIter, TextStream } from "@d4ario0/stdx";
+// ---cut---
+function parseCounts(chunks: AsyncIterable<Uint8Array>) {
+  const parsed = AsyncIter.andThen(TextStream.lines(TextStream.decode(chunks)), Num.parseInteger);
+  return AsyncIter.collectResult(parsed); // Ok(numbers) or the first line that is not an integer
+}
+```
+
+### `uniqueBy`
+
+```ts
+function uniqueBy<T, K>(v: Source<T>, key: (item: T, index: number) => K | Promise<K>): AsyncGenerator<T>
+```
+
+Yield the first item for each key and skip later items with the same key. Remembers one key per distinct value, so memory grows with the number of distinct keys.
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collect(AsyncIter.uniqueBy([{ id: 1 }, { id: 2 }, { id: 1 }], x => x.id)); // [{ id: 1 }, { id: 2 }]
+```
+
+### `zipWith`
+
+```ts
+function zipWith<T, U, R>(v: Source<T>, other: Source<U>, f: (a: T, b: U, index: number) => R | Promise<R>): AsyncGenerator<R>
+```
+
+Pair items from two sources until either ends. The left source is read first, so it can be read one item further than the right.
+
+**Example**
+
+```ts twoslash
+import { AsyncIter } from "@d4ario0/stdx";
+// ---cut---
+await AsyncIter.collect(AsyncIter.zipWith([1, 2, 3], ["a", "b"], (n, s) => s + n)); // ["a1", "b2"]
+```
+
+## Classes
+
+### `InvalidChunkSize`
+
+```ts
+class InvalidChunkSize extends TaggedError("Stream.InvalidChunkSize")<{ size: number }>
+new (props: { size: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Stream.InvalidChunkSize"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `size` | `number` |  |
+
+The requested batch size is not a positive safe integer.
+
+## Types
+
+### `Source`
+
+```ts
+type Source<T> = AsyncIterable<T> | Iterable<T>;
+```
+
+Anything `for await` accepts: an async iterable (including `ReadableStream`) or a sync iterable.

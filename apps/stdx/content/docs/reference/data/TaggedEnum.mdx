@@ -1,0 +1,95 @@
+---
+title: "TaggedEnum"
+description: "Declare a tagged union once and get a constructor per variant, a type guard and exhaustive matching."
+---
+
+Declare a tagged union once and get a constructor per variant, a type guard and exhaustive
+matching. Variants are frozen plain records, so `Equals.equals` and `Hash.hash` compare them
+structurally.
+
+## Import
+
+```ts
+import { Data } from "@d4ario0/stdx"; // used as Data.TaggedEnum
+// or from the folder subpath
+import { TaggedEnum } from "@d4ario0/stdx/Data";
+```
+
+## Example
+
+```ts twoslash
+import { Data } from "@d4ario0/stdx";
+
+type Shape = Data.TaggedEnum<{
+  Circle: { radius: number };
+  Square: { side: number };
+  Empty: {};
+}>;
+const Shape = Data.taggedEnum<Shape>();
+
+const area = Shape.$match({
+  Circle: ({ radius }) => Math.PI * radius ** 2,
+  Square: ({ side }) => side ** 2,
+  Empty: () => 0,
+});
+area(Shape.Square({ side: 3 })); // 9
+Shape.$is("Empty")(Shape.Empty()); // true
+```
+
+## Functions
+
+### `taggedEnum`
+
+```ts
+function taggedEnum<E extends AnyEnum>(): Constructors<E>
+```
+
+Create constructors for a `TaggedEnum`. Constructors are created on first access, so
+there is no runtime list of variants to keep in sync with the type.
+
+**Throws** The returned constructors throw `TypeError` if the fields include `_tag`.
+
+## Types
+
+### `TaggedEnum`
+
+```ts
+type TaggedEnum<A extends Record<string, Record<string, unknown>> & UntaggedChildren<A>> = {
+  readonly [K in keyof A & string]: Simplify<{ readonly _tag: K } & { readonly [P in keyof A[K]]: A[K][P] }>;
+}[keyof A & string];
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly _tag` | `({ readonly _tag: keyof A & string; } & { readonly [P in keyof A[keyof A & string]]: A[keyof A & string][P]; })["_tag"]` |  |
+
+Build a union of readonly `{ _tag, ...fields }` records from a map of variant names to fields.
+A variant's fields must not include `_tag`.
+
+### `Constructors`
+
+```ts
+type Constructors<E extends AnyEnum> = {
+  readonly [K in E["_tag"]]: (...args: Args<Fields<E, K>>) => Variant<E, K>;
+} & {
+  /** Build a type guard for one variant. */
+  readonly $is: <K extends E["_tag"]>(tag: K) => (value: unknown) => value is Variant<E, K>;
+  /**
+   * Dispatch to the handler for a value's tag. Pass the value first to match now, or only the
+   * handlers to get a reusable function. Every variant needs a handler.
+   *
+   * @throws `Panic` if a handler throws.
+   */
+  readonly $match: {
+    <H extends Handlers<E>>(value: E, handlers: H): Output<H>;
+    <H extends Handlers<E>>(handlers: H): (value: E) => Output<H>;
+  };
+};
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly $is` | `<K extends E["_tag"]>(tag: K): (value: unknown) => value is Variant<E, K>` | Build a type guard for one variant. |
+| `readonly $match` | `<H extends Handlers<E>>(value: E, handlers: H): Output<H>; <H extends Handlers<E>>(handlers: H): (value: E) => Output<H>` | Dispatch to the handler for a value's tag. Pass the value first to match now, or only the handlers to get a reusable function. Every variant needs a handler. |
+
+Constructors for every variant of `E`, plus `$is` and `$match`.

@@ -1,0 +1,98 @@
+---
+title: "KeyWrap"
+description: "Wrap a key so it can be stored or sent: AES-KW with a symmetric wrapping key, or RSA-OAEP with SHA-256 and a key pair (wrap with the public key, unwrap with the private key)."
+---
+
+Wrap a key so it can be stored or sent: AES-KW with a symmetric wrapping key, or RSA-OAEP with SHA-256
+and a key pair (wrap with the public key, unwrap with the private key). The key being wrapped must be
+extractable. The wrapping key can stay non-extractable, which is the point: the secret never leaves the
+runtime unprotected.
+
+The default format is `raw`, which suits symmetric keys. Use `pkcs8` or `jwk` for private keys. Both sides
+must agree on the format and, when unwrapping, state the algorithm and usages the key should get.
+Unwrapped keys are non-extractable by default. A failed unwrap is `UnwrapFailed`.
+
+## Import
+
+```ts
+import { Crypto } from "@d4ario0/stdx"; // used as Crypto.KeyWrap
+// or from the folder subpath
+import { KeyWrap } from "@d4ario0/stdx/Crypto";
+```
+
+## Example
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+import { Aead, KeyWrap } from "@d4ario0/stdx/Crypto";
+
+const result = await Result.gen(async function* () {
+  const wrapping = yield* KeyWrap.generateKey();
+  const key = yield* Aead.generateKey({ extractable: true });
+  const bytes = yield* KeyWrap.wrap(key, wrapping);
+  return KeyWrap.unwrap(bytes, wrapping, { algorithm: "AES-GCM", usages: ["decrypt"] });
+});
+if (!result.ok) console.warn(result.error.reason._tag);
+```
+
+## Functions
+
+### `generateKey`
+
+```ts
+function generateKey(options?: KeyOptions & { length?: AesSize; }): AsyncResult<CryptoKey, CryptoError>
+```
+
+Generate a symmetric AES-KW key, defaulting to 256 bits.
+
+**Returns** A key or a `CryptoError` if the provider is unavailable or rejects the parameters.
+
+### `generateKeyPair`
+
+```ts
+function generateKeyPair(options?: KeyOptions): Result.Error<CryptoError> | AsyncResult<CryptoKeyPair, CryptoError>
+```
+
+Generate an RSA-OAEP key pair for wrapping with the public key and unwrapping with the private key.
+
+**Returns** A key pair or a `CryptoError` if the provider is unavailable or rejects the parameters.
+
+### `wrap`
+
+```ts
+function wrap(key: CryptoKey, wrappingKey: CryptoKey, format?: WrapFormat, provider?: Crypto): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Wrap an extractable key. The default raw format suits symmetric keys.
+
+**Returns** Wrapped bytes or a `CryptoError` for incompatible keys, a non-extractable input or an unsupported format.
+
+### `unwrap`
+
+```ts
+function unwrap(bytes: Uint8Array, wrappingKey: CryptoKey, options: ImportOptions & { format?: WrapFormat; }): AsyncResult<CryptoKey, CryptoError>
+```
+
+Unwrap directly into a CryptoKey with the specified algorithm and usages.
+
+**Returns** The restored key or a `CryptoError` if the bytes cannot be unwrapped or imported with these settings.
+
+## Types
+
+### `WrapFormat`
+
+```ts
+type WrapFormat = Exclude<Format, "pem">;
+```
+
+Resolves to:
+
+```ts
+type WrapFormat =
+  | "pkcs8"
+  | "spki"
+  | "jwk"
+  | "raw";
+```
+
+Formats accepted by Web Crypto wrapping operations.

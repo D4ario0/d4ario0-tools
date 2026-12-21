@@ -1,0 +1,186 @@
+---
+title: "Cookies"
+description: "Read request cookies and write response cookies through a `CookieJar`."
+---
+
+Read request cookies and write response cookies through a `CookieJar`. Use
+`CookieJar.fromRequest` in plain `Request` and `Response` code, or
+`CookieJar.make` to wrap a framework's own cookie API. A jar reads incoming cookies
+and records changes. `RequestCookieJar.applyTo` validates every change and appends one
+`Set-Cookie` header per cookie.
+
+## Import
+
+```ts
+import { Cookies } from "@d4ario0/stdx";
+// or from the subpath
+import * as Cookies from "@d4ario0/stdx/Http/Cookies";
+```
+
+## Example
+
+```ts twoslash
+import { Cookies } from "@d4ario0/stdx";
+
+const request = new Request("https://example.org", { headers: { cookie: "theme=dark" } });
+const jar = Cookies.CookieJar.fromRequest(request);
+jar.get("theme"); // "dark"
+jar.set("theme", "light", { path: "/", maxAge: 3600 });
+const headers = new Headers();
+jar.applyTo(headers); // Ok(undefined)
+headers.getSetCookie(); // ["theme=light; Max-Age=3600; Path=/"]
+```
+
+## Functions
+
+### `isCookiesError`
+
+```ts
+function isCookiesError(value: unknown): value is CookiesError
+```
+
+Check whether an unknown value is an instance of `CookiesError`.
+
+**Example**
+
+```ts twoslash
+import { Cookies } from "@d4ario0/stdx";
+// ---cut---
+const error = Cookies.CookiesError.fromReason("InvalidCookieName");
+Cookies.isCookiesError(error); // true
+```
+
+## Classes
+
+### `CookiesErrorReason`
+
+```ts
+class CookiesErrorReason extends Error
+new (options: { _tag: CookiesErrorReason["_tag"]; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"InvalidCookieName" \| "InvalidCookieValue" \| "InvalidCookieDomain" \| "InvalidCookiePath" \| "CookieInfinityMaxAge" \| "InvalidCookieMaxAge" \| "InvalidCookieExpires" \| "InvalidCookieSameSite"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly _tag` | `"InvalidCookieName" \| "InvalidCookieValue" \| "InvalidCookieDomain" \| "InvalidCookiePath" \| "CookieInfinityMaxAge" \| "InvalidCookieMaxAge" \| "InvalidCookieExpires" \| "InvalidCookieSameSite"` |  |
+
+The validation failure carried by `CookiesError`. A malformed Unicode value
+preserves the original `URIError` in `cause`.
+
+- `InvalidCookieName` or `InvalidCookieValue` identifies a bad name or encoding failure.
+- `InvalidCookieDomain`, `InvalidCookiePath`, `InvalidCookieExpires` and `InvalidCookieSameSite` identify invalid attributes.
+- `CookieInfinityMaxAge` covers either infinity. Other values that fail the safe integer check produce `InvalidCookieMaxAge`.
+
+### `CookiesError`
+
+```ts
+class CookiesError extends TaggedError("CookiesError")<{
+  readonly reason: CookiesErrorReason;
+  message: string;
+}>
+new (props: { readonly reason: CookiesErrorReason; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"CookiesError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `readonly reason` | `CookiesErrorReason` |  |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `fromReason` | `(tag: CookiesErrorReason["_tag"], cause?: unknown): CookiesError` | Create a validation error with an optional underlying cause. |
+
+Returned by `RequestCookieJar.applyTo` when a `Set-Cookie` header cannot be written.
+Use `reason._tag` to distinguish failures.
+
+**Example**
+
+```ts twoslash
+import { Cookies } from "@d4ario0/stdx";
+// ---cut---
+const jar = Cookies.CookieJar.fromHeader(null);
+jar.set("theme", "dark", { path: "account" });
+const result = jar.applyTo(new Headers());
+if (!result.ok) {
+  result.error._tag;        // "CookiesError"
+  result.error.reason._tag; // "InvalidCookiePath"
+}
+```
+
+## Interfaces
+
+### `Options`
+
+```ts
+interface Options
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `maxAge?` | `number \| undefined` | Lifetime in seconds. Must be a safe integer. Zero expires the cookie immediately. |
+| `domain?` | `string \| undefined` | Host scope, such as `"example.org"`. Omit for a host-only cookie. |
+| `path?` | `string \| undefined` | Request path prefix. Use `"/"` for the whole site. Semicolons are invalid. |
+| `expires?` | `Date \| undefined` | Absolute expiration time, written in UTC. Use a valid `Date`. |
+| `httpOnly?` | `boolean \| undefined` | Include `HttpOnly` to keep the cookie out of client-side JavaScript. |
+| `secure?` | `boolean \| undefined` | Include `Secure` for HTTPS requests. |
+| `sameSite?` | `"strict" \| "lax" \| "none" \| undefined` | Cross-site policy. Pair `"none"` with `secure: true`. |
+| `partitioned?` | `boolean \| undefined` | Request partitioned storage. Pair with `secure: true`. |
+
+Attributes accepted by `RequestCookieJar.set` and `RequestCookieJar.delete`. Only
+supplied attributes appear in the header. `applyTo` validates individual fields and leaves
+browser acceptance rules to the caller.
+
+### `CookieSetOptions`
+
+```ts
+interface CookieSetOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly path` | `string` |  |
+| `readonly maxAge` | `number` | Seconds until expiry. |
+| `readonly httpOnly` | `boolean` |  |
+| `readonly secure` | `boolean` |  |
+| `readonly sameSite` | `"strict" \| "lax" \| "none"` |  |
+
+Cookie attributes passed to the framework when writing a cookie.
+
+### `CookieJar`
+
+```ts
+interface CookieJar
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `get` | `(name: string): string \| undefined` |  |
+| `set` | `(name: string, value: string, options: CookieSetOptions): void` |  |
+| `delete` | `(name: string, options: { readonly path: string; }): void` |  |
+
+The cookies of one framework request. Reads access incoming cookies and
+writes update the outgoing response. Pass a compatible framework object
+directly or bind these operations to the current request.
+Build a jar. Use `CookieJar.fromRequest` or `CookieJar.fromHeader` for plain
+`Request` and `Response` code, and `CookieJar.make` to adapt a framework's cookies.
+
+### `RequestCookieJar`
+
+```ts
+interface RequestCookieJar
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `set` | `(name: string, value: string, options?: Options): void` | Record a cookie to write. The last call for a name wins. `value` is percent-encoded once. |
+| `delete` | `(name: string, options?: Omit<Options, "maxAge" \| "expires">): void` | Record an expiring cookie. Match the original path and domain, and omit the domain for a host-only cookie. |
+| `getAll` | `(): Record<string, string>` | Every readable cookie as a prototype-free record. |
+| `applyTo` | `(headers: Headers): Result<void, CookiesError>` | Validate the changes made since the last call and append one `Set-Cookie` header per cookie. Nothing is appended when any change is invalid. |
+| `get` | `(name: string): string \| undefined` |  |
+
+A jar over a plain request. Reads see this jar's own changes, so `get` after `set` returns the new
+value and `get` after `delete` returns `undefined`. Nothing is validated until `applyTo`.

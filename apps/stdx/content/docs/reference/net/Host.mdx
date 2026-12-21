@@ -1,0 +1,185 @@
+---
+title: "Host"
+description: "Parse and format host names and `host:port` endpoints as plain data."
+---
+
+Parse and format host names and `host:port` endpoints as plain data.
+A `Host` is an IP address or a normalized `DomainName`; a `HostPort` adds a port.
+
+Domain names are lowercased and checked against RFC 1123 label rules, with underscores allowed
+for service labels such as `_dmarc`. A single trailing dot (fully qualified) is kept. Names whose
+last label is all digits are rejected, because they read as malformed IPv4.
+
+## Import
+
+```ts
+import { Host } from "@d4ario0/stdx";
+// or from the subpath
+import * as Host from "@d4ario0/stdx/Net/Host";
+```
+
+## Example
+
+```ts twoslash
+import { Host } from "@d4ario0/stdx";
+
+Host.parseHostPort("[2001:db8::1]:443").map(Host.formatHostPort); // Ok("[2001:db8::1]:443")
+Host.parseHostPort("Example.COM:8080").map(Host.formatHostPort);  // Ok("example.com:8080")
+```
+
+## Functions
+
+### `parseDomain`
+
+```ts
+function parseDomain(text: string): Result<DomainName, NetError>
+```
+
+Validate and normalize a domain name.
+
+**Returns** The lowercased name, or `InvalidHost` for an empty label, a label over 63 characters,
+a name over 253 characters (without the trailing dot), characters outside `a-z 0-9 - _`,
+a label that starts or ends with `-`, or an all-numeric last label. Non-ASCII names are
+rejected: convert to punycode first.
+
+**Example**
+
+```ts twoslash
+import { Host } from "@d4ario0/stdx";
+// ---cut---
+Host.parseDomain("Mail.Example.COM."); // Ok("mail.example.com.")
+Host.parseDomain("a..b");              // Error InvalidHost
+```
+
+### `toFullyQualified`
+
+```ts
+function toFullyQualified(name: DomainName): DomainName
+```
+
+Append the root dot if missing.
+
+### `toRelative`
+
+```ts
+function toRelative(name: DomainName): DomainName
+```
+
+Remove a trailing root dot.
+
+### `parseHost`
+
+```ts
+function parseHost(text: string): Result<Host, NetError>
+```
+
+Parse a host: an IP address, a bracketed IPv6 address (`[::1]`) or a domain name.
+Anything that is not an IP address must pass `parseDomain`.
+
+**Returns** The host, or `InvalidHost`.
+
+**Example**
+
+```ts twoslash
+import { Host } from "@d4ario0/stdx";
+// ---cut---
+Host.parseHost("10.0.0.1");   // Ok({ kind: "ip", ... })
+Host.parseHost("[::1]");      // Ok({ kind: "ip", ... })
+Host.parseHost("example.com"); // Ok({ kind: "domain", name: "example.com" })
+```
+
+### `formatHost`
+
+```ts
+function formatHost(host: Host): string
+```
+
+Write a host. IPv6 addresses are not bracketed; `formatHostPort` adds brackets.
+
+### `parsePort`
+
+```ts
+function parsePort(text: string): Result<number, NetError>
+```
+
+Parse a port from decimal text without leading zeros.
+
+**Returns** The port, or `InvalidPort` outside 0 to 65535.
+
+### `hostPort`
+
+```ts
+function hostPort(host: Host, port: number): Result<HostPort, NetError>
+```
+
+Pair a host with a port.
+
+**Returns** The endpoint, or `InvalidPort` if `port` is not an integer from 0 to 65535.
+
+### `parseHostPort`
+
+```ts
+function parseHostPort(text: string): Result<HostPort, NetError>
+```
+
+Parse `host:port`. IPv6 hosts need brackets: `[::1]:80`. The port is required.
+
+**Returns** The endpoint, `InvalidHost` for a bad host or missing port separator, or `InvalidPort`.
+
+**Example**
+
+```ts twoslash
+import { Host } from "@d4ario0/stdx";
+// ---cut---
+Host.parseHostPort("example.com:80"); // Ok
+Host.parseHostPort("::1:80");         // Error InvalidHost: bracket IPv6 hosts
+Host.parseHostPort("example.com");    // Error InvalidHost: missing port
+```
+
+### `formatHostPort`
+
+```ts
+function formatHostPort(value: HostPort): string
+```
+
+Write `host:port`, bracketing IPv6 addresses.
+
+## Interfaces
+
+### `HostPort`
+
+```ts
+interface HostPort
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly host` | `Host` |  |
+| `readonly port` | `number` |  |
+
+A host and a port from 0 to 65535.
+
+## Types
+
+### `DomainName`
+
+```ts
+type DomainName = string & { readonly [domainBrand]: true };
+```
+
+A lowercase domain name that passed `parseDomain`. Compare with `===`.
+
+### `Host`
+
+```ts
+type Host =
+  | { readonly kind: "ip"; readonly address: Ip.Address }
+  | { readonly kind: "domain"; readonly name: DomainName };
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly kind` | `"ip"` |  |
+| `readonly address` | `Ip.Address` |  |
+
+An IP address or a domain name.

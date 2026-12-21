@@ -1,0 +1,513 @@
+---
+title: "BigDecimal"
+description: "Parse decimal text, add, subtract and multiply exactly, or divide to a chosen precision."
+---
+
+Parse decimal text, add, subtract and multiply exactly, or divide to a chosen precision.
+Use `fromNumber` for a finite JavaScript number and `parse` to preserve the original digits.
+
+Values represent `coefficient × 10^-scale`. Trailing zeros are removed so equal values
+compare structurally equal.
+
+## Import
+
+```ts
+import { BigDecimal } from "@d4ario0/stdx";
+// or from the subpath
+import * as BigDecimal from "@d4ario0/stdx/Math/BigDecimal";
+```
+
+## Example
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+
+const price = BigDecimal.parse("19.99").getOrThrow();
+const total = price.mul(BigDecimal.fromInt(3n)).map(p => p.add(BigDecimal.parse("0.03").getOrThrow()));
+total.map(t => t.toString()); // Ok("60")
+```
+
+## Functions
+
+### `make`
+
+```ts
+function make(coefficient: bigint, scale?: number): Result<BigDecimal, MathError>
+```
+
+Create `coefficient × 10^-scale`. Trailing zeros are removed down to scale -100000, so `make(100n, 2)` equals `make(1n)`.
+
+**Returns** The decimal, or `InvalidInput` if `scale` is not an integer within ±100000.
+
+**Example**
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+// ---cut---
+BigDecimal.make(1999n, 2); // Ok(19.99)
+```
+
+### `fromInt`
+
+```ts
+function fromInt(value: bigint): BigDecimal
+function fromInt(value: number): Result<BigDecimal, MathError>
+```
+
+Convert an integer to an exact decimal. A `bigint` always succeeds.
+A `number` must be a safe integer, otherwise the result is `InvalidInput`.
+
+**Example**
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+// ---cut---
+BigDecimal.fromInt(3n).toString(); // "3"
+BigDecimal.fromInt(1.5);           // Err(InvalidInput)
+```
+
+### `parse`
+
+```ts
+function parse(text: string): Result<BigDecimal, MathError>
+```
+
+Parse decimal text, optionally signed and with an exponent. No whitespace, no `NaN` or `Infinity`.
+
+**Returns** The exact decimal, or `Parse` for malformed text or a scale outside ±100000.
+
+**Example**
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+// ---cut---
+BigDecimal.parse("-1.50e2").getOrThrow().toString(); // "-150"
+```
+
+### `fromNumber`
+
+```ts
+function fromNumber(value: number): Result<BigDecimal, MathError>
+```
+
+Convert a finite number using its shortest round-trip spelling, so `0.1` becomes exactly `0.1`.
+
+**Returns** The decimal, or `InvalidInput` for `NaN` and infinities.
+
+### `sum`
+
+```ts
+function sum(values: Iterable<BigDecimal>): BigDecimal
+```
+
+Add values exactly. An empty input gives `zero`.
+
+## Classes
+
+### `BigDecimal`
+
+```ts
+class BigDecimal extends Data.Class<{ coefficient: bigint; scale: number }>
+new (props: { coefficient: bigint; scale: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `add` | `(other: BigDecimal): BigDecimal` | Add without rounding. |
+| `sub` | `(other: BigDecimal): BigDecimal` | Subtract `other` without rounding. |
+| `mul` | `(other: BigDecimal): Result<BigDecimal, MathError>` | Multiply without rounding. Check the sum of the operand scales before normalization. |
+| `div` | `(other: BigDecimal, options: { scale: number; rounding?: Rounding; }): Result<BigDecimal, MathError>` | Divide and round to `scale` fractional digits. |
+| `round` | `(scale: number, rounding?: Rounding): Result<BigDecimal, MathError>` | Round to `scale` fractional digits. A negative scale rounds to tens, hundreds and so on. A value with fewer digits is returned unchanged. |
+| `neg` | `(): BigDecimal` | Flip the sign. |
+| `abs` | `(): BigDecimal` | Return the magnitude. |
+| `sign` | `(): -1 \| 0 \| 1` | Return `-1` for negative values, `0` for zero or `1` for positive values. |
+| `isZero` | `(): boolean` | Check whether the coefficient is zero. |
+| `compare` | `(other: BigDecimal): -1 \| 0 \| 1` | Order two values. `-1` if this is smaller, `1` if larger, `0` if equal. |
+| `toNumber` | `(): number` | The nearest `number`. Large or very precise values lose precision. |
+| `toString` | `(): string` | Format without an exponent or redundant fractional zeros, as in `"0.05"` or `"1200"`. |
+| `toFixed` | `(scale: number, rounding?: Rounding): Result<string, MathError>` | Format with exactly `scale` fractional digits, treating a negative scale as zero. |
+| `toJSON` | `(): string` | Serialize as a decimal string to avoid floating-point conversion. |
+| `coefficient` | `bigint` |  |
+| `scale` | `number` |  |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `is` | `<T extends Value>(this: abstract new (...args: never[]) => T, value: unknown): value is T` |  |
+
+An immutable decimal number. Build one with `make`, `parse` or `fromNumber`.
+
+## Types
+
+### `Rounding`
+
+```ts
+type Rounding =
+  | "down"
+  | "up"
+  | "floor"
+  | "ceil"
+  | "halfUp"
+  | "halfDown"
+  | "halfEven"
+  | "halfCeil"
+  | "halfFloor";
+```
+
+How to pick an integer when a quotient is not exact. The `java.math.RoundingMode` names, plus
+`halfCeil` and `halfFloor`.
+
+- `down`: toward zero, like the native `/`.
+- `up`: away from zero.
+- `floor`: toward negative infinity.
+- `ceil`: toward positive infinity.
+- `halfUp`: to the nearest integer, ties away from zero.
+- `halfDown`: to the nearest integer, ties toward zero.
+- `halfEven`: to the nearest integer, ties to the even neighbour (banker's rounding).
+- `halfCeil`: to the nearest integer, ties toward positive infinity.
+- `halfFloor`: to the nearest integer, ties toward negative infinity.
+
+## Constants
+
+### `zero`
+
+```ts
+const zero: BigDecimal
+```
+
+#### `zero.coefficient`
+
+```ts
+zero.coefficient: bigint
+```
+
+#### `zero.scale`
+
+```ts
+zero.scale: number
+```
+
+#### `zero.add`
+
+```ts
+zero.add(other: BigDecimal): BigDecimal
+```
+
+Add without rounding.
+
+#### `zero.sub`
+
+```ts
+zero.sub(other: BigDecimal): BigDecimal
+```
+
+Subtract `other` without rounding.
+
+#### `zero.mul`
+
+```ts
+zero.mul(other: BigDecimal): Result<BigDecimal, MathError>
+```
+
+Multiply without rounding. Check the sum of the operand scales before normalization.
+
+**Returns** The product, or `InvalidInput` if that scale leaves ±100000. Normalization stops at scale -100000.
+
+#### `zero.div`
+
+```ts
+zero.div(other: BigDecimal, options: { scale: number; rounding?: Rounding; }): Result<BigDecimal, MathError>
+```
+
+Divide and round to `scale` fractional digits.
+
+| Parameter | Description |
+| --- | --- |
+| `options.scale` | Fractional digits kept in the result. May be negative to round to tens, hundreds and so on. |
+| `options.rounding` | Defaults to `"halfEven"`. |
+
+**Returns** The rounded quotient, `DivisionByZero` for a zero divisor or `InvalidInput` for an invalid scale.
+
+**Example**
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+// ---cut---
+const one = BigDecimal.fromInt(1n);
+one.div(BigDecimal.fromInt(3n), { scale: 4 }).getOrThrow().toString(); // "0.3333"
+```
+
+#### `zero.round`
+
+```ts
+zero.round(scale: number, rounding?: Rounding): Result<BigDecimal, MathError>
+```
+
+Round to `scale` fractional digits. A negative scale rounds to tens, hundreds and so on.
+A value with fewer digits is returned unchanged.
+
+**Returns** The rounded value, or `InvalidInput` if `scale` is not an integer within ±100000.
+
+**Example**
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+// ---cut---
+BigDecimal.parse("2.675").flatMap(d => d.round(2)); // Ok(2.68)
+```
+
+#### `zero.neg`
+
+```ts
+zero.neg(): BigDecimal
+```
+
+Flip the sign.
+
+#### `zero.abs`
+
+```ts
+zero.abs(): BigDecimal
+```
+
+Return the magnitude.
+
+#### `zero.sign`
+
+```ts
+zero.sign(): -1 | 0 | 1
+```
+
+Return `-1` for negative values, `0` for zero or `1` for positive values.
+
+#### `zero.isZero`
+
+```ts
+zero.isZero(): boolean
+```
+
+Check whether the coefficient is zero.
+
+#### `zero.compare`
+
+```ts
+zero.compare(other: BigDecimal): -1 | 0 | 1
+```
+
+Order two values. `-1` if this is smaller, `1` if larger, `0` if equal.
+
+#### `zero.toNumber`
+
+```ts
+zero.toNumber(): number
+```
+
+The nearest `number`. Large or very precise values lose precision.
+
+#### `zero.toString`
+
+```ts
+zero.toString(): string
+```
+
+Format without an exponent or redundant fractional zeros, as in `"0.05"` or `"1200"`.
+
+#### `zero.toFixed`
+
+```ts
+zero.toFixed(scale: number, rounding?: Rounding): Result<string, MathError>
+```
+
+Format with exactly `scale` fractional digits, treating a negative scale as zero.
+
+**Returns** The text, or `InvalidInput` if `scale` is not an integer within ±100000.
+
+**Example**
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+// ---cut---
+BigDecimal.parse("2.5").map(d => d.toFixed(2)); // Ok("2.50")
+```
+
+#### `zero.toJSON`
+
+```ts
+zero.toJSON(): string
+```
+
+Serialize as a decimal string to avoid floating-point conversion.
+
+The value `0`.
+
+### `one`
+
+```ts
+const one: BigDecimal
+```
+
+#### `one.coefficient`
+
+```ts
+one.coefficient: bigint
+```
+
+#### `one.scale`
+
+```ts
+one.scale: number
+```
+
+#### `one.add`
+
+```ts
+one.add(other: BigDecimal): BigDecimal
+```
+
+Add without rounding.
+
+#### `one.sub`
+
+```ts
+one.sub(other: BigDecimal): BigDecimal
+```
+
+Subtract `other` without rounding.
+
+#### `one.mul`
+
+```ts
+one.mul(other: BigDecimal): Result<BigDecimal, MathError>
+```
+
+Multiply without rounding. Check the sum of the operand scales before normalization.
+
+**Returns** The product, or `InvalidInput` if that scale leaves ±100000. Normalization stops at scale -100000.
+
+#### `one.div`
+
+```ts
+one.div(other: BigDecimal, options: { scale: number; rounding?: Rounding; }): Result<BigDecimal, MathError>
+```
+
+Divide and round to `scale` fractional digits.
+
+| Parameter | Description |
+| --- | --- |
+| `options.scale` | Fractional digits kept in the result. May be negative to round to tens, hundreds and so on. |
+| `options.rounding` | Defaults to `"halfEven"`. |
+
+**Returns** The rounded quotient, `DivisionByZero` for a zero divisor or `InvalidInput` for an invalid scale.
+
+**Example**
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+// ---cut---
+const one = BigDecimal.fromInt(1n);
+one.div(BigDecimal.fromInt(3n), { scale: 4 }).getOrThrow().toString(); // "0.3333"
+```
+
+#### `one.round`
+
+```ts
+one.round(scale: number, rounding?: Rounding): Result<BigDecimal, MathError>
+```
+
+Round to `scale` fractional digits. A negative scale rounds to tens, hundreds and so on.
+A value with fewer digits is returned unchanged.
+
+**Returns** The rounded value, or `InvalidInput` if `scale` is not an integer within ±100000.
+
+**Example**
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+// ---cut---
+BigDecimal.parse("2.675").flatMap(d => d.round(2)); // Ok(2.68)
+```
+
+#### `one.neg`
+
+```ts
+one.neg(): BigDecimal
+```
+
+Flip the sign.
+
+#### `one.abs`
+
+```ts
+one.abs(): BigDecimal
+```
+
+Return the magnitude.
+
+#### `one.sign`
+
+```ts
+one.sign(): -1 | 0 | 1
+```
+
+Return `-1` for negative values, `0` for zero or `1` for positive values.
+
+#### `one.isZero`
+
+```ts
+one.isZero(): boolean
+```
+
+Check whether the coefficient is zero.
+
+#### `one.compare`
+
+```ts
+one.compare(other: BigDecimal): -1 | 0 | 1
+```
+
+Order two values. `-1` if this is smaller, `1` if larger, `0` if equal.
+
+#### `one.toNumber`
+
+```ts
+one.toNumber(): number
+```
+
+The nearest `number`. Large or very precise values lose precision.
+
+#### `one.toString`
+
+```ts
+one.toString(): string
+```
+
+Format without an exponent or redundant fractional zeros, as in `"0.05"` or `"1200"`.
+
+#### `one.toFixed`
+
+```ts
+one.toFixed(scale: number, rounding?: Rounding): Result<string, MathError>
+```
+
+Format with exactly `scale` fractional digits, treating a negative scale as zero.
+
+**Returns** The text, or `InvalidInput` if `scale` is not an integer within ±100000.
+
+**Example**
+
+```ts twoslash
+import { BigDecimal } from "@d4ario0/stdx";
+// ---cut---
+BigDecimal.parse("2.5").map(d => d.toFixed(2)); // Ok("2.50")
+```
+
+#### `one.toJSON`
+
+```ts
+one.toJSON(): string
+```
+
+Serialize as a decimal string to avoid floating-point conversion.
+
+The value `1`.

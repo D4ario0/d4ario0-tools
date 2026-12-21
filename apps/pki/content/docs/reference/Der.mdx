@@ -1,0 +1,285 @@
+---
+title: "Der"
+description: "Read and write ASN.1 elements with one-byte tags."
+---
+
+Read and write ASN.1 elements with one-byte tags. Reading checks DER length and primitive rules
+by default. Opt into BER for older PKCS#12 containers. The caller is responsible for the schema
+of the enclosing format. To write, describe the value with `Asn1` and call `encode`.
+
+Parsing is bounded: nesting is limited to 32 levels and a single input to 65,536 elements. Errors are `MalformedDer` values
+with the byte offset of the problem.
+
+## Import
+
+```ts
+import { Der } from "@d4ario0/pki";
+// or from the subpath
+import * as Der from "@d4ario0/pki/Der";
+```
+
+## Example
+
+```ts twoslash
+import { Asn1, Der } from "@d4ario0/pki";
+
+const bytes = Der.encode(Asn1.integer(128)).getOrThrow();
+Der.parse(bytes).flatMap(Der.integer); // Ok(128n)
+```
+
+## Functions
+
+### `parse`
+
+```ts
+function parse(bytes: Uint8Array, options?: Options): Decoded<Element>
+```
+
+Decode one complete element, including all constructed children.
+
+| Parameter | Description |
+| --- | --- |
+| `bytes` | The encoding. Trailing bytes after the element are rejected. |
+| `options` | Choose BER for legacy containers. DER by default. |
+
+**Returns** The root element, whose byte views borrow `bytes`, or a MalformedDer error.
+
+**Example**
+
+```ts twoslash
+import { Der } from "@d4ario0/pki";
+// ---cut---
+Der.parse(Uint8Array.of(0x02, 0x01, 0x05)).flatMap(Der.integer); // Ok(5n)
+```
+
+### `children`
+
+```ts
+function children(element: Element): Decoded<readonly Element[]>
+```
+
+Direct children, already checked against the parent's byte boundaries.
+
+**Returns** The children in order, or a MalformedDer error for a primitive element.
+
+**Example**
+
+```ts twoslash
+import { Der } from "@d4ario0/pki";
+// ---cut---
+const root = Der.parse(Uint8Array.of(0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02)).getOrThrow();
+Der.children(root).map(items => items.length); // Ok(2)
+```
+
+### `explicit`
+
+```ts
+function explicit(element: Element, tag: number): Decoded<Element>
+```
+
+Unwrap one context-specific EXPLICIT field by tag number, e.g. 0 for [0].
+IMPLICIT fields have no wrapper, so read their `content` directly instead.
+
+| Parameter | Description |
+| --- | --- |
+| `tag` | Tag number from 0 to 30. |
+
+**Returns** The single wrapped element, or a MalformedDer error when the tag differs or the
+wrapper does not hold exactly one element.
+
+**Example**
+
+```ts twoslash
+import { Der } from "@d4ario0/pki";
+// ---cut---
+// [0] EXPLICIT INTEGER 2, as in a certificate version.
+const field = Der.parse(Uint8Array.of(0xa0, 0x03, 0x02, 0x01, 0x02)).getOrThrow();
+Der.explicit(field, 0).flatMap(Der.integer); // Ok(2n)
+```
+
+### `integer`
+
+```ts
+function integer(element: Element): Decoded<bigint>
+```
+
+Decode a signed, two's-complement INTEGER without losing precision.
+Values up to 16 KiB of content are accepted. Use `unsigned` for key material.
+
+**Returns** The value as a bigint, or a MalformedDer error when the element is not an INTEGER.
+
+**Example**
+
+```ts twoslash
+import { Der } from "@d4ario0/pki";
+// ---cut---
+Der.parse(Uint8Array.of(0x02, 0x01, 0xff)).flatMap(Der.integer); // Ok(-1n)
+```
+
+### `unsigned`
+
+```ts
+function unsigned(element: Element): Decoded<Uint8Array>
+```
+
+Magnitude bytes of a nonnegative INTEGER, removing only a sign padding byte.
+
+**Returns** A view into the input buffer, or a MalformedDer error for negative values or other types.
+
+**Example**
+
+```ts twoslash
+import { Der } from "@d4ario0/pki";
+// ---cut---
+Der.parse(Uint8Array.of(0x02, 0x02, 0x00, 0x80)).flatMap(Der.unsigned); // Ok(Uint8Array [0x80])
+```
+
+### `oid`
+
+```ts
+function oid(element: Element): Decoded<string>
+```
+
+Decode an OBJECT IDENTIFIER, including multi-byte first subidentifiers.
+
+**Returns** Dotted decimal text such as `"1.2.840.113549.1.1.1"`, or a MalformedDer error.
+
+**Example**
+
+```ts twoslash
+import { Der } from "@d4ario0/pki";
+// ---cut---
+Der.parse(Uint8Array.of(0x06, 0x03, 0x55, 0x04, 0x03)).flatMap(Der.oid); // Ok("2.5.4.3"), commonName
+```
+
+### `octets`
+
+```ts
+function octets(element: Element): Decoded<Uint8Array>
+```
+
+Read an OCTET STRING. Constructed BER fragments are joined in one allocation.
+
+**Returns** A view into the input for a primitive string, a new array for a constructed one,
+or a MalformedDer error for other types.
+
+**Example**
+
+```ts twoslash
+import { Der } from "@d4ario0/pki";
+// ---cut---
+Der.parse(Uint8Array.of(0x04, 0x02, 0xca, 0xfe)).flatMap(Der.octets); // Ok(Uint8Array [0xca, 0xfe])
+```
+
+### `bitString`
+
+```ts
+function bitString(element: Element): Decoded<{ bytes: Uint8Array; unusedBits: number; }>
+```
+
+Read primitive BIT STRING payload bytes and the count of unused trailing bits.
+
+**Returns** The payload as a view into the input and the 0–7 unused bits in its last byte,
+or a MalformedDer error for other types.
+
+**Example**
+
+```ts twoslash
+import { Der } from "@d4ario0/pki";
+// ---cut---
+Der.parse(Uint8Array.of(0x03, 0x02, 0x07, 0x80)).flatMap(Der.bitString); // Ok({ bytes: [0x80], unusedBits: 7 })
+```
+
+### `encode`
+
+```ts
+function encode(value: Value): Result<Uint8Array<ArrayBuffer>, InvalidValue>
+```
+
+Encode a value built with `Asn1` as DER: minimal lengths and integers, sorted SETs, canonical
+booleans and times. The whole tree is checked first, so nothing is written for an invalid value.
+
+| Parameter | Description |
+| --- | --- |
+| `value` | The root value. Nesting is limited to 32 levels, like `parse`. |
+
+**Returns** The encoding, or an InvalidValue naming the first problem and where it is.
+
+**Example**
+
+```ts twoslash
+import { Asn1, Der } from "@d4ario0/pki";
+// ---cut---
+Der.encode(Asn1.integer(128)); // Ok(02 02 00 80)
+Der.encode(Asn1.oid("2.5.4.3")); // Ok(06 03 55 04 03)
+Der.encode(Asn1.utcTime(Date.UTC(2050, 0, 1) / 1000)); // Err(InvalidValue: UTCTime covers 1950 to 2049)
+```
+
+## Classes
+
+### `MalformedDer`
+
+```ts
+class MalformedDer extends TaggedError("Der.MalformedDer")<{
+  message: string;
+  /** Byte offset relative to the input view. */
+  offset: number;
+}>
+new (props: { message: string; offset: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Der.MalformedDer"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `offset` | `number` | Byte offset relative to the input view. |
+
+The input is not valid DER (or BER, when enabled), or an element has an unexpected type.
+
+### `InvalidValue`
+
+```ts
+class InvalidValue extends TaggedError("Der.InvalidValue")<{
+  message: string;
+  /** Where the value sits in the tree: `$` is the root and `$[1].value` the inner value of its second item. */
+  path: string;
+}>
+new (props: { message: string; path: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Der.InvalidValue"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `path` | `string` | Where the value sits in the tree: `$` is the root and `$[1].value` the inner value of its second item. |
+
+`Der.encode` was given a value that has no valid DER encoding.
+
+## Interfaces
+
+### `Element`
+
+```ts
+interface Element
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly tag` | `number` | The single identifier byte, e.g. `0x30` for SEQUENCE or `0xa0` for context-specific [0]. |
+| `readonly offset` | `number` | Byte offset of the header relative to the parsed input. |
+| `readonly raw` | `Uint8Array<ArrayBufferLike>` | Complete encoding, including the end marker for indefinite lengths. |
+| `readonly content` | `Uint8Array<ArrayBufferLike>` | Value bytes without the header or end marker. |
+
+Byte views borrow the input buffer. Keep it unchanged while using the tree.
+
+### `Options`
+
+```ts
+interface Options
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly encoding?` | `"der" \| "ber" \| undefined` | `"der"` (default) rejects non-minimal lengths, non-canonical booleans and indefinite lengths. `"ber"` accepts them, plus constructed OCTET STRINGs, for older PKCS#12 files. |
+
+Parser options.

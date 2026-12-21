@@ -1,0 +1,185 @@
+---
+title: "Formatter"
+description: "Turn a record into output without writing it."
+---
+
+Turn a record into output without writing it. Pick the shape that fits the destination:
+
+- `structured`: a JSON-compatible object (bigints and symbols become strings, cycles `"[Circular]"`, and
+  errors keep `name`, `message`, `stack` and `cause`), for custom sinks.
+- `json`: that object as one JSON line.
+- `logFmt`: one line of `key=value` pairs for log processors.
+
+`structured`, `json`, `logFmt` and `simple` write fields next to `timestamp`, `level` and `message`.
+A field named after one of those (`timestamp`, `level`, `category`, `message`, `cause`) is written
+as `fields.<name>` so it cannot overwrite them.
+- `simple`: labeled text for people; like logfmt, but object values are written as bare JSON.
+- `pretty`: a human-readable formatter you configure with options. ANSI colors are opt-in.
+- `browserArgs`: arguments for `console.log` that keep objects inspectable in browser dev tools.
+
+Formatters print `Redacted` and `Redactable` values as their replacement. Key-based masking is
+`Logger.configure`'s `redact` setting.
+
+## Import
+
+```ts
+import { Log } from "@d4ario0/stdx"; // used as Log.Formatter
+// or from the folder subpath
+import { Formatter } from "@d4ario0/stdx/Logging";
+```
+
+## Example
+
+```ts twoslash
+import { Log } from "@d4ario0/stdx";
+
+const record = Log.LogRecord.make({ message: "Ready", logLevel: "info" });
+Log.Formatter.structured(record).message; // "Ready"
+```
+
+## Functions
+
+### `structured`
+
+```ts
+function structured(entry: Options): Structured
+```
+
+Convert an entry into a JSON-compatible record. Fields sit next to the reserved keys; a field
+named `timestamp`, `level`, `category`, `message` or `cause` is written as `fields.<name>`.
+Bigints and symbols become strings, cycles become `"[Circular]"`. `Error` values keep `name`,
+`message`, their own fields (a tagged error's `_tag` and payload), `stack` and `cause`. A
+`Result` becomes `{ ok: true, value }` or `{ ok: false, error }`.
+
+**Example**
+
+```ts twoslash
+import { Formatter } from "@d4ario0/stdx/Logging";
+// ---cut---
+Formatter.structured({ logLevel: "info", message: "saved", fields: { rows: 4, level: "db" } });
+// { timestamp: "2026-…", level: "INFO", message: "saved", rows: 4, "fields.level": "db" }
+```
+
+### `json`
+
+```ts
+function json(entry: Options): string
+```
+
+Format a single JSON line without a trailing newline.
+
+**Example**
+
+```ts twoslash
+import { Formatter } from "@d4ario0/stdx/Logging";
+// ---cut---
+const line = Formatter.json({ message: { count: 2n }, logLevel: "info" });
+// {"timestamp":"2026-…","level":"INFO","message":{"count":"2"}}
+JSON.parse(line).message.count; // "2", bigint values are written as strings
+```
+
+### `logFmt`
+
+```ts
+function logFmt(entry: Options): string
+```
+
+Format one line of logfmt (`key=value` pairs). Fields follow the reserved keys; see `structured` for name clashes.
+
+**Example**
+
+```ts twoslash
+import { Formatter } from "@d4ario0/stdx/Logging";
+// ---cut---
+Formatter.logFmt({ logLevel: "warn", message: "slow request", fields: { ms: 250 } });
+// timestamp=2026-… level=WARN message="slow request" ms=250
+```
+
+### `simple`
+
+```ts
+function simple(entry: Options): string
+```
+
+Format labeled text for people reading logs. Like logfmt, except that object values are written as bare JSON instead of a quoted string.
+
+**Example**
+
+```ts twoslash
+import { Formatter } from "@d4ario0/stdx/Logging";
+// ---cut---
+Formatter.simple({ logLevel: "info", message: "saved", fields: { rows: 4 } });
+// timestamp=2026-… level=INFO message=saved rows=4
+```
+
+### `pretty`
+
+```ts
+function pretty(options?: PrettyOptions): (entry: Options) => string
+```
+
+Build a human-readable text formatter: one line per message, with fields as JSON at the end.
+An error in a field, or as the cause, is printed below the line with its stack, so it reads
+the way the runtime would print it. Its own fields (a tagged error's payload) follow its header
+line, and each error in its `cause` chain follows as `Caused by:`.
+
+**Example**
+
+```ts twoslash
+import { Formatter } from "@d4ario0/stdx/Logging";
+// ---cut---
+const format = Formatter.pretty({ colors: false, formatDate: () => "12:00:00" });
+format({ logLevel: "error", message: "Upload failed", fields: { file: "a.png", error: new Error("disk full") } });
+// 12:00:00 [ERROR] Upload failed {"file":"a.png"}
+//     Error: disk full
+//         at …
+```
+
+### `browserArgs`
+
+```ts
+function browserArgs(entry: Options, options?: PrettyOptions): unknown[]
+```
+
+Console arguments that keep browser objects inspectable.
+
+## Interfaces
+
+### `Structured`
+
+```ts
+interface Structured
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly timestamp` | `string` |  |
+| `readonly level` | `string` |  |
+| `readonly category?` | `string[] \| undefined` |  |
+| `readonly message` | `unknown` |  |
+| `readonly cause?` | `unknown` |  |
+
+A record as JSON-compatible data: the reserved keys, then one key per field.
+
+### `PrettyOptions`
+
+```ts
+interface PrettyOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly colors?` | `boolean \| "auto" \| undefined` | Color the level with ANSI codes. `"auto"` (the default) colors when standard output is a terminal and `NO_COLOR` is not set, which needs a runtime with `process.stdout`. |
+| `readonly formatDate?` | `((date: Date) => string) \| undefined` |  |
+
+Human-readable text options.
+
+## Types
+
+### `Formatter`
+
+```ts
+type Formatter<Output = string> = (record: LogRecord) => Output;
+```
+
+A synchronous rendering function.

@@ -1,0 +1,527 @@
+---
+title: "Console"
+description: "Write console output, count events and scope groups and timers."
+---
+
+Write console output, count events and scope groups and timers. Use `make` to
+direct output to a different console without changing global state. A scoped callback
+that throws or rejects fails with `Panic`; its group or timer still closes.
+
+## Import
+
+```ts
+import { Console } from "@d4ario0/stdx";
+// or from the subpath
+import * as Console from "@d4ario0/stdx/Console";
+```
+
+## Example
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+Console.withGroup(() => Console.info("ready"), { label: "Startup" });
+const total = Console.withTime(() => 2 + 3, "sum"); // 5
+```
+
+## Functions
+
+### `make`
+
+```ts
+function make<C extends Console>(target: C): { consoleWith: <T>(fn: (target: C) => T) => T; assert(condition: boolean, ...args: unknown[]): void; clear: () => void | undefined; count: (label?: string) => void | undefined; countReset: (label?: string) => void | undefined; debug: (...args: unknown[]) => void; dir(item: unknown, options?: Parameters<Methods["dir"]>[1]): void; dirxml: (...args: unknown[]) => void; error: (...args: unknown[]) => void; group: (...args: unknown[]) => void | undefined; groupCollapsed: (...args: unknown[]) => void | undefined; groupEnd: () => void | undefined; info: (...args: unknown[]) => void; log: (...args: unknown[]) => void; table(data: unknown, properties?: readonly string[]): void; time: (label?: string) => void | undefined; timeEnd: (label?: string) => void | undefined; timeLog: (label?: string, ...args: unknown[]) => void | undefined; trace: (...args: unknown[]) => void; warn: (...args: unknown[]) => void; withGroup<T>(work: () => T, options?: GroupOptions): T; withTime<T>(work: () => T, label?: string): T; }
+```
+
+Bind a console instance. Methods preserve the target as their receiver.
+
+| Parameter | Description |
+| --- | --- |
+| `target` | Console to use for output and cleanup. |
+
+**Returns** An independent set of console helpers.
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+const output = Console.make(globalThis.console);
+output.info("ready");
+```
+
+### `consoleWith`
+
+```ts
+function consoleWith<T>(fn: (target: globalThis.Console) => T): T
+```
+
+Pass the current global console to a callback and return whatever the callback returns.
+
+| Parameter | Description |
+| --- | --- |
+| `fn` | Receives the global `console`. |
+
+**Returns** The callback's result. Callback failures become Panics.
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.consoleWith(c => c.info("ready"));
+```
+
+### `assert`
+
+```ts
+function assert(condition: boolean, ...args: unknown[]): void
+```
+
+Print `"Assertion failed"` (plus any extra arguments) to stderr when the condition is false.
+Does nothing when the condition is true, and does not throw.
+
+| Parameter | Description |
+| --- | --- |
+| `condition` | The condition that must be true. |
+| `args` | Optional message parts printed on failure. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+const check = (items: readonly unknown[]) => Console.assert(items.length > 0, "expected at least one item");
+```
+
+### `clear`
+
+```ts
+function clear(): void | undefined
+```
+
+Clear the console when the runtime supports it. In environments without a terminal, this is a no-op.
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.clear();
+```
+
+### `count`
+
+```ts
+function count(label?: string): void | undefined
+```
+
+Increment a named counter and print its value, as `"<label>: <n>"`. The label defaults to `"default"`.
+
+| Parameter | Description |
+| --- | --- |
+| `label` | Counter name. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.count("request"); // "request: 1"
+Console.count("request"); // "request: 2"
+```
+
+### `countReset`
+
+```ts
+function countReset(label?: string): void | undefined
+```
+
+Reset a named counter to zero. Later `count` calls start again at 1.
+
+| Parameter | Description |
+| --- | --- |
+| `label` | Counter name. Defaults to `"default"`. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.countReset("request");
+```
+
+### `debug`
+
+```ts
+function debug(...args: unknown[]): void
+```
+
+Write a debug-level message. Runtimes may hide it unless debug output is enabled.
+
+| Parameter | Description |
+| --- | --- |
+| `args` | Values to print, formatted like `console.log`. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.debug("cache miss", { key: "user:1" });
+```
+
+### `dir`
+
+```ts
+function dir(item: unknown, options?: Parameters<Methods["dir"]>[1]): void
+```
+
+Print an object with inspection settings, like `util.inspect`.
+
+| Parameter | Description |
+| --- | --- |
+| `item` | The value to inspect. |
+| `options` | Display options, such as `\{ depth: 4 \}`. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.dir({ a: { b: { c: { d: 1 } } } }, { depth: null }); // prints every level
+```
+
+### `dirxml`
+
+```ts
+function dirxml(...args: unknown[]): void
+```
+
+Print an XML or DOM tree where the runtime supports it. Otherwise falls back to ordinary output.
+
+| Parameter | Description |
+| --- | --- |
+| `args` | Values to print. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.dirxml(document.body); // logs the element as an XML/HTML tree
+```
+
+### `error`
+
+```ts
+function error(...args: unknown[]): void
+```
+
+Write an error-level message, normally to stderr.
+
+| Parameter | Description |
+| --- | --- |
+| `args` | Values to print, formatted like `console.log`. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.error("failed to save", new Error("disk full"));
+```
+
+### `group`
+
+```ts
+function group(...args: unknown[]): void | undefined
+```
+
+Begin an expanded group; following output is indented until `groupEnd`. Prefer
+`withGroup`, which always closes the group.
+
+| Parameter | Description |
+| --- | --- |
+| `args` | Optional group label. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.group("Startup");
+Console.info("ready");
+Console.groupEnd();
+```
+
+### `groupCollapsed`
+
+```ts
+function groupCollapsed(...args: unknown[]): void | undefined
+```
+
+Begin a collapsed group (collapsed in environments with a disclosure UI). Pair with `groupEnd`.
+
+| Parameter | Description |
+| --- | --- |
+| `args` | Optional group label. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.groupCollapsed("Details");
+Console.log("hidden until expanded");
+Console.groupEnd();
+```
+
+### `groupEnd`
+
+```ts
+function groupEnd(): void | undefined
+```
+
+End the innermost group opened by `group` or `groupCollapsed`.
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.groupEnd();
+```
+
+### `info`
+
+```ts
+function info(...args: unknown[]): void
+```
+
+Write an info-level message, normally to stdout.
+
+| Parameter | Description |
+| --- | --- |
+| `args` | Values to print, formatted like `console.log`. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.info("listening on", 8080);
+```
+
+### `log`
+
+```ts
+function log(...args: unknown[]): void
+```
+
+Write values to stdout, separated by spaces and formatted like `util.format`.
+
+| Parameter | Description |
+| --- | --- |
+| `args` | Values to print. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.log("total:", 42);
+```
+
+### `table`
+
+```ts
+function table(data: unknown, properties?: readonly string[]): void
+```
+
+Display an array or object as a table. Pass column names to show only those columns.
+
+| Parameter | Description |
+| --- | --- |
+| `data` | Rows to display (an array or object of rows). |
+| `properties` | Column names to include. Omit to show all. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.table([{ id: 1, name: "Ada" }], ["name"]);
+```
+
+### `time`
+
+```ts
+function time(label?: string): void | undefined
+```
+
+Start a labeled timer. Pair with `timeEnd`, or use `withTime` to time a callback.
+
+| Parameter | Description |
+| --- | --- |
+| `label` | Timer name. Defaults to `"default"`. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.time("load");
+```
+
+### `timeEnd`
+
+```ts
+function timeEnd(label?: string): void | undefined
+```
+
+Print the elapsed time for a labeled timer and stop it.
+
+| Parameter | Description |
+| --- | --- |
+| `label` | Timer name. Defaults to `"default"`. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.timeEnd("load"); // "load: 12.3ms"
+```
+
+### `timeLog`
+
+```ts
+function timeLog(label?: string, ...args: unknown[]): void | undefined
+```
+
+Print the elapsed time for a labeled timer without stopping it.
+
+| Parameter | Description |
+| --- | --- |
+| `label` | Timer name. Defaults to `"default"`. |
+| `args` | Extra values printed after the time. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.timeLog("load", "step 1 done");
+```
+
+### `trace`
+
+```ts
+function trace(...args: unknown[]): void
+```
+
+Print a stack trace labeled with the given message.
+
+| Parameter | Description |
+| --- | --- |
+| `args` | Message parts printed before the trace. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.trace("unexpected state");
+```
+
+### `warn`
+
+```ts
+function warn(...args: unknown[]): void
+```
+
+Write a warning-level message, normally to stderr.
+
+| Parameter | Description |
+| --- | --- |
+| `args` | Values to print, formatted like `console.log`. |
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.warn("deprecated option used");
+```
+
+### `withGroup`
+
+```ts
+function withGroup<T>(work: () => T, options?: GroupOptions): T
+function withGroup(options?: GroupOptions): <T>(work: () => T) => T
+```
+
+Run work inside a group. The group closes on return, throw, resolution or rejection.
+
+| Parameter | Description |
+| --- | --- |
+| `work` | Synchronous callback or promise-producing task. |
+| `options` | Group label and collapsed state. |
+
+**Returns** The callback result. Callback failures become Panics.
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+Console.withGroup(() => Console.log("saved"), { label: "Report", collapsed: true });
+```
+
+### `withTime`
+
+```ts
+function withTime<T>(work: () => T, label?: string): T
+function withTime(label?: string): <T>(work: () => T) => T
+```
+
+Measure work through completion, including asynchronous failures.
+
+| Parameter | Description |
+| --- | --- |
+| `work` | Synchronous callback or promise-producing task. |
+| `label` | Timer name. Use distinct labels for overlapping tasks. |
+
+**Returns** The callback result. Callback failures become Panics.
+
+**Example**
+
+```ts twoslash
+import { Console } from "@d4ario0/stdx";
+// ---cut---
+await Console.withTime(async () => 42, "answer"); // 42
+```
+
+## Interfaces
+
+### `GroupOptions`
+
+```ts
+interface GroupOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly label?` | `string \| undefined` |  |
+| `readonly collapsed?` | `boolean \| undefined` |  |
+
+Optional label and initial collapsed state for a group.
+
+## Types
+
+### `Console`
+
+```ts
+type Console = Pick<Methods, "log"> & Partial<Methods>;
+```
+
+Custom targets need only log. Other output methods fall back to it.

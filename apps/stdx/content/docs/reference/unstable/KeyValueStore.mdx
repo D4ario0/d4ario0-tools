@@ -1,0 +1,98 @@
+---
+title: "KeyValueStore"
+description: "Read, write and delete string values by key with optional expiry, over callbacks an adapter injects."
+---
+
+<Callout type="warn" title="Unstable">
+  Not covered by semver: any release may change or remove this module.
+</Callout>
+
+Read, write and delete string values by key with optional expiry, over callbacks an adapter
+injects. Build a store with `KeyValueStore.make`; every operation returns a `Result`
+and adapter rejections become failures. `take` and `setIfAbsent` exist on the store only
+when the adapter provides them. TTLs are whole seconds. `MemoryAdapter` is the
+in-process reference adapter.
+
+## Import
+
+```ts
+import { KeyValueStore } from "@d4ario0/stdx/Unstable";
+```
+
+## Example
+
+```ts twoslash
+import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/Unstable";
+
+const winners = KeyValueStore.make("LotteryWinnersKV", MemoryAdapter());
+await winners.set("ticket:1", "ada", 60);
+const ticket = await winners.get("ticket:1"); // Result<string, NotPresentError | Error>
+```
+
+## Types
+
+### `KeyValueStoreArgs`
+
+```ts
+type KeyValueStoreArgs = {
+  get: GetFn;
+  set: SetFn;
+  delete: DeleteFn;
+  listKeys: ListKeysFn;
+  take?: TakeFn;
+  setIfAbsent?: SetIfAbsentFn;
+};
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `get` | `(key: string): Promise<string \| null>` |  |
+| `set` | `(key: string, value: string, ttl?: number): Promise<void>` |  |
+| `delete` | `(key: string): Promise<void>` |  |
+| `listKeys` | `(): Promise<readonly string[]>` |  |
+| `take?` | `TakeFn \| undefined` |  |
+| `setIfAbsent?` | `SetIfAbsentFn \| undefined` |  |
+
+Callbacks an adapter provides. `get`, `set`, `delete` and `listKeys` are required.
+`take` and `setIfAbsent` are optional, and `KeyValueStore.make` removes the matching
+methods from the store type when they are omitted.
+
+### `KeyValueStore`
+
+```ts
+type KeyValueStore<
+  Tag extends string = string,
+  A extends KeyValueStoreArgs = KeyValueStoreArgs,
+> = Core<Tag> &
+  (A extends { take: TakeFn } ? { take: Read<NativeError> } : {}) &
+  (A extends { setIfAbsent: SetIfAbsentFn }
+    ? {
+        setIfAbsent(
+          key: string,
+          value: string,
+          ttl?: number,
+        ): AsyncResult<boolean, InvalidTtlError | NativeError>;
+      }
+    : {});
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly _tag` | `Tag` |  |
+| `get` | `(key: string): AsyncResult<string, Error \| NotPresentError>; <S>(key: string, schema: S): AsyncResult<InferOutput<S>, Error \| NotPresentError \| SchemaError \| ValidatorError>` | Read a value. With a schema, the stored string is validated and the parsed output returned. |
+| `set` | `(key: string, value: string, ttl?: number): AsyncResult<void, InvalidTtlError \| NativeError>` | Store a value. Fails with `InvalidTtlError` when `ttl` is not an integer. |
+| `delete` | `(key: string): AsyncResult<void, NativeError>` |  |
+| `listKeys` | `(): AsyncResult<readonly string[], NativeError>` |  |
+
+The store returned by `KeyValueStore.make`, typed by its tag and the adapter args.
+Build a key-value store from a tag and adapter callbacks. The tag becomes `_tag`, so distinct
+stores have distinct types. A missing key is a `NotPresentError`, not a `null` value.
+
+**Example**
+
+```ts twoslash
+import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/Unstable";
+
+const winners = KeyValueStore.make("LotteryWinnersKV", MemoryAdapter());
+await winners.get("ticket:1"); // Err(NotPresentError) until set
+```

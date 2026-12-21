@@ -1,0 +1,120 @@
+---
+title: "Alarm"
+description: "One pending deadline, delivered to a handler."
+---
+
+One pending deadline, delivered to a handler. `Alarm.make(handler)` creates an alarm that runs the handler
+with the instant it was set for when that time arrives. There is a single slot: `set(at)` replaces whatever
+was pending, `get()` reads it (or `undefined`) and `delete()` cancels it. Success from `set` confirms the
+deadline was scheduled, not that it fired.
+
+The alarm clears its slot before delivery, so the handler can set the next occurrence itself, which is how
+`Cron` plus `Alarm` runs recurring work. A handler that throws is recorded in `lastError()` and passed to
+the optional `onError`. On a host that owns storage and delivery, such as a Durable Object, adapt its single
+alarm slot with `fromBackend`; `@d4ario0/stdx` then starts no local timers.
+
+## Import
+
+```ts
+import { Alarm } from "@d4ario0/stdx";
+// or from the subpath
+import * as Alarm from "@d4ario0/stdx/Async/Alarm";
+```
+
+## Example
+
+```ts twoslash
+import { Alarm } from "@d4ario0/stdx";
+
+const alarm = Alarm.make(at => { console.log(at); });
+await alarm.delete();
+await alarm.get(); // Ok(undefined)
+```
+
+## Functions
+
+### `fromBackend`
+
+```ts
+function fromBackend<E>(backend: Backend<E>): Alarm<E>
+```
+
+Adapt a host's single alarm slot without starting any local timers.
+
+### `make`
+
+```ts
+function make(handler: (at: Instant) => void | Promise<void>, options?: { clock?: Clock.Clock; onError?: (cause: unknown) => void; }): LocalAlarm
+```
+
+Create an in-process alarm. The slot is cleared before delivery so the handler can reschedule.
+
+**Returns** A local alarm. Wait or handler failures appear in `lastError()` as `DeliveryError`, not in the result of `set()`.
+
+## Classes
+
+### `DeliveryError`
+
+```ts
+class DeliveryError extends TaggedError("Alarm.DeliveryError")<{
+  at: Instant;
+  phase: "wait" | "handler";
+  cause: unknown;
+}>
+new (props: { at: Instant; phase: "wait" | "handler"; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Alarm.DeliveryError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `at` | `Temporal.Instant` |  |
+| `phase` | `"wait" \| "handler"` |  |
+| `cause` | `unknown` |  |
+
+A scheduled delivery failed after set() accepted the deadline.
+
+## Interfaces
+
+### `Backend`
+
+```ts
+interface Backend<E>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `get` | `(): Promise<Result<Instant \| undefined, E>>` | Read the pending deadline, or `undefined` if none is set. |
+| `set` | `(at: Instant): Promise<Result<void, E>>` | Replace the pending deadline. Success confirms scheduling, not delivery. |
+| `delete` | `(): Promise<Result<void, E>>` | Cancel the pending deadline. |
+
+Custom hosts own storage, delivery and retries. Register the handler with the host.
+
+### `Alarm`
+
+```ts
+interface Alarm<E = never>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `get` | `(): AsyncResult<Instant \| undefined, E>` | Read the pending deadline, or `undefined` if none is set. |
+| `set` | `(at: Instant): AsyncResult<void, E>` | Replace the pending deadline. Success confirms scheduling, not delivery. |
+| `delete` | `(): AsyncResult<void, E>` | Cancel the pending deadline. |
+
+A single pending deadline. Backend failures use the error channel `E`.
+
+### `LocalAlarm`
+
+```ts
+interface LocalAlarm
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `lastError` | `(): DeliveryError \| undefined` | Most recent delivery failure, retained until another failure replaces it. |
+| `get` | `(): AsyncResult<Temporal.Instant \| undefined, never>` | Read the pending deadline, or `undefined` if none is set. |
+| `set` | `(at: Instant): AsyncResult<void, never>` | Replace the pending deadline. Success confirms scheduling, not delivery. |
+| `delete` | `(): AsyncResult<void, never>` | Cancel the pending deadline. |
+
+An in-process alarm with a record of the latest delivery failure.

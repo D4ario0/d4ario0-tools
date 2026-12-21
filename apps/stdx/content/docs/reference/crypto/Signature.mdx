@@ -1,0 +1,99 @@
+---
+title: "Signature"
+description: "Sign and verify UTF-8 text or bytes with Ed25519, ECDSA, RSA-PSS or RSASSA-PKCS1-v1_5."
+---
+
+Sign and verify UTF-8 text or bytes with Ed25519, ECDSA, RSA-PSS or RSASSA-PKCS1-v1_5.
+
+RSASSA-PKCS1-v1_5 is for interoperability (JWT RS256, XML-DSig, SAML). Generated RSA keys use
+SHA-256. An imported key may also be bound to SHA-384, SHA-512 or, for legacy formats only,
+SHA-1: import it with `KeyFormat.decode(…, { algorithm: { name: "RSASSA-PKCS1-v1_5", hash } })`.
+
+## Import
+
+```ts
+import { Crypto } from "@d4ario0/stdx"; // used as Crypto.Signature
+// or from the folder subpath
+import { Signature } from "@d4ario0/stdx/Crypto";
+```
+
+## Example
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+import { Signature } from "@d4ario0/stdx/Crypto";
+
+const result = await Result.gen(async function* () {
+  const keys = yield* Signature.generateKey();
+  const signature = yield* Signature.sign("hello", keys.privateKey);
+  return Signature.verify("hello", signature, keys.publicKey);
+});
+if (!result.ok) console.warn(result.error.reason._tag);
+```
+
+## Functions
+
+### `generateKey`
+
+```ts
+function generateKey(algorithm?: Algorithm, options?: KeyOptions): AsyncResult<CryptoKeyPair, CryptoError>
+```
+
+Generate a signing key pair (Ed25519 by default). Private keys are non-extractable by default.
+
+**Returns** A key pair or a `CryptoError` if the provider is unavailable or rejects the parameters.
+
+### `sign`
+
+```ts
+function sign(value: string | Uint8Array, key: CryptoKey, provider?: Crypto): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Sign with a private key. ECDSA signatures use the raw r || s format.
+
+**Returns** Signature bytes or a `CryptoError` for an incompatible key or provider failure.
+
+### `verify`
+
+```ts
+function verify(value: string | Uint8Array, signature: Uint8Array, key: CryptoKey, provider?: Crypto): AsyncResult<boolean, CryptoError>
+```
+
+Verify a signature with the corresponding public key.
+
+**Returns** `Ok(false)` for a mismatch or a `CryptoError` for an incompatible key or provider failure.
+
+## Constants
+
+### `Algorithm`
+
+```ts
+const Algorithm: Readonly<{ readonly Ed25519: "Ed25519"; readonly ECDSA: "ECDSA"; readonly RsaPss: "RSA-PSS"; readonly RsaPkcs1: "RSASSA-PKCS1-v1_5"; }>
+```
+
+#### `Algorithm.Ed25519`
+
+```ts
+Algorithm.Ed25519: "Ed25519"
+```
+
+#### `Algorithm.ECDSA`
+
+```ts
+Algorithm.ECDSA: "ECDSA"
+```
+
+#### `Algorithm.RsaPss`
+
+```ts
+Algorithm.RsaPss: "RSA-PSS"
+```
+
+#### `Algorithm.RsaPkcs1`
+
+```ts
+Algorithm.RsaPkcs1: "RSASSA-PKCS1-v1_5"
+```
+
+ECDSA uses P-256 and SHA-256. RSA-PSS uses SHA-256 with a 32-byte salt.
+RSASSA-PKCS1-v1_5 uses the hash bound to the key: SHA-256 when generated here.

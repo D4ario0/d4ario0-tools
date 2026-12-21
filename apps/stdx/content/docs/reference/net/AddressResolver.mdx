@@ -1,0 +1,66 @@
+---
+title: "AddressResolver"
+description: "Turn an endpoint into connectable socket addresses."
+---
+
+Turn an endpoint into connectable socket addresses. IP hosts pass through; domain names go
+through a `Dns.Dns` port.
+
+IPv6 link-local addresses (`fe80::/10`) returned by DNS are dropped: lookups do not report
+the interface they need. Results keep the resolver's order and are de-duplicated.
+
+## Import
+
+```ts
+import { AddressResolver } from "@d4ario0/stdx";
+// or from the subpath
+import * as AddressResolver from "@d4ario0/stdx/Net/AddressResolver";
+```
+
+## Example
+
+```ts twoslash
+import { AddressResolver, Dns } from "@d4ario0/stdx";
+
+async function endpoints(dns: Dns.Dns) {
+  // Pass a runtime adapter that implements Dns.Dns.
+  return AddressResolver.make(dns).resolve("example.com:443", { family: 4 });
+}
+```
+
+## Functions
+
+### `make`
+
+```ts
+function make(dns: Dns): AddressResolver
+```
+
+Build a resolver on a DNS port.
+
+## Interfaces
+
+### `SocketAddress`
+
+```ts
+interface SocketAddress
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly address` | `Ip.Address` |  |
+| `readonly port` | `number` |  |
+
+An IP address and a port.
+
+### `AddressResolver`
+
+```ts
+interface AddressResolver
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `resolve` | `(target: Host.HostPort \| string, options?: { readonly family?: 4 \| 6; }): AsyncResult<SocketAddress[], NetError \| DnsError>` | Resolve `host:port` text or a `Host.HostPort`. |
+
+Resolve endpoints to socket addresses.

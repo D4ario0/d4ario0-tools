@@ -1,0 +1,135 @@
+---
+title: "Toml"
+description: "Parse TOML 1.1 configuration tables and validate them with synchronous or asynchronous Standard Schemas."
+---
+
+Parse TOML 1.1 configuration tables and validate them with synchronous or
+asynchronous Standard Schemas. Invalid TOML returns a `ParseError`
+before validation runs.
+
+## Import
+
+```ts
+import { Toml } from "@d4ario0/stdx";
+// or from the subpath
+import * as Toml from "@d4ario0/stdx/Encoding/Toml";
+```
+
+## Example
+
+```ts twoslash
+import { Toml } from "@d4ario0/stdx";
+
+const config = Toml.parse(`
+title = "x"
+[server]
+port = 8_080
+hosts = ["a", "b"]
+`).getOrThrow();
+// { title: "x", server: { port: 8080, hosts: ["a", "b"] } }
+```
+
+## Functions
+
+### `parse`
+
+```ts
+function parse(v: string): Result<Record<string, unknown>, ParseError>
+```
+
+Parse a TOML document into a null-prototype record.
+
+Offset date-times become `Date`. Local dates and times stay strings, and times
+without seconds (allowed by TOML 1.1) are normalized to `:00`, so `13:37`
+parses as `"13:37:00"`. Integers outside the safe range are errors, not rounded.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | TOML text. A leading BOM is ignored. |
+
+**Returns** `Ok` with the table, or `Err` with a `ParseError` (syntax errors, duplicate keys
+or tables, invalid dates, out-of-range integers).
+
+**Example**
+
+```ts twoslash
+import { Toml } from "@d4ario0/stdx";
+// ---cut---
+Toml.parse("port = 8080").getOrThrow(); // { port: 8080 }
+Toml.parse("a = 1\na = 2"); // Err(ParseError): Cannot redefine existing key 'a' at line 2…
+```
+
+### `decode`
+
+```ts
+function decode<S extends StandardSchemaV1>(schema: S, v: string): Result<StandardSchemaV1.InferOutput<S>, ParseError | Schema.SchemaError | Schema.AsyncSchemaError | Schema.ValidatorError>
+```
+
+Parse TOML and validate it with any Standard Schema, in one step.
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | Any Standard Schema (Zod, Valibot, ArkType...). |
+| `v` | TOML text. |
+
+**Returns** `Ok` with the schema's output, or `Err` with a `ParseError` (not valid TOML) or a
+`SchemaError` (value rejected). A schema that validates asynchronously is an
+`AsyncSchemaError`; use `decodeAsync` for it. A thrown validator returns `ValidatorError`.
+
+**Example**
+
+```ts twoslash
+import { Toml } from "@d4ario0/stdx";
+// ---cut---
+import { z } from "zod";
+
+Toml.decode(z.object({ port: z.number() }), "port = 8080").getOrThrow(); // { port: 8080 }
+```
+
+### `decodeAsync`
+
+```ts
+function decodeAsync<S extends StandardSchemaV1>(schema: S, v: string): AsyncResult<StandardSchemaV1.InferOutput<S>, ParseError | Schema.SchemaError | Schema.ValidatorError>
+```
+
+Parse TOML and validate it with a synchronous or asynchronous schema.
+
+| Parameter | Description |
+| --- | --- |
+| `schema` | Any Standard Schema, sync or async. |
+| `v` | TOML text. |
+
+**Returns** The validated value, `ParseError` for invalid input, `SchemaError` for reported
+issues, or `ValidatorError` if validation throws or rejects.
+
+**Example**
+
+```ts twoslash
+import { Toml } from "@d4ario0/stdx";
+// ---cut---
+import { z } from "zod";
+
+const schema = z.object({ port: z.number() });
+const result = await Toml.decodeAsync(schema, "port = 8080");
+if (result.ok) console.log(result.value.port); // 8080
+```
+
+## Classes
+
+### `ParseError`
+
+```ts
+class ParseError extends TaggedError("Toml.ParseError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Toml.ParseError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The input was not valid TOML. The message includes the line and column.

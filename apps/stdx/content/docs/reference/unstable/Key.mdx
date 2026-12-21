@@ -1,0 +1,239 @@
+---
+title: "Key"
+description: "Build storage keys from `[namespace, name, ...segments]` tuples that carry their value type and default TTL."
+---
+
+<Callout type="warn" title="Unstable">
+  Not covered by semver: any release may change or remove this module.
+</Callout>
+
+Build storage keys from `[namespace, name, ...segments]` tuples that carry their
+value type and default TTL. `defineKey` makes one key family, `TupleKeyring`
+types a whole slice from a union of `KeySpec`s, and `KeyRegistry` rejects
+duplicate families. Each segment is percent-encoded before joining with `:`, so a
+segment containing `:` cannot collide with another key.
+
+## Import
+
+```ts
+import { Key } from "@d4ario0/stdx/Unstable";
+```
+
+## Example
+
+```ts twoslash
+import { defineKey } from "@d4ario0/stdx/Unstable";
+
+const userProfile = defineKey<[userId: string], { name: string }>({
+  namespace: "user",
+  name: "profile",
+  ttlSeconds: 300,
+});
+userProfile("a:b").key; // "user:profile:a%3Ab"
+```
+
+## Functions
+
+### `serializeKey`
+
+```ts
+function serializeKey(tuple: KeyTuple): string
+```
+
+Join a tuple into a storage key, percent-encoding each segment.
+Empty segments are kept: `["a", "b", ""]` serializes to `"a:b:"`.
+
+### `parseKey`
+
+```ts
+function parseKey(key: string): string[]
+```
+
+Split a key produced by `serializeKey` back into its segments.
+
+### `defineKey`
+
+```ts
+function defineKey<Args extends readonly string[], Value>(options: KeyOptions): KeyFactory<Args, Value>
+```
+
+Define a key family. Supply both type arguments: the dynamic segment tuple and the value type.
+
+**Example**
+
+```ts twoslash
+import { defineKey } from "@d4ario0/stdx/Unstable";
+
+const session = defineKey<[sessionId: string], { userId: string }>({ namespace: "auth", name: "session" });
+session("s1").key; // "auth:session:s1"
+```
+
+## Classes
+
+### `TupleKeyring`
+
+```ts
+class TupleKeyring
+new (ttl?: TTLTable<Specs>)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly ttl` | `TTLTable<Specs>` |  |
+| `key` | `<const Tuple extends Specs["tuple"]>(tuple: Tuple): BoundKey<SpecValue<Specs, Tuple>>` | Bind a tuple to its value type and group TTL. |
+
+Turns tuples into `BoundKey`s for a declared slice, applying the slice's TTL table.
+Without a table, or for a group it omits, keys carry no TTL.
+
+**Example**
+
+```ts twoslash
+import { TupleKeyring, type KeySpec } from "@d4ario0/stdx/Unstable";
+
+type Specs = KeySpec<["user", "profile", userId: string], { name: string }>;
+const keys = new TupleKeyring<Specs>({ "user:profile": 300 });
+keys.key(["user", "profile", "42"]).ttlSeconds; // 300
+```
+
+### `KeyRegistry`
+
+```ts
+class KeyRegistry
+new ()
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `define` | `<Args extends readonly string[], Value>(options: KeyOptions): Result<KeyFactory<Args, Value>, DuplicateKeyError>` | Define a key family and record its template. |
+| `entries` | `(): ReadonlyMap<string, number \| undefined>` | Registered templates with their default TTLs. |
+
+Tracks `namespace:name` templates and their TTLs to catch duplicate definitions.
+Register families only, never dynamic keys, so memory stays bounded.
+
+## Interfaces
+
+### `BoundKey`
+
+```ts
+interface BoundKey<Value>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly key` | `string` |  |
+| `readonly tuple` | `KeyTuple` |  |
+| `readonly ttlSeconds?` | `number \| undefined` | Default TTL used by `cacheAside` when the call does not pass one. |
+
+A serialized key bound to the type of value stored under it.
+
+### `KeyOptions`
+
+```ts
+interface KeyOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly namespace` | `string` |  |
+| `readonly name` | `string` |  |
+| `readonly ttlSeconds?` | `number \| undefined` |  |
+
+Options for `defineKey`.
+
+### `KeyFactory`
+
+```ts
+interface KeyFactory<Args extends readonly string[], Value>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly template` | `string` | `namespace:name`, used for TTL tables and duplicate detection. |
+| `readonly namespace` | `string` |  |
+| `readonly name` | `string` |  |
+| `readonly ttlSeconds?` | `number \| undefined` |  |
+
+Factory returned by `defineKey`. Call it with the dynamic segments.
+
+### `KeySpec`
+
+```ts
+interface KeySpec<Tuple extends KeyTuple, Value>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly tuple` | `Tuple` |  |
+| `readonly value` | `Value` |  |
+
+Declare one key family of a slice: its tuple shape and value type. Type-only.
+
+**Example**
+
+```ts twoslash
+import type { KeySpec } from "@d4ario0/stdx/Unstable";
+
+type Specs =
+  | KeySpec<["user", "profile", userId: string], { name: string }>
+  | KeySpec<["user", "flags", userId: string], string[]>;
+```
+
+## Types
+
+### `KeyTuple`
+
+```ts
+type KeyTuple = readonly [namespace: string, name: string, ...segments: string[]];
+```
+
+A key before serialization.
+
+### `KeyValue`
+
+```ts
+type KeyValue<K> = K extends BoundKey<infer Value> ? Value : never;
+```
+
+Value type carried by a `BoundKey`.
+
+### `AnyKeySpec`
+
+```ts
+type AnyKeySpec = KeySpec<KeyTuple, any>;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly tuple` | `KeyTuple` |  |
+| `readonly value` | `any` |  |
+
+Any `KeySpec`.
+
+### `KeyGroup`
+
+```ts
+type KeyGroup<Specs extends AnyKeySpec> = Specs extends KeySpec<infer T, any> ? `${T[0]}:${T[1]}` : never;
+```
+
+`namespace:name` for every family in `Specs`.
+
+### `TTLTable`
+
+```ts
+type TTLTable<Specs extends AnyKeySpec> = { readonly [G in KeyGroup<Specs>]?: number };
+```
+
+TTL in seconds per family in `Specs`. Omit a group for backends that do not expire
+entries; its keys carry no TTL. An unknown group fails to compile.
+
+### `SpecValue`
+
+```ts
+type SpecValue<Specs extends AnyKeySpec, Tuple extends KeyTuple> = Specs extends KeySpec<infer T, infer V>
+  ? Tuple extends T
+    ? V
+    : never
+  : never;
+```
+
+Value type stored under `Tuple` according to `Specs`.

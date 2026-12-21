@@ -1,0 +1,96 @@
+---
+title: Trie, Graph and Priority Queue
+description: Match routes by prefix, find the cheapest path or a task order, and take items by priority, all as immutable values.
+---
+
+These three structures are immutable: every update returns a new value and leaves the old one untouched, so you can keep earlier versions and share them. The reference has every function; this page shows the tasks they are for.
+
+## Match routes and autocomplete with a Trie
+
+A `Trie` stores values by string key. Look up an exact key, list the keys under a prefix, or find the longest stored key that starts an input, which is how a router picks a handler:
+
+```ts twoslash
+import * as Trie from "@d4ario0/stdx/Trie";
+
+const routes = Trie.make(["/", "home"], ["/users/", "users"], ["/users/me", "profile"]);
+
+routes.longestPrefixOf("/users/42"); // ["/users/", "users"]
+routes.longestPrefixOf("/about"); // ["/", "home"]
+Array.from(routes.keysWithPrefix("/users")); // ["/users/", "/users/me"]
+```
+
+Keys are compared exactly: case-sensitive, with no Unicode normalization. Iteration is in ascending string order by UTF-16 code unit, so `"B"` comes before `"a"`. The empty string is a valid key and a prefix of every input, which makes it a natural fallback route.
+
+An update shares the unchanged branches with the original:
+
+```ts twoslash
+import * as Trie from "@d4ario0/stdx/Trie";
+
+const before = Trie.make(["apple", 1], ["apply", 2]);
+const after = before.insert("apt", 3);
+
+before.has("apt"); // false
+after.has("apt"); // true
+```
+
+## Find routes and orderings with a Graph
+
+A `Graph` is a weighted graph of vertices and edges. `shortestPath` finds the cheapest route by total weight, `bfs` visits by hop count, and `topologicalSort` orders tasks so each comes after the ones it depends on. Graphs are directed by default; pass `false` to `Graph.empty` for two-way edges.
+
+```ts twoslash
+import * as Graph from "@d4ario0/stdx/Graph";
+
+const routes = Graph.empty<string>(false)
+  .addEdge("Port", "Park", 9)
+  .flatMap(g => g.addEdge("Port", "Market", 2))
+  .flatMap(g => g.addEdge("Market", "Park", 3))
+  .getOrThrow();
+
+routes.bfs("Port"); // ["Port", "Park", "Market"]: both are one hop away
+routes.shortestPath("Port", "Park").getOrThrow();
+// { path: ["Port", "Market", "Park"], distance: 5 }: the cheaper route takes two hops
+```
+
+Adding an edge creates any missing vertex, and object vertices match by identity. Updates and routes that cannot succeed return a `GraphError` result: read its `code` to see why.
+
+### Order dependent tasks
+
+Add an edge from each task to what depends on it, then sort:
+
+```ts twoslash
+import * as Graph from "@d4ario0/stdx/Graph";
+
+const build = Graph.empty<string>()
+  .addEdge("install", "compile")
+  .flatMap(g => g.addEdge("compile", "test"))
+  .flatMap(g => g.addEdge("compile", "package"))
+  .getOrThrow();
+
+build.topologicalSort().getOrThrow(); // ["install", "compile", "test", "package"]
+```
+
+`topologicalSort` returns a `Result`. A cycle has no valid order, so it fails with a `GraphError` whose `code` is `"Cycle"`, and you never get a partial list.
+
+## Take work by priority with a PriorityQueue
+
+Items come out in comparator order, and items with equal priority come out in insertion order. The comparator follows `Array.sort`: a negative result puts the first argument ahead. `insert` and `pop` return the updated queue, so keep what they return:
+
+```ts twoslash
+import * as PriorityQueue from "@d4ario0/stdx/PriorityQueue";
+
+type Job = { name: string; priority: number };
+
+const jobs = PriorityQueue.make<Job>(
+  (a, b) => b.priority - a.priority, // largest priority first
+  { name: "email", priority: 1 },
+  { name: "payment", priority: 9 },
+);
+
+const next = jobs.insert({ name: "report", priority: 5 }).peek(); // payment
+```
+
+Do not change the fields the comparator reads while an item is in the queue. A comparator that throws or returns `NaN` raises a `Panic`.
+
+## Reference
+
+[`Trie`](/docs/reference/collections/Trie), [`Graph`](/docs/reference/collections/Graph), [`PriorityQueue`](/docs/reference/collections/PriorityQueue)

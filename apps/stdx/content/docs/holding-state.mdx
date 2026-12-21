@@ -1,0 +1,50 @@
+---
+title: Holding State
+description: Share a value, subscribe to changes and derive read-only views with Ref.
+---
+
+A `Ref` holds a value and tells subscribers when it changes:
+
+```ts twoslash
+import { Ref } from "@d4ario0/stdx";
+
+const count = Ref.make(0);
+
+const stop = count.subscribe(n => console.log(n)); // logs 0 now
+count.update(n => n + 1); // logs 1
+count.set(1); // equal value: nothing happens
+stop();
+```
+
+A listener runs once at subscription with the current value. Setting a value equal to the old one does not notify.
+
+## Deriving a view
+
+`Ref.map` makes a read-only view that follows its source:
+
+```ts twoslash
+import { Ref } from "@d4ario0/stdx";
+
+const count = Ref.make(2);
+const doubled = Ref.map(count, n => n * 2);
+
+doubled.get(); // 4
+```
+
+## Comparing values
+
+Pass `equals` to decide what counts as a change. The default compares by value:
+
+```ts twoslash
+import { Ref } from "@d4ario0/stdx";
+
+const position = Ref.make({ x: 0, y: 0 }, { equals: (a, b) => a.x === b.x });
+```
+
+<Callout type="warn" title="Listeners must not throw">
+  A listener that throws is a defect. The other listeners still run, then `@d4ario0/stdx` throws a `Panic`.
+</Callout>
+
+## Reference
+
+[`Ref`](/docs/reference/core/Ref)

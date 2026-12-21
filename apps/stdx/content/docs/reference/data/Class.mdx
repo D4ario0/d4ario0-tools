@@ -1,0 +1,75 @@
+---
+title: "Class"
+description: "Value-equal data classes."
+---
+
+Value-equal data classes. Extend `Data.Class` with a readonly payload and two instances with the same
+fields are equal under `Equals` and produce the same `Hash`, so you can compare and hash records by value.
+
+Fields are shallowly immutable: assigning to one throws, but a nested array or record keeps its
+original reference. Instances compare only when they share a prototype, so `new A({ id: 1 })` never
+equals `new B({ id: 1 })`. Use `TaggedClass` when you need a discriminant to `match` on.
+
+## Import
+
+```ts
+import { Data } from "@d4ario0/stdx"; // used as Data.Class
+// or from the folder subpath
+import { Class } from "@d4ario0/stdx/Data";
+```
+
+## Example
+
+```ts twoslash
+import { Data, Equals } from "@d4ario0/stdx";
+
+class User extends Data.Class<{ id: number; name: string }> {}
+
+const a = new User({ id: 1, name: "Ada" });
+Equals.equals(a, new User({ id: 1, name: "Ada" })); // true
+User.is(a); // true
+```
+
+## Classes
+
+### `Value`
+
+```ts
+class Value implements Equal.Equal
+new (props?: object | undefined)
+```
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `is` | `<T extends Value>(this: abstract new (...args: never[]) => T, value: unknown): value is T` | Narrow an unknown value to an instance of the receiving class. |
+
+Shared implementation of the equality and hashing protocols for data classes.
+
+## Constants
+
+### `Class`
+
+```ts
+const Class: { new <P extends object = {}>(...args: Args<P>): Value & Readonly<P>; is: typeof Value.is; }
+```
+
+#### `Class.is`
+
+```ts
+Class.is<T extends Value>(this: abstract new (...args: never[]) => T, value: unknown): value is T
+```
+
+Extend this class with a readonly payload. Fields are shallowly immutable.
+Nested arrays and records retain their original references.
+
+**Throws** `TypeError` when constructing an instance with a reserved payload field.
+
+**Example**
+
+```ts twoslash
+import { Data, Equals } from "@d4ario0/stdx";
+class User extends Data.Class<{ id: number }> {}
+Equals.equals(new User({ id: 1 }), new User({ id: 1 })); // true
+```

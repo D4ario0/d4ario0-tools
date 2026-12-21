@@ -1,0 +1,140 @@
+---
+title: "Utf16"
+description: "Encode strings as UTF-16 bytes, little- or big-endian, and decode bytes back to text."
+---
+
+Encode strings as UTF-16 bytes, little- or big-endian, and decode bytes back to text. Decoding
+returns `DecodeError` for odd lengths and unpaired surrogates instead of inserting replacement
+characters. Little-endian is the default, as Windows, .NET and Excel exports use it.
+
+Decoding is implemented here rather than with `TextDecoder("utf-16be")`, whose availability
+differs between runtimes and ICU builds.
+
+## Import
+
+```ts
+import { Utf16 } from "@d4ario0/stdx";
+// or from the subpath
+import * as Utf16 from "@d4ario0/stdx/Encoding/Utf16";
+```
+
+## Example
+
+```ts twoslash
+import { Utf16 } from "@d4ario0/stdx";
+
+Utf16.encode("hé");                     // Uint8Array [104, 0, 233, 0]
+Utf16.encode("hé", { endian: "be" });   // Uint8Array [0, 104, 0, 233]
+Utf16.decode(Utf16.encode("hé", { bom: true })).getOrThrow(); // "hé", byte order read from the BOM
+```
+
+## Functions
+
+### `encode`
+
+```ts
+function encode(text: string, options?: EncodeOptions): Uint8Array<ArrayBuffer>
+```
+
+The UTF-16 bytes of a string.
+
+| Parameter | Description |
+| --- | --- |
+| `text` | Any string. Unpaired surrogates are written as U+FFFD, as `Utf8.encode` does, so the output always decodes. |
+| `options` | Byte order and whether to write a byte order mark. |
+
+**Returns** Two bytes per UTF-16 code unit, plus two for the mark.
+
+**Example**
+
+```ts twoslash
+import { Utf16 } from "@d4ario0/stdx";
+// ---cut---
+Utf16.encode("A");                                  // Uint8Array [65, 0]
+Utf16.encode("A", { endian: "be", bom: true });     // Uint8Array [254, 255, 0, 65]
+```
+
+### `decode`
+
+```ts
+function decode(bytes: Uint8Array<ArrayBufferLike>, options?: DecodeOptions | undefined): Result<string, DecodeError>
+```
+
+Decode bytes as strict UTF-16.
+
+| Parameter | Description |
+| --- | --- |
+| `bytes` | UTF-16 bytes. The view's visible range is read; the bytes are not modified. |
+| `options` | Byte order and byte order mark handling. |
+
+**Returns** `Ok` with the string, or `Err` with a `DecodeError` for an odd length or an
+unpaired surrogate.
+
+**Example**
+
+```ts twoslash
+import { Utf16 } from "@d4ario0/stdx";
+// ---cut---
+Utf16.decode(new Uint8Array([0, 104, 0, 233]), { endian: "be" }); // Ok("hé")
+Utf16.decode(new Uint8Array([0xff, 0xfe, 104, 0]));              // Ok("h"), little-endian from the BOM
+Utf16.decode(new Uint8Array([0, 0xd8]));                         // Err(DecodeError), lone surrogate
+```
+
+## Classes
+
+### `DecodeError`
+
+```ts
+class DecodeError extends TaggedError("Utf16.DecodeError")<{
+  /** Byte offset of the problem. */
+  offset: number;
+  message: string;
+}>
+new (props: { offset: number; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Utf16.DecodeError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `offset` | `number` | Byte offset of the problem. |
+
+The bytes were not valid UTF-16: an odd number of bytes, or a surrogate without its pair.
+
+## Interfaces
+
+### `EncodeOptions`
+
+```ts
+interface EncodeOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly endian?` | `Endian \| undefined` | Defaults to `"le"`. |
+| `readonly bom?` | `boolean \| undefined` | Write a byte order mark (U+FEFF) first. Defaults to `false`. |
+
+Options for `encode`.
+
+### `DecodeOptions`
+
+```ts
+interface DecodeOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly endian?` | `Endian \| undefined` | The byte order. When omitted, a leading byte order mark decides it, and text without one is read as little-endian. |
+| `readonly keepBom?` | `boolean \| undefined` | Return a leading U+FEFF as part of the string instead of dropping it. Defaults to `false`. |
+
+Options for `decode`.
+
+## Types
+
+### `Endian`
+
+```ts
+type Endian = "le" | "be";
+```
+
+Byte order of each 16-bit code unit.

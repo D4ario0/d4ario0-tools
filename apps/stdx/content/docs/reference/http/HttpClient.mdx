@@ -1,0 +1,320 @@
+---
+title: "HttpClient"
+description: "Named routes on a base URL, built on `Fetch`."
+---
+
+Named routes on a base URL, built on `Fetch`. A route has a method and path (`path`),
+an optional `input` and `output`, and any `Fetch` options. The verb helpers (`get`,
+`post`, ...) build a whole route in one call. Every call returns an `AsyncResult`.
+
+The request body follows the web platform: `body` is a `BodyInit` (string, `FormData`,
+`URLSearchParams`, `Blob`, ...) sent as is, so build it with the std module for the format
+(`FormData.fromRecord`, `Xml.Element.canonical`, ...). The one rule on top: a plain object or
+array is JSON encoded and sent with `content-type: application/json` unless one is set.
+
+- `input`: a Standard Schema that validates and types `body`. It only describes the shape:
+  `z.instanceof(FormData.Native)` for a form, an object schema for JSON. Without it,
+  `body` is any `BodyInit` or JSON value.
+- `output` schema: a non-2xx status is an `HttpStatus.ResponseError`, otherwise the JSON body is
+  read and validated.
+- `output` callback `(response) => Result<T, E> | AsyncResult<T, E>`: gets the `Response`
+  whatever its status, and decides. Use `HttpStatus.check` when the status matters. The call
+  returns its `T` and `E`.
+- No `output`: the unread `Response`, after the same status check as a schema.
+
+A status error keeps its `response` unread, so an error body can still be decoded.
+
+## Import
+
+```ts
+import { HttpClient } from "@d4ario0/stdx";
+// or from the subpath
+import * as HttpClient from "@d4ario0/stdx/Http/HttpClient";
+```
+
+## Example
+
+```ts twoslash
+import { HttpClient } from "@d4ario0/stdx/Http";
+import { z } from "zod";
+
+const Todo = z.object({
+  id: z.number(),
+  title: z.string(),
+  completed: z.boolean(),
+});
+
+const api = HttpClient.make("https://jsonplaceholder.typicode.com", {
+  headers: { accept: "application/json" },
+  retry: { attempts: 3 },
+  routes: {
+    getTodo: HttpClient.get("/todos/{id}", { output: Todo }),
+    createTodo: HttpClient.post("/todos", { input: Todo.omit({ id: true }), output: Todo, retry: undefined }),
+    health: { route: HttpClient.path("HEAD", "/health") },
+  },
+});
+
+const todo = await api.getTodo({ params: { id: 1 } });
+if (todo.ok) console.log(todo.value.title);
+else console.error(todo.error._tag);
+
+import { FormData, HttpBody, HttpStatus, MediaType } from "@d4ario0/stdx/Http";
+import { Xml } from "@d4ario0/stdx/Encoding";
+import { Result } from "@d4ario0/stdx";
+
+const Receipt = z.object({
+  id: z.string(),
+  total: z.number(),
+});
+
+const files = HttpClient.make("https://files.example.com", {
+  routes: {
+    upload: HttpClient.post("/files", { input: z.instanceof(FormData.Native) }),
+    submit: HttpClient.post("/submit", {
+      headers: { "content-type": MediaType.xml },
+      output: response => Result.gen(async function* () {
+        const ok = yield* HttpStatus.check(response);
+        const xml = yield* HttpBody.text(ok);
+        return Xml.decode(Receipt, xml);
+      }),
+    }),
+  },
+});
+
+const send = Result.fn("send")(async function* (file: File, order: Xml.Element) {
+  // fetch writes the multipart body and its boundary
+  yield* files.upload({ body: FormData.fromRecord({ file }) });
+  return yield* files.submit({ body: yield* order.canonical() });
+});
+```
+
+## Functions
+
+### `path`
+
+```ts
+function path<const M extends Method, const P extends `/${string}`>(method: M, path: P): Path<M, P>
+```
+
+Pair a method with a path. The path must start with `/`.
+
+**Throws** \{
+
+**Example**
+
+```ts twoslash
+import { HttpClient } from "@d4ario0/stdx";
+// ---cut---
+const route = { route: HttpClient.path("GET", "/todos/{id}") };
+```
+
+### `get`
+
+```ts
+function get<P>(route: P): { route: Path<"GET", P>; }
+function get<P, O>(route: P, options: O): NoInfer<O> & { route: Path<"GET", P>; }
+```
+
+A GET route: `HttpClient.get("/todos/{id}", { output: Todo })`.
+
+### `post`
+
+```ts
+function post<P>(route: P): { route: Path<"POST", P>; }
+function post<P, O>(route: P, options: O): NoInfer<O> & { route: Path<"POST", P>; }
+```
+
+A POST route.
+
+### `put`
+
+```ts
+function put<P>(route: P): { route: Path<"PUT", P>; }
+function put<P, O>(route: P, options: O): NoInfer<O> & { route: Path<"PUT", P>; }
+```
+
+A PUT route.
+
+### `patch`
+
+```ts
+function patch<P>(route: P): { route: Path<"PATCH", P>; }
+function patch<P, O>(route: P, options: O): NoInfer<O> & { route: Path<"PATCH", P>; }
+```
+
+A PATCH route.
+
+### `delete`
+
+```ts
+function delete<P>(route: P): { route: Path<"DELETE", P>; }
+function delete<P, O>(route: P, options: O): NoInfer<O> & { route: Path<"DELETE", P>; }
+```
+
+A DELETE route, exported as `HttpClient.delete`.
+
+### `head`
+
+```ts
+function head<P>(route: P): { route: Path<"HEAD", P>; }
+function head<P, O>(route: P, options: O): NoInfer<O> & { route: Path<"HEAD", P>; }
+```
+
+A HEAD route.
+
+### `options`
+
+```ts
+function options<P>(route: P): { route: Path<"OPTIONS", P>; }
+function options<P, O>(route: P, options: O): NoInfer<O> & { route: Path<"OPTIONS", P>; }
+```
+
+An OPTIONS route.
+
+### `query`
+
+```ts
+function query<P>(route: P): { route: Path<"QUERY", P>; }
+function query<P, O>(route: P, options: O): NoInfer<O> & { route: Path<"QUERY", P>; }
+```
+
+A QUERY route (a safe method with a body).
+
+### `make`
+
+```ts
+function make<const Routes extends Record<string, Route>>(baseURL: string | URL, config: Defaults & { routes: Routes; }): Client<Routes>
+```
+
+Create a client with one call per route. Route paths are appended to `baseURL` with `Url.join`,
+keeping the base's query.
+
+Options apply in order client, route, call; later ones win. `headers` and `query` merge per
+key and every `signal` set aborts the call. Other options replace the earlier value whole:
+`retry: undefined` on a route turns the client's retry off.
+
+## Interfaces
+
+### `Path`
+
+```ts
+interface Path<M extends Method = Method, P extends `/${string}` = `/${string}`>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly method` | `M` |  |
+| `readonly path` | `P` |  |
+
+A method and a path relative to the client's base URL. `{name}` path segments become required
+`params` on the call. Build one with `path`.
+
+### `Route`
+
+```ts
+interface Route
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `route` | `Path<Method, '/${string}'>` |  |
+| `input?` | `StandardSchemaV1<unknown, unknown> \| undefined` | Validates and types the call's `body`. Describes the shape only; it does not encode. |
+| `output?` | `StandardSchemaV1<unknown, unknown> \| Decoder<any, any> \| undefined` | A schema for a JSON response, or a `Decoder` callback. |
+| `auth?` | `Fetch.Auth \| undefined` |  |
+| `retry?` | `Fetch.Retry \| undefined` | Retries transient statuses and network failures. Applies only to idempotent methods (GET, HEAD, OPTIONS, PUT, DELETE) or requests with an `Idempotency-Key` header, and never to a `ReadableStream` body. |
+| `signal?` | `AbortSignal \| null \| undefined` | Cancels the call, its retries and its backoff waits with an `AbortError`. Defaults to the signal of a `Request` input. Combined with `timeout`; whichever fires first decides the error. |
+| `query?` | `Readonly<Record<string, Scalar \| readonly Scalar[] \| null \| undefined>> \| undefined` | Merged into the URL's query with `Url.withQuery`: arrays repeat the key, `null` removes it, `undefined` leaves it alone. Keys already in the URL are replaced. |
+| `timeout?` | `number \| undefined` | Milliseconds for the whole call, retries and waits included. Gives a `TimeoutError`. |
+| `fetch?` | `((input: RequestInfo \| URL, init?: RequestInit) => Promise<Response>) \| undefined` | A framework-provided or test implementation. Defaults to `globalThis.fetch`. |
+
+A named endpoint. Any `Fetch` option set here overrides the client's.
+
+### `Verb`
+
+```ts
+interface Verb<M extends Method>
+```
+
+A verb helper. Overloaded instead of defaulting `O`: a default type argument stops lambdas in
+`options` from being typed by the constraint. `NoInfer` keeps `O` inferred from `options` only,
+not from where the route is used.
+
+## Types
+
+### `Method`
+
+```ts
+type Method = "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "HEAD" | "OPTIONS" | "TRACE" | "QUERY";
+```
+
+Standard HTTP method names.
+
+### `Decoder`
+
+```ts
+type Decoder<Out = any, E = any> = (response: Response) => Result<Out, E> | Promise<Result<Out, E>>;
+```
+
+Reads the response, whatever its status. Compose `HttpStatus.check` and `HttpBody` readers.
+
+### `CallOptions`
+
+```ts
+type CallOptions<R extends Route> = Defaults &
+  (R extends { input: infer S extends StandardSchemaV1 }
+    ? { body: StandardSchemaV1.InferInput<S> }
+    : { body?: Body | JsonBody }) &
+  ([Fetch.Params<R["route"]["path"]>] extends [never]
+    ? {}
+    : { params: Record<Fetch.Params<R["route"]["path"]>, string | number> });
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `auth?` | `Fetch.Auth \| undefined` |  |
+| `retry?` | `Fetch.Retry \| undefined` | Retries transient statuses and network failures. Applies only to idempotent methods (GET, HEAD, OPTIONS, PUT, DELETE) or requests with an `Idempotency-Key` header, and never to a `ReadableStream` body. |
+| `signal?` | `AbortSignal \| null \| undefined` | Cancels the call, its retries and its backoff waits with an `AbortError`. Defaults to the signal of a `Request` input. Combined with `timeout`; whichever fires first decides the error. |
+| `query?` | `Readonly<Record<string, Scalar \| readonly Scalar[] \| null \| undefined>> \| undefined` | Merged into the URL's query with `Url.withQuery`: arrays repeat the key, `null` removes it, `undefined` leaves it alone. Keys already in the URL are replaced. |
+| `timeout?` | `number \| undefined` | Milliseconds for the whole call, retries and waits included. Gives a `TimeoutError`. |
+| `fetch?` | `((input: RequestInfo \| URL, init?: RequestInit) => Promise<Response>) \| undefined` | A framework-provided or test implementation. Defaults to `globalThis.fetch`. |
+| `body?` | `Body \| JsonBody \| undefined` |  |
+
+Options for one call: `Fetch` options plus `params` for `{name}` segments and `body`, typed
+by the route's `input`.
+
+### `CallError`
+
+```ts
+type CallError<R extends Route> =
+  | Fetch.Error
+  /** A JSON body that does not serialize (a `BigInt`, a cycle). */
+  | JsonError
+  | (R extends { input: StandardSchemaV1 } ? SchemaError | ValidatorError : never)
+  | (R extends { output: StandardSchemaV1 }
+    ? JsonOutputError
+    : R extends { output: (response: Response) => infer O }
+      ? Result.InferError<Awaited<O>>
+      : ResponseError);
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `field` | `"delay" \| "retries" \| "factor" \| "maxDelay" \| "random"` |  |
+| `value` | `number` |  |
+
+Failures from calling route `R`. An `output` callback's own errors replace the status and
+response-decoding errors.
+
+### `Client`
+
+```ts
+type Client<Routes extends Record<string, Route>> = {
+  readonly [K in keyof Routes]: (
+    ...args: {} extends CallOptions<Routes[K]>
+      ? [options?: CallOptions<Routes[K]>]
+      : [options: CallOptions<Routes[K]>]
+  ) => AsyncResult<CallValue<Routes[K]>, CallError<Routes[K]>>;
+};
+```
+
+One async function per route.

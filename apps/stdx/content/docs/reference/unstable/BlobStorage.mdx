@@ -1,0 +1,301 @@
+---
+title: "BlobStorage"
+description: "Store binary objects by key with content type and metadata, over callbacks an adapter injects (S3, Cloudflare R2, a filesystem)."
+---
+
+<Callout type="warn" title="Unstable">
+  Not covered by semver: any release may change or remove this module.
+</Callout>
+
+Store binary objects by key with content type and metadata, over callbacks an adapter injects
+(S3, Cloudflare R2, a filesystem). Bodies go in as bytes or a `Blob` and come out as bytes. Build a store with `BlobStorage.make`; every
+operation returns a `Result` and adapter rejections become failures. `list`, `putIfAbsent`,
+`uploadUrl` and `downloadUrl` exist on the store only when the adapter provides them. `MemoryBlobAdapter` is the
+in-process reference adapter.
+
+## Import
+
+```ts
+import { BlobStorage } from "@d4ario0/stdx/Unstable";
+```
+
+## Example
+
+```ts twoslash
+import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/Unstable";
+
+const blobs = BlobStorage.make("Avatars", MemoryBlobAdapter());
+await blobs.put("avatars/ada.png", new Uint8Array([1, 2]), { contentType: "image/png" });
+const head = await blobs.head("avatars/ada.png"); // Result<BlobHead, NotPresentError | Error>
+```
+
+## Interfaces
+
+### `BlobHttpMetadata`
+
+```ts
+interface BlobHttpMetadata
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly contentType?` | `string \| undefined` |  |
+| `readonly contentLanguage?` | `string \| undefined` |  |
+| `readonly contentDisposition?` | `string \| undefined` |  |
+| `readonly contentEncoding?` | `string \| undefined` |  |
+| `readonly cacheControl?` | `string \| undefined` |  |
+| `readonly expires?` | `number \| undefined` | When the object stops being cacheable, in milliseconds since the epoch. |
+
+Standard HTTP headers stored with an object. Names follow the headers, so adapters map them
+directly to S3 (`ContentType`, `Expires`, ...) and R2 (`httpMetadata`).
+
+### `BlobPutOptions`
+
+```ts
+interface BlobPutOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly metadata?` | `Readonly<Record<string, string>> \| undefined` | User-defined key-value pairs stored with the object. Use lowercase keys: S3 returns them as HTTP headers, so case does not survive. |
+| `readonly contentType?` | `string \| undefined` |  |
+| `readonly contentLanguage?` | `string \| undefined` |  |
+| `readonly contentDisposition?` | `string \| undefined` |  |
+| `readonly contentEncoding?` | `string \| undefined` |  |
+| `readonly cacheControl?` | `string \| undefined` |  |
+| `readonly expires?` | `number \| undefined` | When the object stops being cacheable, in milliseconds since the epoch. |
+
+Options accepted by `BlobStorage.put`. When `contentType` is absent and the body is a
+`Blob` with a non-empty `type` (as a picked `File` has), the store uses that type.
+
+### `BlobHead`
+
+```ts
+interface BlobHead
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly key` | `string` |  |
+| `readonly size` | `number` | Body length in bytes. |
+| `readonly metadata` | `Readonly<Record<string, string>>` |  |
+| `readonly uploadedAt` | `number` | Milliseconds since the epoch. |
+| `readonly etag?` | `string \| undefined` | Opaque version tag that changes when the content changes. Absent when the adapter cannot supply one. |
+| `readonly contentType?` | `string \| undefined` |  |
+| `readonly contentLanguage?` | `string \| undefined` |  |
+| `readonly contentDisposition?` | `string \| undefined` |  |
+| `readonly contentEncoding?` | `string \| undefined` |  |
+| `readonly cacheControl?` | `string \| undefined` |  |
+| `readonly expires?` | `number \| undefined` | When the object stops being cacheable, in milliseconds since the epoch. |
+
+Object attributes without the body.
+
+### `BlobObject`
+
+```ts
+interface BlobObject
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly body` | `Uint8Array<ArrayBufferLike>` |  |
+| `readonly key` | `string` |  |
+| `readonly size` | `number` | Body length in bytes. |
+| `readonly metadata` | `Readonly<Record<string, string>>` |  |
+| `readonly uploadedAt` | `number` | Milliseconds since the epoch. |
+| `readonly etag?` | `string \| undefined` | Opaque version tag that changes when the content changes. Absent when the adapter cannot supply one. |
+| `readonly contentType?` | `string \| undefined` |  |
+| `readonly contentLanguage?` | `string \| undefined` |  |
+| `readonly contentDisposition?` | `string \| undefined` |  |
+| `readonly contentEncoding?` | `string \| undefined` |  |
+| `readonly cacheControl?` | `string \| undefined` |  |
+| `readonly expires?` | `number \| undefined` | When the object stops being cacheable, in milliseconds since the epoch. |
+
+A stored object with its body.
+
+### `BlobListOptions`
+
+```ts
+interface BlobListOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly prefix?` | `string \| undefined` |  |
+| `readonly limit?` | `number \| undefined` | Maximum entries per page. Adapters may cap it lower. |
+| `readonly cursor?` | `string \| undefined` | Opaque value from a previous page's `cursor`. |
+| `readonly delimiter?` | `string \| undefined` | Group keys by the text between `prefix` and the next occurrence of this delimiter, such as `"/"`. Grouped keys come back in `BlobListPage.prefixes` instead of `objects`. |
+
+Options accepted by `BlobStorage.list`.
+
+### `BlobListEntry`
+
+```ts
+interface BlobListEntry
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly key` | `string` |  |
+| `readonly size` | `number` | Body length in bytes. |
+| `readonly uploadedAt` | `number` | Milliseconds since the epoch. |
+| `readonly etag?` | `string \| undefined` |  |
+
+One object in a `BlobStorage.list` page. Listings carry no content type or metadata,
+since S3 does not return them and R2 returns them only on request. Call `head` for the rest.
+
+### `BlobListPage`
+
+```ts
+interface BlobListPage
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly objects` | `readonly BlobListEntry[]` |  |
+| `readonly prefixes?` | `readonly string[] \| undefined` | Present when `delimiter` was set. Each prefix ends with the delimiter, as in S3. Prefixes count toward `limit`. |
+| `readonly cursor?` | `string \| undefined` |  |
+
+One page of `BlobStorage.list`. `cursor` is absent on the last page. A page may hold fewer
+entries than `limit`, so test for `cursor`, not the entry count.
+
+### `BlobSignedRequest`
+
+```ts
+interface BlobSignedRequest
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly url` | `string` |  |
+| `readonly method` | `"GET" \| "PUT"` |  |
+| `readonly headers` | `Readonly<Record<string, string>>` | Headers the client must send unchanged, such as a signed `content-type`. |
+| `readonly expiresAt` | `number` | Milliseconds since the epoch. |
+
+A time-limited request a client can send without credentials. Treat `url` as a bearer token:
+anyone holding it can perform the operation until `expiresAt`.
+
+### `BlobUploadUrlOptions`
+
+```ts
+interface BlobUploadUrlOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly expiresIn` | `number` | Lifetime in whole seconds. The adapter's backend may cap it (R2 and S3 allow up to 7 days). |
+| `readonly contentType?` | `string \| undefined` | Restrict the upload to this content type. The client must send the same `content-type`. |
+
+Options for `BlobStorage.uploadUrl`.
+
+### `BlobDownloadUrlOptions`
+
+```ts
+interface BlobDownloadUrlOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly expiresIn` | `number` | Lifetime in whole seconds. The adapter's backend may cap it (R2 and S3 allow up to 7 days). |
+
+Options for `BlobStorage.downloadUrl`.
+
+## Types
+
+### `BlobBody`
+
+```ts
+type BlobBody = Uint8Array | Blob;
+```
+
+A body to store: bytes, or a `Blob`/`File` that adapters able to stream pass through without
+buffering it (R2). Other adapters read it into memory.
+
+### `BlobStorageArgs`
+
+```ts
+type BlobStorageArgs = {
+  put: PutFn;
+  get: GetFn;
+  head: HeadFn;
+  delete: DeleteFn;
+  list?: ListFn;
+  putIfAbsent?: PutIfAbsentFn;
+  uploadUrl?: UploadUrlFn;
+  downloadUrl?: DownloadUrlFn;
+};
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `put` | `(key: string, body: BlobBody, options?: BlobPutOptions): Promise<BlobHead>` |  |
+| `get` | `(key: string): Promise<BlobObject \| null>` |  |
+| `head` | `(key: string): Promise<BlobHead \| null>` |  |
+| `delete` | `(key: string): Promise<void>` |  |
+| `list?` | `ListFn \| undefined` |  |
+| `putIfAbsent?` | `PutIfAbsentFn \| undefined` |  |
+| `uploadUrl?` | `UploadUrlFn \| undefined` |  |
+| `downloadUrl?` | `DownloadUrlFn \| undefined` |  |
+
+Callbacks an adapter provides. `put`, `get`, `head` and `delete` are required.
+`list`, `putIfAbsent`, `uploadUrl` and `downloadUrl` are optional, and `BlobStorage.make` removes the matching
+methods from the store type when they are omitted.
+
+### `BlobStorage`
+
+```ts
+type BlobStorage<
+  Tag extends string = string,
+  A extends BlobStorageArgs = BlobStorageArgs,
+> = Core<Tag> &
+  (A extends { list: ListFn } ? { list(options?: BlobListOptions): AsyncResult<BlobListPage, NativeError> } : {}) &
+  (A extends { putIfAbsent: PutIfAbsentFn }
+    ? {
+        putIfAbsent(
+          key: string,
+          body: BlobBody,
+          options?: BlobPutOptions,
+        ): AsyncResult<boolean, NativeError>;
+      }
+    : {}) &
+  (A extends { uploadUrl: UploadUrlFn }
+    ? {
+        /** Sign a PUT request. Fails with {@link InvalidTtlError} when `expiresIn` is not a positive integer. */
+        uploadUrl(
+          key: string,
+          options: BlobUploadUrlOptions,
+        ): AsyncResult<BlobSignedRequest, InvalidTtlError | NativeError>;
+      }
+    : {}) &
+  (A extends { downloadUrl: DownloadUrlFn }
+    ? {
+        /** Sign a GET request. Fails with {@link InvalidTtlError} when `expiresIn` is not a positive integer. */
+        downloadUrl(
+          key: string,
+          options: BlobDownloadUrlOptions,
+        ): AsyncResult<BlobSignedRequest, InvalidTtlError | NativeError>;
+      }
+    : {});
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly _tag` | `Tag` |  |
+| `put` | `(key: string, body: BlobBody, options?: BlobPutOptions): AsyncResult<BlobHead, NativeError>` |  |
+| `get` | `(key: string): AsyncResult<BlobObject, NotPresentError \| NativeError>` |  |
+| `head` | `(key: string): AsyncResult<BlobHead, NotPresentError \| NativeError>` |  |
+| `exists` | `(key: string): AsyncResult<boolean, NativeError>` | Check whether a key exists without fetching its body. |
+| `delete` | `(key: string): AsyncResult<void, NativeError>` |  |
+
+The store returned by `BlobStorage.make`, typed by its tag and the adapter args.
+Build a blob store from a tag and adapter callbacks. The tag becomes `_tag`, so distinct
+stores have distinct types. A missing object is a `NotPresentError`, not a `null` value.
+
+**Example**
+
+```ts twoslash
+import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/Unstable";
+
+const certificates = BlobStorage.make("Certificates", MemoryBlobAdapter());
+const first = await certificates.putIfAbsent("a.cer", new Uint8Array([1])); // Ok(true)
+```

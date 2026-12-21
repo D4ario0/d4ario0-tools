@@ -1,0 +1,122 @@
+---
+title: "NodeKey"
+description: "`Key.readPrivate` and `Key.encryptPkcs8` with PBKDF2 and AES-CBC on `node:crypto`."
+---
+
+`Key.readPrivate` and `Key.encryptPkcs8` with PBKDF2 and AES-CBC on `node:crypto`. Same
+arguments, results and errors as the portable functions. At 600,000 iterations a derivation
+takes about 120 ms instead of about 900 ms. Keys without encryption gain nothing.
+
+## Import
+
+```ts
+import { NodeKey } from "@d4ario0/pki/Runtime/Node";
+```
+
+## Example
+
+```ts twoslash
+import { NodeKey } from "@d4ario0/pki/Runtime/Node";
+
+function unlock(pem: string, password: string) {
+  return NodeKey.readPrivate(pem, { password });
+}
+```
+
+## Functions
+
+### `readPrivate`
+
+```ts
+function readPrivate(input: string | Uint8Array<ArrayBufferLike>, options?: ReadOptions | undefined): Result<PrivateKey, CryptoError>
+```
+
+Read a private key from PKCS#8, encrypted PKCS#8, PKCS#1 or SEC1, in DER or PEM. See
+`Key.readPrivate` for the accepted containers and encryption schemes.
+
+| Parameter | Description |
+| --- | --- |
+| `input` | DER bytes, or PEM text with exactly one private key block. |
+| `options` | `password` for encrypted PKCS#8, plain or wrapped in `Redacted`. |
+
+**Returns** The key, or a CryptoError: `InvalidKey` for malformed or inconsistent keys,
+`DecryptionFailed` for a wrong password, `InvalidArgument` when a password is missing, and
+`UnsupportedAlgorithm` for other key types or encryption schemes.
+
+**Example**
+
+```ts twoslash
+import { NodeKey } from "@d4ario0/pki/Runtime/Node";
+// ---cut---
+function unlock(pem: string, password: string) {
+  return NodeKey.readPrivate(pem, { password });
+}
+```
+
+### `encryptPkcs8`
+
+```ts
+function encryptPkcs8(key: PrivateKey, password: string | Redacted<string>, options?: EncryptOptions | undefined): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Write a private key as DER encrypted PKCS#8 with PBES2: PBKDF2-HMAC-SHA256, a random 16-byte
+salt and AES-256-CBC with a random IV. Byte-compatible with `Key.encryptPkcs8`.
+
+| Parameter | Description |
+| --- | --- |
+| `key` | The key to protect. |
+| `password` | Plain or wrapped in `Redacted`. Encoded as UTF-8. |
+| `options` | `iterations`, from 1,000 to 2,000,000. Defaults to 600,000. |
+
+**Returns** The DER bytes, or a CryptoError: `InvalidKey` for an invalid key, `InvalidArgument`
+for an out-of-range iteration count and `ProviderUnavailable` without secure randomness.
+
+**Example**
+
+```ts twoslash
+import { NodeKey } from "@d4ario0/pki/Runtime/Node";
+import { Pem, Key } from "@d4ario0/pki";
+// ---cut---
+function protect(key: Key.PrivateKey, password: string) {
+  return NodeKey.encryptPkcs8(key, password).flatMap(der => Pem.encode("ENCRYPTED PRIVATE KEY", der));
+}
+```
+
+## Interfaces
+
+### `PrivateKey`
+
+```ts
+interface PrivateKey
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly publicKey` | `PublicKey` | The matching public key, derived and checked when read. |
+| `readonly secret` | `Uint8Array<ArrayBufferLike>` | The private material in the form each provider takes: a PKCS#1 RSAPrivateKey DER for RSA and RSA-PSS, the big-endian scalar padded to the curve size for EC (as the synchronous signature and key agreement code takes it), and the 32-byte seed for Ed25519 and X25519. |
+
+A private key with its public key. Zero `secret` when done with it.
+
+### `ReadOptions`
+
+```ts
+interface ReadOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly password?` | `string \| Redacted<string> \| undefined` | Password of an encrypted PKCS#8 key, as UTF-8, plain or wrapped in `Redacted`. Ignored for unencrypted keys. |
+
+Options for `readPrivate`.
+
+### `EncryptOptions`
+
+```ts
+interface EncryptOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly iterations?` | `number \| undefined` | PBKDF2-HMAC-SHA256 iterations, from 1,000 to 2,000,000. Defaults to 600,000. |
+
+Options for `encryptPkcs8`.

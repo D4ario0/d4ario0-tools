@@ -1,0 +1,67 @@
+---
+title: "TypedCache"
+description: "Cache a declared slice of keys with per-group TTLs."
+---
+
+<Callout type="warn" title="Unstable">
+  Not covered by semver: any release may change or remove this module.
+</Callout>
+
+Cache a declared slice of keys with per-group TTLs. `TypedCache` pairs a
+`KeyValueStore` with a `TupleKeyring`, so each tuple's value type and TTL come
+from one `KeySpec` union. Named to avoid clashing with core's in-process `Cache`.
+
+## Import
+
+```ts
+import { TypedCache } from "@d4ario0/stdx/Unstable";
+```
+
+## Example
+
+```ts twoslash
+import { Temporal } from "@d4ario0/stdx";
+import { KeyValueStore, MemoryAdapter, TupleKeyring, TypedCache, type KeySpec } from "@d4ario0/stdx/Unstable";
+
+type Specs = KeySpec<["user", "seen", userId: string], Temporal.Instant>;
+const cache = new TypedCache<Specs>({
+  store: KeyValueStore.make("Seen", MemoryAdapter()),
+  keys: new TupleKeyring<Specs>({ "user:seen": 60 }),
+});
+const seen = await cache.get(["user", "seen", "42"], async () => Temporal.Now.instant());
+if (seen.ok) console.log(seen.value.toString());
+```
+
+## Classes
+
+### `TypedCache`
+
+```ts
+class TypedCache
+new (options: TypedCacheOptions<Specs>)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `get` | `<const Tuple extends Specs["tuple"]>(tuple: Tuple, load: () => Promise<SpecValue<Specs, Tuple>>): AsyncResult<SpecValue<Specs, Tuple>, CacheStoreError \| CacheLoadError>` | Read through the cache with the group TTL. See `cacheAside` for failure handling. |
+| `invalidate` | `(tuple: Specs["tuple"]): AsyncResult<void, CacheStoreError>` | Remove the cached entry so the next `get` reloads it. |
+
+Typed cache-aside access to one slice of keys.
+
+## Interfaces
+
+### `TypedCacheOptions`
+
+```ts
+interface TypedCacheOptions<Specs extends AnyKeySpec>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly store` | `Core<string>` |  |
+| `readonly keys` | `TupleKeyring<Specs>` |  |
+| `readonly codec?` | `CacheCodec<any, string> \| undefined` | One codec for every value in the slice. Defaults to `jsonCodec`. |
+| `readonly observer?` | `CacheObserver \| undefined` |  |
+| `readonly singleFlight?` | `SingleFlight \| undefined` |  |
+
+Options for `TypedCache`.

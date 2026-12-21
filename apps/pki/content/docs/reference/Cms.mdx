@@ -1,0 +1,312 @@
+---
+title: "Cms"
+description: "Sign and verify CMS SignedData (RFC 5652): attached and detached (`.p7s`) signatures, CAdES-BES signed attributes, and certificate bundles (`.p7b`)."
+---
+
+Sign and verify CMS SignedData (RFC 5652): attached and detached (`.p7s`) signatures, CAdES-BES
+signed attributes, and certificate bundles (`.p7b`).
+
+`verify` checks that each signer's certificate signed the content. It does not decide
+whether to trust that certificate: pass it to `Chain.validate` with the bundled certificates
+as intermediates and your own trust anchors.
+
+## Import
+
+```ts
+import { Cms } from "@d4ario0/pki";
+// or from the subpath
+import * as Cms from "@d4ario0/pki/Cms";
+```
+
+## Example
+
+```ts twoslash
+import { Cms } from "@d4ario0/pki";
+
+async function checkDetached(p7s: Uint8Array, content: Uint8Array) {
+  const signed = Cms.parse(p7s);
+  if (!signed.ok) return signed;
+  return Cms.verify(signed.value, { content }); // Signers still need a trust check.
+}
+```
+
+## Functions
+
+### `parse`
+
+```ts
+function parse(input: Uint8Array | string): Result<SignedData, CmsError>
+```
+
+Read a CMS ContentInfo holding SignedData, in DER, BER or PEM: an attached or detached
+signature, or a `.p7b` certificate bundle. Nothing is verified.
+
+| Parameter | Description |
+| --- | --- |
+| `input` | Bytes, or PEM text with one `CMS`, `PKCS7` or `PKCS #7 SIGNED DATA` block. |
+
+**Returns** The SignedData, or a CmsError with reason `Malformed` or `Unsupported`.
+
+**Example**
+
+```ts twoslash
+import { Cms } from "@d4ario0/pki";
+// ---cut---
+function certificates(p7b: Uint8Array) {
+  return Cms.parse(p7b).map(bundle => bundle.certificates);
+}
+```
+
+### `verify`
+
+```ts
+function verify(signed: SignedData, options?: VerifyOptions): AsyncResult<readonly Signer[], CmsError>
+```
+
+Verify every signer of a SignedData. For each, find its certificate among the bundled and
+supplied ones, check the contentType and messageDigest attributes against the content, check
+an ESS signing certificate attribute when present, and verify the signature. All signers must
+be valid. RSA PKCS#1 v1.5 and RSA-PSS (through Web Crypto), ECDSA and Ed25519 are supported.
+
+Trust is not checked. Validate each returned certificate with `Chain.validate`, check its
+validity at an independently trusted time and its KeyUsage or ExtendedKeyUsage for your purpose.
+
+| Parameter | Description |
+| --- | --- |
+| `signed` | From `parse`. |
+
+**Returns** The verified signers. Fails with a CmsError; see `CmsError` for reasons.
+
+**Example**
+
+```ts twoslash
+import { Cms } from "@d4ario0/pki";
+// ---cut---
+async function check(signed: Cms.SignedData, content: Uint8Array) {
+  const signers = await Cms.verify(signed, { content, cades: true });
+  if (!signers.ok) console.warn(signers.error.reason);
+  return signers;
+}
+```
+
+### `sign`
+
+```ts
+function sign(content: Uint8Array | string, signers: SignerKey | readonly SignerKey[], options?: SignOptions): AsyncResult<Uint8Array<ArrayBuffer>, CmsError>
+```
+
+Sign content as CMS SignedData with CAdES-BES attributes: contentType, messageDigest,
+signingTime and an ESS SigningCertificateV2 naming the signer's certificate (SHA-256). Each
+signer is identified by issuer and serial number, and its certificate is bundled. The result
+is verified before it is returned.
+
+| Parameter | Description |
+| --- | --- |
+| `content` | The bytes to sign. Strings are encoded as UTF-8. |
+| `signers` | One signer, or up to 16. |
+
+**Returns** The DER ContentInfo. Fails with `InvalidKey` when a key does not match its certificate
+or the certificate's KeyUsage forbids signing, `Unsupported` for X25519 keys, and
+`InvalidArgument` for invalid options.
+
+**Example**
+
+```ts twoslash
+import { Cms } from "@d4ario0/pki";
+// ---cut---
+function signPdf(pdf: Uint8Array, signer: Cms.SignerKey) {
+  return Cms.sign(pdf, signer, { detached: true }); // Separate .p7s file
+}
+```
+
+### `bundle`
+
+```ts
+function bundle(certificates: readonly X509.Certificate[], crls?: readonly Uint8Array[]): Result<Uint8Array<ArrayBuffer>, CmsError>
+```
+
+Write a `.p7b` certificate bundle: a SignedData with certificates, optional CRLs and no
+signers, as `openssl crl2pkcs7` makes. Read it back with `parse`.
+
+| Parameter | Description |
+| --- | --- |
+| `certificates` | Certificates to store. Duplicates are dropped, and DER sorts the SET, so readers should not rely on order. |
+| `crls` | DER CRLs to include. |
+
+**Returns** The DER ContentInfo, or a CmsError with reason `InvalidArgument`.
+
+**Example**
+
+```ts twoslash
+import { Cms, Pem, X509 } from "@d4ario0/pki";
+// ---cut---
+function bundle(chain: X509.Certificate[]) {
+  return Cms.bundle(chain).flatMap(der => Pem.encode("PKCS7", der));
+}
+```
+
+## Classes
+
+### `CmsError`
+
+```ts
+class CmsError extends TaggedError("Cms.CmsError")<{
+  message: string;
+  /**
+   * - `Malformed`: not a valid SignedData structure.
+   * - `Unsupported`: an algorithm, version or structure this module does not handle.
+   * - `InvalidArgument`: invalid options, or detached content missing or given twice.
+   * - `InvalidKey`: the key cannot sign, does not match its certificate, or the certificate's
+   *   KeyUsage forbids signing.
+   * - `CertificateNotFound`: no certificate matches a signer identifier.
+   * - `ContentType`: the contentType attribute disagrees with the content.
+   * - `Digest`: the messageDigest attribute does not match the content.
+   * - `SigningCertificate`: the ESS signing certificate attribute names another certificate,
+   *   or is missing when required.
+   * - `Signature`: a signature does not verify.
+   */
+  reason:
+    | "Malformed"
+    | "Unsupported"
+    | "InvalidArgument"
+    | "InvalidKey"
+    | "CertificateNotFound"
+    | "ContentType"
+    | "Digest"
+    | "SigningCertificate"
+    | "Signature";
+  cause?: unknown;
+}>
+new (props: { message: string; reason: "Malformed" | "Unsupported" | "InvalidArgument" | "InvalidKey" | "CertificateNotFound" | "ContentType" | "Digest" | "SigningCertificate" | "Signature"; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Cms.CmsError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason` | `"InvalidArgument" \| "InvalidKey" \| "Signature" \| "Malformed" \| "Unsupported" \| "CertificateNotFound" \| "ContentType" \| "Digest" \| "SigningCertificate"` | - `Malformed`: not a valid SignedData structure. - `Unsupported`: an algorithm, version or structure this module does not handle. - `InvalidArgument`: invalid options, or detached content missing or given twice. - `InvalidKey`: the key cannot sign, does not match its certificate, or the certificate's KeyUsage forbids signing. - `CertificateNotFound`: no certificate matches a signer identifier. - `ContentType`: the contentType attribute disagrees with the content. - `Digest`: the messageDigest attribute does not match the content. - `SigningCertificate`: the ESS signing certificate attribute names another certificate, or is missing when required. - `Signature`: a signature does not verify. |
+| `cause?` | `unknown` |  |
+
+Why a CMS operation failed.
+
+## Interfaces
+
+### `SignerInfo`
+
+```ts
+interface SignerInfo
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly id` | `SignerId` | How the signer names its certificate. |
+| `readonly digestAlgorithm` | `string` | Digest OID, such as SHA-256 `2.16.840.1.101.3.4.2.1`. |
+| `readonly signedAttributes?` | `Uint8Array<ArrayBufferLike> \| undefined` | The `[0]` signed attributes as signed: a DER SET OF Attribute. Absent when the content is signed directly. |
+| `readonly attributes` | `ReadonlyMap<string, readonly Uint8Array<ArrayBufferLike>[]>` | Signed attributes by OID, each with the DER of its values. |
+| `readonly signingTime?` | `number \| undefined` | signingTime in Unix seconds, when present. Claimed by the signer, not proven. |
+| `readonly signatureAlgorithm` | `string` | Signature algorithm OID. `rsaEncryption` and `ecPublicKey` take their digest from `digestAlgorithm`. |
+| `readonly signatureParameters?` | `Uint8Array<ArrayBufferLike> \| undefined` | DER of the algorithm parameters, for RSA-PSS. |
+| `readonly signature` | `Uint8Array<ArrayBufferLike>` | The signature over the signed attributes, or over the content when there are none. |
+| `readonly unsignedAttributes?` | `Uint8Array<ArrayBufferLike> \| undefined` | DER of the `[1]` unsigned attributes, such as a timestamp token. |
+
+One parsed, unverified SignerInfo. Byte arrays are views into the parsed input.
+
+### `SignedData`
+
+```ts
+interface SignedData
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly version` | `number` | CMSVersion: 1 for id-data with issuer-and-serial signers, 3 or more otherwise. |
+| `readonly contentType` | `string` | The encapsulated content type OID, usually id-data. |
+| `readonly content?` | `Uint8Array<ArrayBufferLike> \| undefined` | The encapsulated content. Absent for a detached signature or a certificate bundle. |
+| `readonly certificates` | `readonly X509.Certificate[]` | Bundled X.509 certificates, in file order. Other certificate formats are skipped. |
+| `readonly crls` | `readonly Uint8Array<ArrayBufferLike>[]` | DER of bundled CRLs, for `Crl.parse`. |
+| `readonly signers` | `readonly SignerInfo[]` | Every SignerInfo, unverified. Empty for a certificate bundle. |
+
+A parsed, unverified SignedData.
+
+### `Signer`
+
+```ts
+interface Signer
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly certificate` | `X509.Certificate` | The certificate whose key made the signature. Not yet trusted. |
+| `readonly info` | `SignerInfo` | The SignerInfo that verified. |
+| `readonly signingTime?` | `number \| undefined` | signingTime in Unix seconds, as claimed by the signer. |
+
+A signer whose signature verified.
+
+### `VerifyOptions`
+
+```ts
+interface VerifyOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly content?` | `string \| Uint8Array<ArrayBufferLike> \| undefined` | The content of a detached signature. Must be absent when the SignedData carries it. |
+| `readonly certificates?` | `readonly X509.Certificate[] \| undefined` | More certificates to search for signers, besides the bundled ones. |
+| `readonly cades?` | `boolean \| undefined` | Require the ESS signing certificate attribute, as CAdES-BES does. |
+| `readonly allowSha1?` | `boolean \| undefined` | Accept SHA-1 digests and RSA signatures, for old archives only. |
+| `readonly provider?` | `Crypto \| undefined` | Web Crypto provider for RSA. Defaults to `globalThis.crypto`. |
+| `readonly ecdsa?` | `"sync" \| "web" \| undefined` | Verify ECDSA in `"sync"` TypeScript (default) or through `"web"` Crypto. |
+| `readonly cache?` | `X509.SignatureCache \| undefined` | A shared `X509.signatureCache`. |
+
+Options for `verify`.
+
+### `SignerKey`
+
+```ts
+interface SignerKey
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly key` | `Key.PrivateKey` | The private key that signs. |
+| `readonly certificate` | `X509.Certificate` | The signer's certificate, which must match `key`. |
+
+One signer for `sign`.
+
+### `SignOptions`
+
+```ts
+interface SignOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly detached?` | `boolean \| undefined` | Leave the content out, for a `.p7s` next to the file. Defaults to `false`. |
+| `readonly certificates?` | `readonly X509.Certificate[] \| undefined` | More certificates to bundle, usually the chain. Signer certificates are always bundled. |
+| `readonly signingTime?` | `number \| false \| undefined` | Unix seconds for the signingTime attribute. Defaults to now. `false` leaves it out. |
+| `readonly contentType?` | `string \| undefined` | Encapsulated content type OID. Defaults to id-data. |
+| `readonly signature?` | `X509.SignOptions \| undefined` | Signature digest and scheme. Defaults follow each key. |
+
+Options for `sign`.
+
+## Types
+
+### `SignerId`
+
+```ts
+type SignerId =
+  | {
+      readonly type: "issuerAndSerialNumber";
+      readonly issuerDer: Uint8Array;
+      readonly serialNumber: string;
+    }
+  | { readonly type: "subjectKeyIdentifier"; readonly keyId: Uint8Array };
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly type` | `"issuerAndSerialNumber"` |  |
+| `readonly issuerDer` | `Uint8Array<ArrayBufferLike>` |  |
+| `readonly serialNumber` | `string` |  |
+
+How a signer names its certificate.

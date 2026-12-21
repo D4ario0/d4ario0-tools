@@ -1,0 +1,174 @@
+---
+title: "FormData"
+description: "Work with the platform's `FormData` as immutable values."
+---
+
+Work with the platform's `FormData` as immutable values. `fromRecord` builds a form from a plain record (an
+array value repeats the field, a `File` stays a `File`), `toRecord` groups a form back into arrays, and
+`set`, `append`, `remove` and `merge` return a new form and leave the input alone. Repeated fields keep their
+order.
+
+Read single values with `getString`, `getFile` and their plural forms, which return the first matching
+type or `undefined`. To validate a whole form against a schema, use `decode` or `decodeAsync`: every present
+key holds an array, even for one value, so `title` is `string[]`. To send a form, pass it as the `body` of an
+`HttpClient` request and leave the `content-type` unset so `fetch` adds the multipart boundary.
+
+## Import
+
+```ts
+import { FormData } from "@d4ario0/stdx";
+// or from the subpath
+import * as FormData from "@d4ario0/stdx/Http/FormData";
+```
+
+## Example
+
+```ts twoslash
+import { FormData } from "@d4ario0/stdx";
+
+const form = FormData.fromRecord({ title: "Notes", tag: ["a", "b"] });
+const next = FormData.append(form, "tag", "c");
+FormData.getStrings(next, "tag"); // ["a", "b", "c"]
+```
+
+## Functions
+
+### `fromRecord`
+
+```ts
+function fromRecord(fields: Fields): FormData
+```
+
+Build a native form. Arrays produce repeated fields and empty arrays add nothing.
+
+### `toRecord`
+
+```ts
+function toRecord(form: FormData): Record<string, (string | File)[]>
+```
+
+Group fields by name. Even a single value is an array, as in Url.UrlParams.toRecord.
+
+### `getString`
+
+```ts
+function getString(form: FormData, name: string): string | undefined
+```
+
+Return the first text field of this name, including an empty string, or `undefined` if absent.
+
+### `getStrings`
+
+```ts
+function getStrings(form: FormData, name: string): string[]
+```
+
+Return all text values of this name in submission order.
+
+### `getFile`
+
+```ts
+function getFile(form: FormData, name: string): File | undefined
+```
+
+Return the first file of this name, including an empty file, or `undefined` if absent.
+
+### `getFiles`
+
+```ts
+function getFiles(form: FormData, name: string): File[]
+```
+
+Return all files of this name in submission order.
+
+### `merge`
+
+```ts
+function merge(...forms: readonly FormData[]): FormData
+```
+
+Concatenate forms in order, retaining every occurrence of duplicate names.
+
+### `set`
+
+```ts
+function set(form: FormData, name: string, value: Field): FormData
+```
+
+Replace all occurrences at the first occurrence's position, or add a new field.
+
+### `append`
+
+```ts
+function append(form: FormData, name: string, value: Field): FormData
+```
+
+Add one more value at the end of a copy.
+
+### `remove`
+
+```ts
+function remove(form: FormData, name: string): FormData
+```
+
+Remove every occurrence of the named field from a copy.
+
+### `decode`
+
+```ts
+function decode<S extends Schema.StandardSchemaV1>(schema: S, form: FormData): Result<Schema.InferOutput<S>, Schema.SchemaError | Schema.ValidatorError | Schema.AsyncSchemaError>
+```
+
+Validate grouped fields with a synchronous Standard Schema.
+
+**Returns** The validated value, `SchemaError` for reported issues, `AsyncSchemaError`
+for a promise, or `ValidatorError` if validation throws.
+
+### `decodeAsync`
+
+```ts
+function decodeAsync<S extends Schema.StandardSchemaV1>(schema: S, form: FormData): AsyncResult<Schema.InferOutput<S>, Schema.SchemaError | Schema.ValidatorError>
+```
+
+Validate grouped fields with a synchronous or asynchronous Standard Schema.
+
+**Returns** The validated value, `SchemaError` for reported issues, or `ValidatorError` if validation throws or rejects.
+
+## Types
+
+### `Field`
+
+```ts
+type Field = string | Blob;
+```
+
+Native field values. FormData converts a plain Blob to a File.
+
+### `Fields`
+
+```ts
+type Fields = Readonly<Record<string, Field | readonly Field[]>>;
+```
+
+Map field names to individual values or repeated values.
+
+## Constants
+
+### `Native`
+
+```ts
+const Native: { new (form?: HTMLFormElement, submitter?: HTMLElement | null): FormData; prototype: FormData; }
+```
+
+The platform `FormData` class. Importing this module shadows the global name, so reach the
+class here: `new FormData.Native()`, `z.instanceof(FormData.Native)`.
+An instance of the platform `FormData` class.
+
+**Example**
+
+```ts twoslash
+import { FormData } from "@d4ario0/stdx";
+// ---cut---
+const form = new FormData.Native();
+form instanceof FormData.Native; // true
+```

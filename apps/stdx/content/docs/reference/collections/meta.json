@@ -1,0 +1,17 @@
+{
+  "title": "Collections and values reference",
+  "pages": [
+    "Arr",
+    "BigInt",
+    "Bytes",
+    "Graph",
+    "Map",
+    "Num",
+    "Obj",
+    "PriorityQueue",
+    "Random",
+    "Set",
+    "Str",
+    "Trie"
+  ]
+}

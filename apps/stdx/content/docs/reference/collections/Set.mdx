@@ -1,0 +1,484 @@
+---
+title: "Set"
+description: "Test membership, update sets and compute unions, intersections and differences without mutating the input."
+---
+
+Test membership, update sets and compute unions, intersections and differences
+without mutating the input.
+
+Use the functions on a native `Set`, or chain methods on an `ImmutableSet`
+built with `make` or `from`. `add`, `remove` and
+`toggle` preserve the input's kind.
+
+Membership uses native `Set` equality (SameValueZero): objects match by identity, not by
+contents, and `NaN` matches itself. Members iterate in insertion order, and algebra keeps the
+left-hand set's order first. Callbacks that throw become a `Panic`.
+
+`Set` shadows the global constructor. When you need both, import it under another name:
+`import { Set as Sets } from "@d4ario0/stdx"`.
+
+## Import
+
+```ts
+import { Set } from "@d4ario0/stdx";
+// or from the subpath
+import * as Set from "@d4ario0/stdx/Set";
+```
+
+## Example
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+
+const granted = Set.make("read", "write");
+const effective = granted.add("admin").difference(Set.make("write"));
+
+effective.toArray();          // ["read", "admin"]
+effective.has("write");       // false
+granted.isSubset(Set.make("read", "write", "admin")); // true
+```
+
+## Functions
+
+### `empty`
+
+```ts
+function empty<A = never>(): ImmutableSet<A>
+```
+
+Create an empty set. Give the member type, since there are no members to infer it from.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.empty<string>().add("a").toArray(); // ["a"]
+```
+
+### `make`
+
+```ts
+function make<A = never>(...items: A[]): ImmutableSet<A>
+function make<T extends unknown[]>(...items: T): ImmutableSet<T[number]>
+```
+
+Create a set from the arguments. Repeated values are kept once, at their first position.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.make("docs", "api", "docs").toArray(); // ["docs", "api"]
+```
+
+### `fromIterable`
+
+```ts
+function fromIterable<A>(items: Iterable<A>): ImmutableSet<A>
+```
+
+Snapshot any iterable, such as an array, a native `Set` or a generator. Repeated values are
+kept once, at their first position. Later changes to the source don't affect the result.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+const tags = Set.from(["b", "a", "b"]);
+tags.toArray(); // ["b", "a"]
+```
+
+### `from`
+
+```ts
+function from<A>(items: Iterable<A>): ImmutableSet<A>
+```
+
+Alias for `fromIterable`.
+
+### `values`
+
+```ts
+function values<A>(v: Input<A>): SetIterator<A>
+```
+
+Iterate members in insertion order.
+
+### `toArray`
+
+```ts
+function toArray<A>(v: Input<A>): A[]
+```
+
+Copy the members into a new array, in insertion order.
+
+### `size`
+
+```ts
+function size<A>(v: Input<A>): number
+```
+
+Number of members.
+
+### `isEmpty`
+
+```ts
+function isEmpty<A>(v: Input<A>): boolean
+```
+
+Whether the set has no members.
+
+### `has`
+
+```ts
+function has<A>(v: Input<A>, value: A): boolean
+```
+
+Whether the value is a member. Objects are members only by identity.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+const point = { x: 1 };
+const points = Set.make(point);
+Set.has(points, point);    // true
+Set.has(points, { x: 1 }); // false: a different object
+```
+
+### `add`
+
+```ts
+function add<A>(v: ImmutableSet<A>, value: A): ImmutableSet<A>
+function add<A>(v: ReadonlySet<A>, value: A): ReadonlySet<A>
+```
+
+Add a member at the end. When the value is already a member, the input set is returned
+unchanged. A native set gives back a native set, and an `ImmutableSet` gives back an
+`ImmutableSet`.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+const tags = new globalThis.Set(["a"]);
+Set.add(tags, "b");          // a new Set {"a", "b"}
+Set.add(tags, "a") === tags; // true
+```
+
+### `remove`
+
+```ts
+function remove<A>(v: ImmutableSet<A>, value: A): ImmutableSet<A>
+function remove<A>(v: ReadonlySet<A>, value: A): ReadonlySet<A>
+```
+
+Remove a member. When the value is not a member, the input set is returned unchanged. The
+result has the same kind as the input.
+
+### `toggle`
+
+```ts
+function toggle<A>(v: ImmutableSet<A>, value: A): ImmutableSet<A>
+function toggle<A>(v: ReadonlySet<A>, value: A): ReadonlySet<A>
+```
+
+Remove the value if it is a member, otherwise add it at the end. Handy for checkbox and
+selection state. The result has the same kind as the input.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+const selected = Set.make("row-1", "row-2");
+selected.toggle("row-2").toggle("row-3").toArray(); // ["row-1", "row-3"]
+```
+
+### `union`
+
+```ts
+function union<A, B>(v: Input<A>, other: Input<B>): ReadonlySet<A | B>
+```
+
+Members of either set: all of `v`, then the members of `other` that `v` lacks.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.make(1, 2).union(Set.make(2, 3)).toArray(); // [1, 2, 3]
+```
+
+### `intersection`
+
+```ts
+function intersection<A>(v: Input<A>, other: Input<unknown>): ReadonlySet<A>
+```
+
+Members of both sets, in the order of `v`.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.make(3, 1, 2).intersection(Set.make(1, 3)).toArray(); // [3, 1]
+```
+
+### `difference`
+
+```ts
+function difference<A>(v: Input<A>, other: Input<unknown>): ReadonlySet<A>
+```
+
+Members of `v` that are not in `other`.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.make(1, 2, 3).difference(Set.make(2)).toArray(); // [1, 3]
+```
+
+### `symmetricDifference`
+
+```ts
+function symmetricDifference<A, B>(v: Input<A>, other: Input<B>): ReadonlySet<A | B>
+```
+
+Members of exactly one of the two sets. Members only in `v` come first, then members only in
+`other`.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.make(1, 2, 3).symmetricDifference(Set.make(3, 4)).toArray(); // [1, 2, 4]
+```
+
+### `isSubset`
+
+```ts
+function isSubset(v: Input<unknown>, other: Input<unknown>): boolean
+```
+
+Whether every member of `v` is also in `other`. An empty set is a subset of every set.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+const required = Set.make("read");
+required.isSubset(Set.make("read", "write")); // true
+```
+
+### `isSuperset`
+
+```ts
+function isSuperset(v: Input<unknown>, other: Input<unknown>): boolean
+```
+
+Whether `v` contains every member of `other`.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+const granted = Set.make("read", "write", "admin");
+granted.isSuperset(Set.make("read", "write")); // true
+```
+
+### `isDisjoint`
+
+```ts
+function isDisjoint(v: Input<unknown>, other: Input<unknown>): boolean
+```
+
+Whether the two sets share no members. Scans the smaller set.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.make("a", "b").isDisjoint(Set.make("c")); // true
+```
+
+### `equals`
+
+```ts
+function equals(v: Input<unknown>, other: Input<unknown>): boolean
+```
+
+Whether both sets have exactly the same members. Insertion order is ignored.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.make(1, 2).equals(Set.make(2, 1)); // true
+```
+
+### `map`
+
+```ts
+function map<A, B>(v: Input<A>, fn: (value: A) => B): ReadonlySet<B>
+```
+
+Transform each member. Results that are equal collapse into one member, so the result can be
+smaller than the input.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.make("Ada", "ada", "Lin").map(name => name.toLowerCase()).toArray(); // ["ada", "lin"]
+```
+
+### `flatMap`
+
+```ts
+function flatMap<A, B>(v: Input<A>, fn: (value: A) => Iterable<B>): ReadonlySet<B>
+```
+
+Replace each member with the values of an iterable, keeping each resulting value once.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+const roles = Set.make("editor", "viewer");
+const can: Record<string, string[]> = { editor: ["read", "write"], viewer: ["read"] };
+roles.flatMap(role => can[role]).toArray(); // ["read", "write"]
+```
+
+### `filter`
+
+```ts
+function filter<A, B extends A>(v: Input<A>, fn: (value: A) => value is B): ReadonlySet<B>
+function filter<A>(v: Input<A>, fn: (value: A) => boolean): ReadonlySet<A>
+```
+
+Keep the members that pass the predicate. With a type guard, the result has the narrowed
+member type.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.make(1, 2, 3, 4).filter(n => n % 2 === 0).toArray(); // [2, 4]
+```
+
+### `filterMap`
+
+```ts
+function filterMap<A, B, E>(v: Input<A>, fn: (value: A) => Result<B, E>): ReadonlySet<B>
+```
+
+Run a fallible transform on every member and keep the distinct `Ok` values. Members whose
+result is `Err` are dropped.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+import { Num } from "@d4ario0/stdx";
+
+Set.make("1", "x", "01", "2").filterMap(Num.parseInteger).toArray(); // [1, 2]
+```
+
+### `reduce`
+
+```ts
+function reduce<A, B>(v: Input<A>, initial: B, fn: (acc: B, value: A) => B): B
+```
+
+Fold the members into one value, in insertion order.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+Set.make(1, 2, 3).reduce(0, (sum, n) => sum + n); // 6
+```
+
+## Classes
+
+### `ImmutableSet`
+
+```ts
+class ImmutableSet implements Iterable<A>
+new (data: ReadonlySet<A>)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `size` | `number` | Number of members. |
+| `values` | `(): SetIterator<A>` | Iterate members in insertion order. |
+| `keys` | `(): SetIterator<A>` | Same as `values()`, as on a native set. |
+| `entries` | `(): SetIterator<[A, A]>` | Iterate `[member, member]` pairs, as on a native set. |
+| `forEach` | `(fn: (value: A, key: A, set: ImmutableSet<A>) => void, thisArg?: unknown): void` | Visit each member, like `Set.prototype.forEach`. A throwing callback becomes a `Panic`. |
+| `isEmpty` | `(): boolean` | Whether the set has no members. |
+| `has` | `(value: A): boolean` | Whether the value is a member. |
+| `add` | `(value: A): ImmutableSet<A>` | Add a member at the end. Returns this set when the value is already a member. See `add`. |
+| `remove` | `(value: A): ImmutableSet<A>` | Remove a member. Returns this set when the value is not a member. See `remove`. |
+| `toggle` | `(value: A): ImmutableSet<A>` | Remove the value if it is a member, otherwise add it. See `toggle`. |
+| `union` | `<B>(other: Input<B>): ImmutableSet<A \| B>` | Members of either set. See `union`. |
+| `intersection` | `(other: Input<unknown>): ImmutableSet<A>` | Members of both sets, in this set's order. See `intersection`. |
+| `difference` | `(other: Input<unknown>): ImmutableSet<A>` | Members of this set that are not in `other`. See `difference`. |
+| `symmetricDifference` | `<B>(other: Input<B>): ImmutableSet<A \| B>` | Members of exactly one of the two sets. See `symmetricDifference`. |
+| `isSubset` | `(other: Input<unknown>): boolean` | Whether every member of this set is in `other`. See `isSubset`. |
+| `isSuperset` | `(other: Input<unknown>): boolean` | Whether this set contains every member of `other`. See `isSuperset`. |
+| `isDisjoint` | `(other: Input<unknown>): boolean` | Whether the two sets share no members. See `isDisjoint`. |
+| `equals` | `(other: Input<unknown>): boolean` | Whether both sets have the same members, in any order. See `equals`. |
+| `map` | `<B>(fn: (value: A) => B): ImmutableSet<B>` | Transform each member. Results that collide are kept once. See `map`. |
+| `flatMap` | `<B>(fn: (value: A) => Iterable<B>): ImmutableSet<B>` | Replace each member with zero or more values, kept once each. See `flatMap`. |
+| `filter` | `<B>(fn: (value: A) => value is B): ImmutableSet<B>; (fn: (value: A) => boolean): ImmutableSet<A>` | Keep members that pass the predicate. A type guard narrows the member type. See `filter`. |
+| `filterMap` | `<B, E>(fn: (value: A) => Result<B, E>): ImmutableSet<B>` | Keep the distinct `Ok` values of a fallible transform. See `filterMap`. |
+| `reduce` | `<B>(initial: B, fn: (acc: B, value: A) => B): B` | Fold members into one value, in insertion order. See `reduce`. |
+| `toArray` | `(): A[]` | Copy the members into a new array, in insertion order. |
+| `toSet` | `(): Set<A>` | Copy the members into an independent, mutable native `Set`. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `from` | `<A>(items: Iterable<A>): ImmutableSet<A>` | Snapshot the members of an iterable. Prefer the module's `from`. |
+
+A frozen, chainable set. Create one with `make`, `from` or `empty`.
+
+Every method mirrors the module function of the same name and returns an `ImmutableSet`, so
+you can chain updates and algebra. It is iterable and has `size`, `has`, `keys`, `values`,
+`entries` and `forEach` like a native set, but `instanceof Set` is false and it does not
+satisfy TypeScript's ESNext `ReadonlySet` interface. Call `toSet()` when an API needs a native
+set, or `toArray()` for an array.
+
+Immutability is shallow: members keep their original references.
+
+**Example**
+
+```ts twoslash
+import { Set } from "@d4ario0/stdx";
+// ---cut---
+const names = Set.make("Ada", "Lin")
+  .map(name => name.toUpperCase())
+  .add("GRACE");
+
+names.toArray(); // ["ADA", "LIN", "GRACE"]
+```

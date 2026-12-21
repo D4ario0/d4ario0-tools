@@ -1,0 +1,23 @@
+name: Setup
+description: Install pnpm, Node.js and the workspace dependencies from the lockfile.
+
+inputs:
+  node-version:
+    description: Node.js version to install.
+    default: "26"
+
+runs:
+  using: composite
+  steps:
+    # pnpm 12 ships a native executable, so it does not need Node.js installed first.
+    - uses: pnpm/action-setup@v6.1.1
+      with:
+        version: 12.18.0
+        cache: true
+
+    - uses: actions/setup-node@v7.2.0
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - run: pnpm install --frozen-lockfile
+      shell: bash

@@ -1,0 +1,86 @@
+---
+title: "Function"
+description: "Compose synchronous steps."
+---
+
+Compose synchronous steps. `pipe(value, f, g, h)` passes a value through the functions in order and
+returns the result; `flow(f, g, h)` builds a reusable function from the same steps. Both are typed up to
+eleven steps. Each step receives the previous result as it is: a promise stays a promise and a `Result`
+stays a `Result`, so `pipe` does not unwrap or await.
+
+A `Result` has its own methods (`map`, `flatMap`, `fold`), so a chain on a `Result` rarely needs `pipe`.
+It is useful for plain values and for functions you want to name once and reuse.
+
+## Import
+
+```ts
+import { pipe, flow } from "@d4ario0/stdx";
+import { pipe, flow } from "@d4ario0/stdx/Function";
+```
+
+## Example
+
+```ts twoslash
+import { pipe } from "@d4ario0/stdx";
+
+pipe(" Ada ", text => text.trim(), text => text.length); // 3
+```
+
+## Functions
+
+### `pipe`
+
+```ts
+function pipe<A>(value: A): A
+function pipe<A, B>(value: A, ab: Step<A, B>): B
+function pipe<A, B, C>(value: A, ab: Step<A, B>, bc: Step<B, C>): C
+function pipe<A, B, C, D>(value: A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>): D
+function pipe<A, B, C, D, E>(value: A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>): E
+function pipe<A, B, C, D, E, F>(value: A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>): F
+function pipe<A, B, C, D, E, F, G>(value: A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>, fg: Step<F, G>): G
+function pipe<A, B, C, D, E, F, G, H>(value: A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>, fg: Step<F, G>, gh: Step<G, H>): H
+function pipe<A, B, C, D, E, F, G, H, I>(value: A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>, fg: Step<F, G>, gh: Step<G, H>, hi: Step<H, I>): I
+function pipe<A, B, C, D, E, F, G, H, I, J>(value: A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>, fg: Step<F, G>, gh: Step<G, H>, hi: Step<H, I>, ij: Step<I, J>): J
+function pipe<A, B, C, D, E, F, G, H, I, J, K>(value: A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>, fg: Step<F, G>, gh: Step<G, H>, hi: Step<H, I>, ij: Step<I, J>, jk: Step<J, K>): K
+```
+
+Pass a value through up to ten functions in order. With no steps, return the input.
+
+**Throws** `Panic` if a step throws synchronously.
+
+**Example**
+
+```ts twoslash
+import { pipe } from "@d4ario0/stdx";
+
+pipe("  Ada ", s => s.trim(), s => s.length); // 3
+```
+
+### `flow`
+
+```ts
+function flow<Args extends unknown[], A>(first: (...args: Args) => A): (...args: Args) => A
+function flow<Args extends unknown[], A, B>(first: (...args: Args) => A, ab: Step<A, B>): (...args: Args) => B
+function flow<Args extends unknown[], A, B, C>(first: (...args: Args) => A, ab: Step<A, B>, bc: Step<B, C>): (...args: Args) => C
+function flow<Args extends unknown[], A, B, C, D>(first: (...args: Args) => A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>): (...args: Args) => D
+function flow<Args extends unknown[], A, B, C, D, E>(first: (...args: Args) => A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>): (...args: Args) => E
+function flow<Args extends unknown[], A, B, C, D, E, F>(first: (...args: Args) => A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>): (...args: Args) => F
+function flow<Args extends unknown[], A, B, C, D, E, F, G>(first: (...args: Args) => A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>, fg: Step<F, G>): (...args: Args) => G
+function flow<Args extends unknown[], A, B, C, D, E, F, G, H>(first: (...args: Args) => A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>, fg: Step<F, G>, gh: Step<G, H>): (...args: Args) => H
+function flow<Args extends unknown[], A, B, C, D, E, F, G, H, I>(first: (...args: Args) => A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>, fg: Step<F, G>, gh: Step<G, H>, hi: Step<H, I>): (...args: Args) => I
+function flow<Args extends unknown[], A, B, C, D, E, F, G, H, I, J>(first: (...args: Args) => A, ab: Step<A, B>, bc: Step<B, C>, cd: Step<C, D>, de: Step<D, E>, ef: Step<E, F>, fg: Step<F, G>, gh: Step<G, H>, hi: Step<H, I>, ij: Step<I, J>): (...args: Args) => J
+```
+
+Compose up to ten functions into a reusable function. Only the first can take
+multiple arguments. Each later step receives one value.
+
+**Throws** The returned function throws `Panic` if a step throws synchronously.
+
+**Example**
+
+```ts twoslash
+import { flow } from "@d4ario0/stdx";
+
+const label = flow((name: string) => name.trim(), name => name.toUpperCase());
+label(" Ada "); // "ADA"
+```

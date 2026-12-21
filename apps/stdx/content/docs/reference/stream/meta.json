@@ -1,0 +1,8 @@
+{
+  "title": "Streams reference",
+  "pages": [
+    "AsyncIter",
+    "Iter",
+    "TextStream"
+  ]
+}

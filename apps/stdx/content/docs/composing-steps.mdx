@@ -1,0 +1,153 @@
+---
+title: Composing Steps
+description: Write several fallible steps in order with Result.fn and yield*, including async steps that return AsyncResult.
+---
+
+[Errors as values](/docs/errors-as-values) chained steps with `map` and `flatMap`. That works for short chains, but each step adds a callback, and a step that needs two earlier values forces nesting. `Result.fn` writes the same steps as straight-line code:
+
+- `yield*` on a success gives you the value inside it.
+- `yield*` on a failure stops the generator, and that failure becomes the result.
+- The return value becomes the success. Returning a `Result` passes it through as is.
+- TypeScript infers the error type as the union of every error you yielded.
+
+## Define a function
+
+`Result.fn` takes a name and a generator body. The parameters sit on the function and the types are inferred from them:
+
+```ts twoslash
+import { Num, Result, TaggedError } from "@d4ario0/stdx";
+
+class BadLink extends TaggedError("BadLink")<{ link: string; message: string }> {}
+class TooFew extends TaggedError("TooFew")<{ quantity: number; message: string }> {}
+
+const parseLink = Result.fn("parseLink")(function* (link: string) {
+  return yield* Result.try(
+    () => new URL(link),
+    () => new BadLink({ link, message: "Not a valid URL" }),
+  );
+});
+
+const readQuantity = Result.fn("readQuantity")(function* (link: string) {
+  const url = yield* parseLink(link);
+  const quantity = yield* Num.parseInteger(url.searchParams.get("qty") ?? "1");
+  if (quantity < 1) {
+    yield* new TooFew({ quantity, message: "Order at least one item" });
+  }
+  return quantity;
+});
+// (link: string) => Result<number, BadLink | Num.ParseError | TooFew>
+```
+
+Plain and fallible steps mix freely. `searchParams.get` cannot fail, so it needs no `yield*`. If `parseLink` fails, nothing after it runs. A `TaggedError` instance can be yielded directly, which reads like a guard clause: `yield* new TooFew(...)` does the same as `yield* Result.error(new TooFew(...))`.
+
+Each call runs the body from the start. A synchronous generator returns a `Result` and an `async function*` returns an `AsyncResult`.
+
+The name becomes the function's `name`, which helps in stack traces and logs. Inside the body, `this.name` gives the same string, so an error message can say where it came from. Leave the name out and the generator's own name is used:
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const half = Result.fn(function* half(n: number) {
+  return n / 2;
+}); // half.name === "half"
+```
+
+The body must be a `function*`, not an arrow function, because `this` carries the name. `this` holds only `name`. To bind a class instance, use `Result.gen(this, ...)` or [`Service`](/docs/services).
+
+## A one-off flow
+
+For a flow that is not its own function, `Result.gen` runs a generator right away and returns a finished `Result`. Use it inside another function body, not as the way you define operations:
+
+```ts twoslash
+import { Json, Result } from "@d4ario0/stdx";
+
+const flow = Result.gen(function* () {
+  const a = yield* Json.parse("[1]");
+  const b = yield* Json.parse("[2]");
+  return [a, b];
+});
+```
+
+Exported operations use `Result.fn`: it names the function, takes its parameters directly, and runs the body again on each call.
+
+## Validate external data
+
+`Json.parse` returns `unknown`, because JSON can hold anything. Pass it to `Schema.parse` to check its shape with any Standard Schema library, such as Zod:
+
+```ts twoslash
+import { Json, Result, Schema } from "@d4ario0/stdx";
+import { z } from "zod";
+
+const Config = z.object({ port: z.number().int().min(1).max(65535) });
+
+const readConfig = Result.fn("readConfig")(function* (text: string) {
+  const raw = yield* Json.parse(text);
+  return yield* Schema.parse(Config, raw);
+});
+
+readConfig('{"port":8080}'); // success, { port: 8080 }
+```
+
+## Asynchronous steps
+
+Use an `async function*` when a step returns an `AsyncResult`. The function then returns an `AsyncResult`, which you `await` like a promise. `Fetch` is one: it returns the failure instead of throwing, so it needs no wrapper:
+
+```ts twoslash
+import { Fetch, HttpBody, HttpStatus, Result, Schema } from "@d4ario0/stdx";
+import { z } from "zod";
+
+const Config = z.object({ port: z.number().int() });
+
+const loadConfig = Result.fn("loadConfig")(async function* (url: string) {
+  const response = yield* Fetch(url, { timeout: 5000 });
+  const raw = yield* HttpBody.json(yield* HttpStatus.check(response));
+  return yield* Schema.parse(Config, raw);
+});
+
+const config = await loadConfig("https://example.com/config.json");
+if (!config.ok) console.error(config.error._tag);
+```
+
+The error type is the union of the HTTP errors and the schema errors. `yield*` works on both `Result` and `AsyncResult` inside an async generator, so synchronous steps need no changes. You can also `await` ordinary promises in the body. See [Making HTTP requests](/docs/http-requests).
+
+## Exceptions
+
+A `Result.fn` body does not catch exceptions. If it throws, the exception propagates. Wrap a call that throws with `Result.try` and `yield*` the result, so the failure becomes a typed error:
+
+```ts twoslash
+import { Result, TaggedError } from "@d4ario0/stdx";
+
+class BadZone extends TaggedError("BadZone")<{ zone: string; message: string }> {}
+
+const localTime = Result.fn("localTime")(function* (instant: Temporal.Instant, zone: string) {
+  const zoned = yield* Result.try(
+    () => instant.toZonedDateTimeISO(zone),
+    () => new BadZone({ zone, message: `Unknown time zone ${zone}` }),
+  );
+  return zoned.toPlainDateTime().toString();
+});
+```
+
+To turn any exception from a whole body into a failure, use `Result.genCatching`.
+
+## Collapse an error union
+
+Keep separate error types while callers handle them differently. When a caller only needs to know that the import failed, wrap the union in one error with `mapError` and keep the original as `cause` for logs:
+
+```ts twoslash
+import { Num, Result, TaggedError } from "@d4ario0/stdx";
+
+class ImportFailed extends TaggedError("ImportFailed")<{ cause: Num.ParseError; message: string }> {}
+
+const imported = Num.parseInteger("two").mapError(
+  cause => new ImportFailed({ cause, message: "Cannot import this cart" }),
+);
+```
+
+<Callout type="idea" title="Name your steps">
+  Give each validation or external call a named function. Someone reading the generator should follow the workflow without opening each step.
+</Callout>
+
+## Reference
+
+[`Result`](/docs/reference/core/Result), [`Schema`](/docs/reference/core/Schema)

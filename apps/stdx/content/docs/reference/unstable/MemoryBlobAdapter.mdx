@@ -1,0 +1,71 @@
+---
+title: "MemoryBlobAdapter"
+description: "In-process adapter for `BlobStorage.make`, for tests and single-instance defaults."
+---
+
+<Callout type="warn" title="Unstable">
+  Not covered by semver: any release may change or remove this module.
+</Callout>
+
+In-process adapter for `BlobStorage.make`, for tests and single-instance defaults.
+It provides `list` and `putIfAbsent`, but not signed URLs.
+
+## Import
+
+```ts
+import { MemoryBlobAdapter } from "@d4ario0/stdx/Unstable";
+```
+
+## Example
+
+```ts twoslash
+import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/Unstable";
+
+const blobs = BlobStorage.make("Files", MemoryBlobAdapter());
+await blobs.put("a.txt", new Uint8Array([1]), { contentType: "text/plain" });
+```
+
+## Functions
+
+### `MemoryBlobAdapter`
+
+```ts
+function MemoryBlobAdapter(options?: MemoryBlobAdapterOptions): MemoryBlobArgs
+```
+
+Create an adapter backed by a `Map`. Bodies are copied on `put` (a `Blob` is read in full) and
+on `get`, so callers cannot mutate stored bytes. `etag` is the SHA-256 of the body as hex. `list` cursors are the last key or prefix of the previous page. Each call returns
+an independent store.
+
+## Interfaces
+
+### `MemoryBlobAdapterOptions`
+
+```ts
+interface MemoryBlobAdapterOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly clock?` | `Pick<Clock.Clock, "now"> \| undefined` | Source of `uploadedAt`. Defaults to `Clock.system`; pass `Clock.manual()` in tests. |
+
+Options for `MemoryBlobAdapter`.
+
+## Types
+
+### `MemoryBlobArgs`
+
+```ts
+type MemoryBlobArgs = Required<Omit<BlobStorageArgs, "uploadUrl" | "downloadUrl">>;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `put` | `(key: string, body: BlobBody, options?: BlobPutOptions): Promise<BlobHead>` |  |
+| `list` | `(options?: BlobListOptions): Promise<BlobListPage>` |  |
+| `get` | `(key: string): Promise<BlobObject \| null>` |  |
+| `head` | `(key: string): Promise<BlobHead \| null>` |  |
+| `delete` | `(key: string): Promise<void>` |  |
+| `putIfAbsent` | `(key: string, body: BlobBody, options?: BlobPutOptions): Promise<boolean>` |  |
+
+Every callback except signed URLs, which an in-process store cannot offer.

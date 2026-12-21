@@ -1,0 +1,299 @@
+---
+title: "Csv"
+description: "Read and write CSV as a whole string or a stream of text or UTF-8 chunks."
+---
+
+Read and write CSV as a whole string or a stream of text or UTF-8 chunks.
+Cells stay strings, so identifiers such as `001` keep their leading zeros.
+
+Set `headers: true` to read objects keyed by the first row. To write objects,
+supply `columns` in output order. Malformed records and records exceeding
+`maxRecordSize` (1,048,576 UTF-16 code units by default) return a `CsvError`.
+Invalid output options or rows return a `StringifyError`. Streams yield
+the first failure and then stop.
+
+## Import
+
+```ts
+import { Csv } from "@d4ario0/stdx";
+// or from the subpath
+import * as Csv from "@d4ario0/stdx/Encoding/Csv";
+```
+
+## Example
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+import { Csv } from "@d4ario0/stdx";
+
+const output = Result.gen(function* () {
+  const rows = yield* Csv.parse('name,id,role\n"Lee, Jo",001,admin', { headers: true });
+  // [{ name: "Lee, Jo", id: "001", role: "admin" }]
+  const text = yield* Csv.stringify(rows, { columns: ["name", "id"], headers: true });
+  return text;
+});
+
+if (output.ok) console.log(output.value); // 'name,id\r\n"Lee, Jo",001'
+```
+
+## Functions
+
+### `isCsvError`
+
+```ts
+function isCsvError(value: unknown): value is CsvError
+```
+
+Narrow an unknown error to `CsvError`, for example when handling UTF-8 and CSV errors together.
+
+**Example**
+
+```ts twoslash
+import { Csv } from "@d4ario0/stdx";
+// ---cut---
+const failed = Csv.parse("a,b\n\"unterminated");
+if (!failed.ok && Csv.isCsvError(failed.error)) console.log(failed.error.line);
+```
+
+### `parse`
+
+```ts
+function parse<H extends boolean = false>(text: string, options?: DecodeOptions<H>): Result<Output<H>[], CsvError>
+```
+
+Read a complete CSV document. Empty input yields an empty array. A leading BOM is ignored.
+
+| Parameter | Description |
+| --- | --- |
+| `text` | CSV with CRLF, LF or CR separators. Escape a quote inside a quoted cell by doubling it. |
+| `options` | See `DecodeOptions`. |
+
+**Returns** Rows of strings, objects with `headers: true`, or the first `CsvError`.
+Invalid options return a `CsvError` with kind `Options`.
+
+**Example**
+
+```ts twoslash
+import { Csv } from "@d4ario0/stdx";
+// ---cut---
+Csv.parse('"Lee, Jo",001').getOrThrow(); // [["Lee, Jo", "001"]]
+Csv.parse("id;name\n001;Jo", { delimiter: ";", headers: true }).getOrThrow(); // [{ id: "001", name: "Jo" }]
+```
+
+### `decodeString`
+
+```ts
+function decodeString<H extends boolean = false>(chunks: Source<string>, options?: DecodeOptions<H>): AsyncGenerator<Result<Output<H>, CsvError>, any, any>
+```
+
+Read CSV incrementally, preserving quoted fields and escapes across chunk boundaries.
+
+| Parameter | Description |
+| --- | --- |
+| `chunks` | A synchronous or asynchronous iterable of text chunks. |
+| `options` | See `DecodeOptions`. |
+
+**Returns** An async generator yielding one `Ok` per record. It stops after the first `Err(CsvError)`.
+Invalid options yield a `CsvError` before reading input.
+
+**Example**
+
+```ts twoslash
+import { AsyncIter, Csv } from "@d4ario0/stdx";
+
+const rows = Csv.decodeString(['"one\n', 'two",3']);
+(await AsyncIter.collectResult(rows)).getOrThrow(); // [["one\ntwo", "3"]]
+```
+
+### `decode`
+
+```ts
+function decode<H extends boolean = false>(chunks: Source<Uint8Array>, options?: DecodeOptions<H>): AsyncGenerator<Result<Output<H>, CsvError | TextStream.DecodeError>, any, any>
+```
+
+Read UTF-8 CSV incrementally. A character may span multiple byte chunks.
+
+| Parameter | Description |
+| --- | --- |
+| `chunks` | A synchronous or asynchronous iterable of bytes, such as a response body. |
+| `options` | See `DecodeOptions`. |
+
+**Returns** One result per record. A `CsvError` for malformed CSV or `TextStream.DecodeError`
+for invalid UTF-8 ends the stream.
+Invalid options yield a `CsvError` before reading input.
+
+**Example**
+
+```ts twoslash
+import { Utf8 } from "@d4ario0/stdx";
+// ---cut---
+import { AsyncIter, Csv } from "@d4ario0/stdx";
+
+const bytes = Utf8.encode("name\nJo");
+(await AsyncIter.collectResult(Csv.decode([bytes], { headers: true }))).getOrThrow(); // [{ name: "Jo" }]
+```
+
+### `stringify`
+
+```ts
+function stringify(rows: readonly Input[], options?: EncodeOptions): Result<string, StringifyError>
+```
+
+Serialize a table without a trailing newline. Fields containing delimiters, quotes or line
+breaks are quoted. A single empty cell is written as `""` to distinguish it from an empty table.
+
+| Parameter | Description |
+| --- | --- |
+| `rows` | Nonempty string rows or objects with keys selected by `columns`. |
+| `options` | See `EncodeOptions`. |
+
+**Returns** CSV text or a `StringifyError` for invalid options or rows.
+
+**Example**
+
+```ts twoslash
+import { Csv } from "@d4ario0/stdx";
+// ---cut---
+Csv.stringify([["a,b", 'say "hi"']]).getOrThrow(); // '"a,b","say ""hi"""'
+Csv.stringify([{ id: "001" }], { columns: ["id"], headers: true }).getOrThrow(); // "id\r\n001"
+```
+
+### `encodeString`
+
+```ts
+function encodeString(rows: Source<Input>, options?: EncodeOptions): AsyncGenerator<Result<string, StringifyError>>
+```
+
+Write one string per record, including the optional header.
+Every record ends with the configured newline, including the last.
+
+| Parameter | Description |
+| --- | --- |
+| `rows` | A synchronous or asynchronous iterable of string rows or objects. |
+| `options` | See `EncodeOptions`. Object rows require `columns`. |
+
+**Returns** One result per record, ending with a `StringifyError` for invalid options or rows.
+
+**Example**
+
+```ts twoslash
+import { AsyncIter, Csv } from "@d4ario0/stdx";
+
+const lines = Csv.encodeString([["a"], ["b"]], { newline: "\n" });
+(await AsyncIter.collectResult(lines)).getOrThrow(); // ["a\n", "b\n"]
+```
+
+### `encode`
+
+```ts
+function encode(rows: Source<Input>, options?: EncodeOptions): AsyncGenerator<Result<Uint8Array<ArrayBuffer>, StringifyError>, void, unknown>
+```
+
+Write one UTF-8 byte array per record, including the optional header.
+Every record ends with the configured newline, including the last.
+
+| Parameter | Description |
+| --- | --- |
+| `rows` | A synchronous or asynchronous iterable of string rows or objects. |
+| `options` | See `EncodeOptions`. Object rows require `columns`. |
+
+**Returns** One result per record, ending with a `StringifyError` for invalid options or rows.
+
+**Example**
+
+```ts twoslash
+import { AsyncIter, Csv } from "@d4ario0/stdx";
+
+const chunks = (await AsyncIter.collectResult(Csv.encode([["a"]]))).getOrThrow();
+new TextDecoder().decode(chunks[0]); // "a\r\n"
+```
+
+## Classes
+
+### `CsvError`
+
+```ts
+class CsvError extends TaggedError("Csv.CsvError")<{
+  kind: "Options" | "Syntax" | "RecordSize" | "Header";
+  /** One-based record number, counting headers and skipped blank lines. */
+  record: number;
+  /** One-based physical line where this record starts. */
+  line: number;
+  /** One-based field index for syntax errors only. */
+  column?: number;
+  message: string;
+}>
+new (props: { kind: "Options" | "Syntax" | "RecordSize" | "Header"; record: number; line: number; column?: number; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Csv.CsvError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `kind` | `"Options" \| "Syntax" \| "RecordSize" \| "Header"` |  |
+| `record` | `number` | One-based record number, counting headers and skipped blank lines. |
+| `line` | `number` | One-based physical line where this record starts. |
+| `column?` | `number \| undefined` | One-based field index for syntax errors only. |
+| `column?` | `number \| undefined` | One-based field index for syntax errors only. |
+
+A malformed record, record size violation or header mismatch encountered while reading CSV.
+
+### `StringifyError`
+
+```ts
+class StringifyError extends TaggedError("Csv.StringifyError")<{
+  cause: unknown;
+  message: string;
+}>
+new (props: { cause: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Csv.StringifyError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+An invalid row or writer option passed to `Csv.stringify`. The original exception is available as `cause`.
+
+## Interfaces
+
+### `DecodeOptions`
+
+```ts
+interface DecodeOptions<H extends boolean = boolean>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly delimiter?` | `string \| undefined` | One UTF-16 code unit except a double quote, CR or LF. Defaults to a comma. |
+| `readonly headers?` | `H \| undefined` | Use the first retained row as unique object keys and require matching widths. Defaults to false. |
+| `readonly ignoreEmptyLines?` | `boolean \| undefined` | Skip blank lines. By default each yields one empty cell. Quoted empty cells are always kept. |
+| `readonly maxRecordSize?` | `number \| undefined` | Maximum UTF-16 code units per record, including quotes and delimiters but excluding the record separator. Defaults to 1,048,576. Use `Infinity` to disable the limit. |
+
+Shared settings for `parse`, `decodeString` and `decode`.
+
+### `EncodeOptions`
+
+```ts
+interface EncodeOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly delimiter?` | `string \| undefined` | One UTF-16 code unit except a double quote, CR or LF. Defaults to a comma. |
+| `readonly newline?` | `"\n" \| "\r\n" \| undefined` | Record separator. Defaults to CRLF (`\r\n`). |
+| `readonly columns?` | `readonly string[] \| undefined` | Required for object rows. Keys set output order. Missing or `undefined` values become empty cells. |
+| `readonly headers?` | `boolean \| undefined` | Write `columns` first, even for empty input. Requires `columns`. Defaults to false. |
+
+Shared settings for `stringify`, `encodeString` and `encode`.
+
+## Types
+
+### `Row`
+
+```ts
+type Row = readonly string[];
+```
+
+A positional CSV record. Cells retain whitespace, leading zeros and quoted line breaks.

@@ -1,0 +1,260 @@
+---
+title: "Random"
+description: "Random numbers, choices and shuffles."
+---
+
+Random numbers, choices and shuffles. The default generator is `Math.random`, so it is fine for jitter,
+sampling and games but not for secrets: use `Crypto.SecureRandom` for tokens and keys.
+
+`Random.withSeed(seed)` returns an independent generator that repeats the same sequence for the same seed,
+which makes tests and simulations reproducible without touching the default generator. A number seed and
+its string form share a sequence (`42` and `"42"`). `nextBetween` and `nextIntBetween` return a
+`Result` and fail with `InvalidRangeError` for an empty or inverted range; `choice` returns `undefined` for an
+empty collection. `shuffle` returns a shuffled copy and leaves its input alone.
+
+## Import
+
+```ts
+import { Random } from "@d4ario0/stdx";
+// or from the subpath
+import * as Random from "@d4ario0/stdx/Random";
+```
+
+## Example
+
+```ts twoslash
+import { Random } from "@d4ario0/stdx";
+const dice = Random.withSeed("game");
+dice.nextIntBetween(1, 6).getOrThrow(); // an integer from 1 through 6
+```
+
+## Functions
+
+### `withSeed`
+
+```ts
+function withSeed(seed: string | number): Random
+```
+
+Create an isolated, repeatable sequence. Each call starts at the beginning
+of the sequence for that seed and leaves the default generator untouched.
+
+| Parameter | Description |
+| --- | --- |
+| `seed` | A string or number. Numbers use their string representation, so `42` and `"42"` share a sequence. |
+
+**Returns** A generator with its own state and the same sampling methods as the module.
+
+**Example**
+
+```ts twoslash
+import { Random } from "@d4ario0/stdx";
+// ---cut---
+const a = Random.withSeed(42);
+const b = Random.withSeed(42);
+a.next() === b.next(); // true
+```
+
+### `next`
+
+```ts
+function next(): number
+```
+
+Draw a fraction in `[0, 1)`.
+
+**Returns** The sampled value.
+
+**Example**
+
+```ts twoslash
+import { Random } from "@d4ario0/stdx";
+// ---cut---
+Random.next();
+```
+
+### `nextBoolean`
+
+```ts
+function nextBoolean(): boolean
+```
+
+Draw true or false with equal probability.
+
+**Returns** The sampled value.
+
+**Example**
+
+```ts twoslash
+import { Random } from "@d4ario0/stdx";
+// ---cut---
+Random.nextBoolean();
+```
+
+### `nextInt`
+
+```ts
+function nextInt(): number
+```
+
+Draw a safe integer, including both safe-integer endpoints.
+
+**Returns** The sampled value.
+
+**Example**
+
+```ts twoslash
+import { Random } from "@d4ario0/stdx";
+// ---cut---
+Random.nextInt();
+```
+
+### `nextBetween`
+
+```ts
+function nextBetween(min: number, max: number): Result<number, InvalidRangeError>
+```
+
+Draw a floating-point value in `[min, max)`.
+
+| Parameter | Description |
+| --- | --- |
+| `min` | Inclusive finite lower bound. |
+| `max` | Exclusive finite upper bound. |
+
+**Returns** The draw or `InvalidRangeError` for nonfinite bounds or `min >= max`.
+
+**Example**
+
+```ts twoslash
+import { Random } from "@d4ario0/stdx";
+// ---cut---
+Random.nextBetween(-1, 1).getOrThrow();
+```
+
+### `nextIntBetween`
+
+```ts
+function nextIntBetween(min: number, max: number, options?: IntOptions): Result<number, InvalidRangeError>
+```
+
+Round the bounds inward before sampling an integer.
+
+| Parameter | Description |
+| --- | --- |
+| `min` | Lower bound, rounded up. |
+| `max` | Upper bound, rounded down. |
+| `options` | Set `halfOpen` to exclude the rounded upper bound. |
+
+**Returns** The draw or `InvalidRangeError` for empty or unsafe integer ranges.
+
+**Example**
+
+```ts twoslash
+import { Random } from "@d4ario0/stdx";
+// ---cut---
+Random.nextIntBetween(1, 6).getOrThrow(); // 1 through 6
+Random.nextIntBetween(0, 10, { halfOpen: true }).getOrThrow(); // 0 through 9
+```
+
+### `choice`
+
+```ts
+function choice<const T extends readonly [unknown, ...unknown[]]>(elements: T): T[number]
+function choice<T>(elements: Iterable<T>): T | undefined
+```
+
+Sample a position uniformly. Repeated values each count as separate entries.
+
+| Parameter | Description |
+| --- | --- |
+| `elements` | A finite iterable. General iterables are consumed in one pass. |
+
+**Returns** The selected element or `undefined` for empty input.
+
+**Example**
+
+```ts twoslash
+import { Random } from "@d4ario0/stdx";
+// ---cut---
+Random.choice(new Set(["a", "b"]));
+Random.choice([]); // undefined
+```
+
+### `shuffle`
+
+```ts
+function shuffle<T>(elements: Iterable<T>): T[]
+```
+
+Shuffle a copy of the input without modifying the original.
+
+| Parameter | Description |
+| --- | --- |
+| `elements` | A finite iterable. |
+
+**Returns** A new array with all entries, including duplicates.
+
+**Example**
+
+```ts twoslash
+import { Random } from "@d4ario0/stdx";
+// ---cut---
+Random.shuffle([1, 2, 3]);
+```
+
+## Classes
+
+### `InvalidRangeError`
+
+```ts
+class InvalidRangeError extends TaggedError("Random.InvalidRangeError")<{
+  min: number;
+  max: number;
+  message: string;
+}>
+new (props: { min: number; max: number; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Random.InvalidRangeError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `min` | `number` |  |
+| `max` | `number` |  |
+
+The bounds are invalid or contain no eligible value.
+
+## Interfaces
+
+### `IntOptions`
+
+```ts
+interface IntOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly halfOpen?` | `boolean \| undefined` | Exclude the rounded upper endpoint. Both endpoints are included by default. |
+
+Options for `nextIntBetween`.
+
+## Types
+
+### `Random`
+
+```ts
+type Random = ReturnType<typeof generator>;
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `next` | `() => number` | Draw a fraction in [0, 1). |
+| `nextBoolean` | `() => boolean` | Draw true or false with equal probability. |
+| `nextInt` | `() => number` | Sample the entire safe-integer range, including both endpoints. |
+| `nextBetween` | `(min: number, max: number): Result<number, InvalidRangeError>` | Sample a finite half-open range. |
+| `nextIntBetween` | `(min: number, max: number, options?: IntOptions): Result<number, InvalidRangeError>` | Round bounds inward and sample an integer. |
+| `choice` | `{ <const T extends readonly [unknown, ...unknown[]]>(elements: T): T[number]; <T>(elements: Iterable<T>): T \| undefined; }` |  |
+| `shuffle` | `<T>(elements: Iterable<T>): T[]` | Shuffle a copy using Fisher–Yates. |
+
+An independent source with the same sampling methods as the module.

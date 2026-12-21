@@ -1,0 +1,149 @@
+---
+title: "Chain"
+description: "Build and validate a certificate path to an explicit trust anchor, without network access."
+---
+
+Build and validate a certificate path to an explicit trust anchor, without network access.
+Revocation checking is opt-in. Hostname and policy checks stay with the caller.
+
+## Import
+
+```ts
+import { Chain } from "@d4ario0/pki";
+// or from the subpath
+import * as Chain from "@d4ario0/pki/Chain";
+```
+
+## Example
+
+```ts twoslash
+import { Chain, X509 } from "@d4ario0/pki";
+
+async function check(leaf: X509.Certificate, root: X509.Certificate) {
+  const path = await Chain.validate(leaf, { trustAnchors: [root] });
+  if (!path.ok) console.warn(path.error.reason);
+  return path.ok;
+}
+```
+
+## Functions
+
+### `trustStore`
+
+```ts
+function trustStore(anchors: readonly Certificate[]): TrustStore
+```
+
+Index trust anchors by subject name for reuse, for example once per Worker isolate. The list is
+copied, so later changes to the array do not affect the store.
+
+**Example**
+
+```ts twoslash
+import { Chain, X509 } from "@d4ario0/pki";
+// ---cut---
+function validator(roots: X509.Certificate[]) {
+  const store = Chain.trustStore(roots);
+  return (leaf: X509.Certificate) => Chain.validate(leaf, { trustAnchors: store });
+}
+```
+
+### `validate`
+
+```ts
+function validate(leaf: Certificate, options: Options): AsyncResult<readonly Certificate[], ValidationError>
+```
+
+Return the first valid path, target first and trust anchor last. Try anchors before intermediates
+and backtrack on failed signatures or constraints. An anchor supplies a trusted name and key:
+its self-signature and dates are not checked, but explicit CA restrictions are enforced.
+
+**Returns** The path or a `ValidationError` with the reason and depth if the time is invalid or no path passes validation.
+
+**Example**
+
+```ts twoslash
+import { Chain, X509 } from "@d4ario0/pki";
+// ---cut---
+async function check(leaf: X509.Certificate, root: X509.Certificate) {
+  const path = await Chain.validate(leaf, { trustAnchors: [root] });
+  if (!path.ok) console.warn(path.error.reason, path.error.depth);
+  return path.ok;
+}
+```
+
+## Classes
+
+### `ValidationError`
+
+```ts
+class ValidationError extends TaggedError("Chain.ValidationError")<{
+  message: string;
+  depth: number;
+  reason: "InvalidTime" | "NotYetValid" | "Expired" | "Untrusted" | "NotCA" | "KeyUsage" |
+    "PathLength" | "NameConstraints" | "CriticalExtension" | "Signature" | "SearchLimit" | "Revoked" | "RevocationUnknown";
+  cause?: unknown;
+}>
+new (props: { message: string; depth: number; reason: "InvalidTime" | "NotYetValid" | "Expired" | "Untrusted" | "NotCA" | "KeyUsage" | "PathLength" | "NameConstraints" | "CriticalExtension" | "Signature" | "SearchLimit" | "Revoked" | "RevocationUnknown"; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Chain.ValidationError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `depth` | `number` |  |
+| `reason` | `"InvalidTime" \| "NotYetValid" \| "Expired" \| "Untrusted" \| "NotCA" \| "KeyUsage" \| "PathLength" \| "NameConstraints" \| "CriticalExtension" \| "Signature" \| "SearchLimit" \| "Revoked" \| "RevocationUnknown"` |  |
+| `cause?` | `unknown` |  |
+
+Why the path failed. `depth` is zero for the target, one for its issuer, and so on.
+
+## Interfaces
+
+### `RevocationOptions`
+
+```ts
+interface RevocationOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly mode?` | `"hard-fail" \| "soft-fail" \| undefined` | Hard fail (default) requires conclusive evidence for every non-anchor certificate. |
+| `readonly crls?` | `readonly Crl.List[] \| undefined` | Parsed CRLs from any source. Each is authenticated and scoped before use. |
+| `readonly responses?` | `readonly Ocsp.Response[] \| undefined` | Parsed OCSP responses. Each is authenticated against the certificate's issuer or a delegated responder. |
+| `readonly maxAge?` | `number \| undefined` | Optional stricter age limit in seconds, measured from thisUpdate. |
+| `readonly nonce?` | `Uint8Array<ArrayBufferLike> \| undefined` | Require this nonce on supplied OCSP responses. |
+| `readonly responders?` | `readonly X509.Certificate[] \| undefined` | Additional OCSP signer candidates, not trust anchors. |
+
+Offline revocation evidence. Both policies reject authenticated revocations.
+
+### `TrustStore`
+
+```ts
+interface TrustStore
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly anchors` | `readonly X509.Certificate[]` | The trusted certificates, frozen. |
+
+Trust anchors indexed by subject name once, to reuse across validations. Immutable: build a
+new store with `trustStore` when the anchors change.
+
+### `Options`
+
+```ts
+interface Options
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly trustAnchors` | `readonly X509.Certificate[] \| TrustStore` | Trusted CA certificates, never taken from the peer's chain, or a prebuilt `trustStore`. |
+| `readonly intermediates?` | `readonly X509.Certificate[] \| undefined` | Untrusted issuer candidates, in any order. |
+| `readonly now?` | `number \| undefined` | Unix seconds. Defaults to the current time, sampled once. |
+| `readonly revocation?` | `RevocationOptions \| undefined` | Omit to skip revocation checks. No network requests are made. |
+| `readonly allowSha1?` | `boolean \| undefined` | Accept SHA-1 RSA signatures, which are forgeable. Only for checking old archives. |
+| `readonly provider?` | `Crypto \| undefined` | Web Crypto provider for RSA, and for ECDSA with `ecdsa: "web"`. Defaults to `globalThis.crypto`. |
+| `readonly ecdsa?` | `"sync" \| "web" \| undefined` | Where to verify ECDSA: `"sync"` (default) in pure TypeScript, or `"web"` through Web Crypto, which is native and much faster on Workers. Both accept and reject the same signatures. |
+| `readonly cache?` | `X509.SignatureCache \| undefined` | Remember valid signatures across calls. See `signatureCache`. |
+
+Inputs for one path search. Supply unmodified certificates from X509.parse.

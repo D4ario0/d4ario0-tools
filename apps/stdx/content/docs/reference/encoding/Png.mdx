@@ -1,0 +1,107 @@
+---
+title: "Png"
+description: "Encode pixels as PNG."
+---
+
+Encode pixels as PNG. Portable: compression uses `@d4ario0/stdx` `Compression` (the platform
+`CompressionStream`), so it runs on the server, in Workers and in browsers without a canvas.
+
+`encode` takes RGBA pixels in the shape of `ImageData`. `encodeIndexed` takes a
+palette and one index per pixel and picks the smallest bit depth, which keeps two-color images
+such as QR codes and barcodes at 1 bit per pixel.
+
+## Import
+
+```ts
+import { Png } from "@d4ario0/stdx";
+// or from the subpath
+import * as Png from "@d4ario0/stdx/Encoding/Png";
+```
+
+## Example
+
+```ts twoslash
+import { Png, Url } from "@d4ario0/stdx";
+
+const png = await Png.encodeIndexed({
+  width: 2, height: 1, palette: [[255, 255, 255, 255], [0, 0, 0, 255]], pixels: new Uint8Array([0, 1]),
+});
+if (png.ok) document.querySelector("img")!.src = Url.dataUrl("image/png", png.value);
+```
+
+## Functions
+
+### `encode`
+
+```ts
+function encode(image: Image): AsyncResult<Uint8Array<ArrayBuffer>, UnsupportedFormatError | InvalidImage>
+```
+
+Encode RGBA pixels as an 8-bit truecolor PNG with alpha.
+
+### `encodeIndexed`
+
+```ts
+function encodeIndexed(image: IndexedImage): AsyncResult<Uint8Array<ArrayBuffer>, UnsupportedFormatError | InvalidImage>
+```
+
+Encode palette pixels as an indexed PNG at 1, 2, 4 or 8 bits per pixel, the smallest that
+holds the palette. Colors with alpha below 255 are written to a `tRNS` chunk.
+
+## Classes
+
+### `InvalidImage`
+
+```ts
+class InvalidImage extends TaggedError("Png.InvalidImage")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Png.InvalidImage"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The image is malformed: zero or oversized dimensions, `data`/`pixels` length does not match,
+a palette that is empty or above 256 colors, an out-of-range channel, or an index past the palette.
+
+## Interfaces
+
+### `Image`
+
+```ts
+interface Image
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly width` | `number` |  |
+| `readonly height` | `number` |  |
+| `readonly data` | `Uint8Array<ArrayBufferLike> \| Uint8ClampedArray<ArrayBufferLike>` |  |
+
+RGBA pixels, row-major, 4 bytes per pixel: the shape of `ImageData`.
+
+### `IndexedImage`
+
+```ts
+interface IndexedImage
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly width` | `number` |  |
+| `readonly height` | `number` |  |
+| `readonly palette` | `readonly Rgba[]` |  |
+| `readonly pixels` | `Uint8Array<ArrayBufferLike>` |  |
+
+Palette pixels: `pixels[y * width + x]` indexes `palette`. Up to 256 colors.
+
+## Types
+
+### `Rgba`
+
+```ts
+type Rgba = readonly [r: number, g: number, b: number, a: number];
+```
+
+A color as `[red, green, blue, alpha]`, each 0 to 255.

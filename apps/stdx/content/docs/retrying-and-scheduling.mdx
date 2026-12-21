@@ -1,0 +1,90 @@
+---
+title: Retries and Schedules
+description: Retry a failing operation with a policy, compute recurring times with Cron and fire them with Alarm.
+---
+
+`Schedule` decides how long to wait between retries. `Cron` answers "when is the next time?", and `Alarm` holds one pending instant and calls your handler when it arrives. Together they run recurring work without a job framework.
+
+## Retrying
+
+`Schedule.retry` runs an operation that returns a `Result`, and retries after each failure as the policy says. The first attempt runs immediately:
+
+```ts twoslash
+import { Result, Schedule } from "@d4ario0/stdx";
+
+const policy = Schedule.whileError(
+  Schedule.exponential(100, { retries: 3, maxDelay: 250 }),
+  (error: string) => error === "busy",
+);
+
+let attempts = 0;
+const result = await Schedule.retry(policy, () => (++attempts < 3 ? Result.error("busy") : Result.ok("ready")));
+if (result.ok) console.log(result.value);
+```
+
+```text title="Output"
+ready
+```
+
+| Policy | Waits |
+|---|---|
+| `Schedule.recurs(n)` | Nothing; retries immediately |
+| `Schedule.fixed(ms)` | The same delay each time |
+| `Schedule.exponential(ms, options)` | Longer after each failure, capped by `maxDelay` |
+| `Schedule.jitter(policy)` | Spreads the delays of another policy randomly |
+| `Schedule.whileError(policy, predicate)` | Retries only the errors the predicate accepts |
+
+An `Ok` always stops the loop. When the policy is exhausted, you get the last error. `HttpClient` accepts a policy as its `retry` option; see [Making HTTP requests](/docs/http-requests).
+
+## Run on a cron expression
+
+Five fields imply zero seconds. A sixth field goes first and sets seconds. The time zone defaults to UTC:
+
+```ts twoslash
+import { Cron } from "@d4ario0/stdx";
+
+const daily = Cron.parse("0 9 * * *");
+if (daily.ok) Cron.format(daily.value); // "0 9 * * *"
+```
+
+`Cron.parse` returns a `Cron.ParseError` for a bad expression, and `Cron.next` can fail when no occurrence exists.
+
+## Fire work with an alarm
+
+The alarm clears its slot before delivery, so the handler can set the next occurrence itself:
+
+```ts twoslash
+import { Alarm, Cron } from "@d4ario0/stdx";
+
+const weekdays = Cron.parse("0 9 * * 1-5").getOrThrow();
+
+const alarm = Alarm.make(async at => {
+  console.log("Sending the daily digest", at.toString());
+  const next = Cron.next(weekdays, at);
+  if (next.ok) await alarm.set(next.value);
+});
+
+const first = Cron.next(weekdays);
+if (first.ok) await alarm.set(first.value);
+```
+
+Setting the alarm again replaces the previous deadline. `alarm.get()` returns the pending instant and `alarm.delete()` cancels it. A handler that throws is recorded in `alarm.lastError()` and passed to the optional `onError` callback.
+
+On platforms that own storage and delivery, such as Durable Objects, adapt the host's single slot with `Alarm.fromBackend` and register your handler with the host. `@d4ario0/stdx` starts no local timers in that case.
+
+## Testing time
+
+`Clock.manual()` waits without a real timer. Advance it from the test:
+
+```ts twoslash
+import { Clock } from "@d4ario0/stdx";
+
+const clock = Clock.manual();
+const wait = clock.sleep(100);
+clock.advance(100);
+await wait;
+```
+
+## Reference
+
+[`Schedule`](/docs/reference/async/Schedule), [`Cron`](/docs/reference/async/Cron), [`Alarm`](/docs/reference/async/Alarm), [`Clock`](/docs/reference/async/Clock)

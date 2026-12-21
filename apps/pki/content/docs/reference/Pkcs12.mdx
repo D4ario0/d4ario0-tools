@@ -1,0 +1,338 @@
+---
+title: "Pkcs12"
+description: "Create password-protected PFX files or verify and extract their keys and certificates."
+---
+
+Create password-protected PFX files or verify and extract their keys and certificates.
+Reading supports PBES2 with AES or 3DES and legacy SHA-1 PBE with 3DES or RC2.
+
+The MAC is checked before any bag is parsed or decrypted. Inputs are limited to 16 MiB and
+key derivation to 2,000,000 iterations, so an untrusted file cannot stall the thread forever.
+Synchronous operations run in TypeScript.
+
+## Import
+
+```ts
+import { Pkcs12 } from "@d4ario0/pki";
+// or from the subpath
+import * as Pkcs12 from "@d4ario0/pki/Pkcs12";
+```
+
+## Example
+
+```ts twoslash
+import { Pkcs12 } from "@d4ario0/pki";
+
+function certificateCount(pfx: Uint8Array, password: string) {
+  return Pkcs12.parse(pfx, password).map(store => store.certificates.length);
+}
+```
+
+## Functions
+
+### `parse`
+
+```ts
+function parse(bytes: Uint8Array, secret: string | Redacted<string> | null): Result<Contents, CryptoError>
+```
+
+Read every private key and certificate in a PFX, without selecting or trusting one.
+Authenticate before decrypting. Returned key bytes belong to the caller: zero them when done.
+
+| Parameter | Description |
+| --- | --- |
+| `bytes` | The DER or BER encoded PFX. It is not modified. |
+| `password` | The integrity and privacy password, plain or wrapped in `Redacted`. `null` derives keys with no password at all, which differs from the empty string. |
+
+**Returns** Key bags as unencrypted PKCS#8 and certificate bags as DER, with their friendly
+names and local key ids. Fails with `IntegrityFailed` for a wrong password or damaged file,
+`UnsupportedAlgorithm` for unknown encryption, and `InvalidArgument` for malformed or
+oversized input.
+
+**Example**
+
+```ts twoslash
+import { Pkcs12 } from "@d4ario0/pki";
+// ---cut---
+function inspect(pfx: Uint8Array, password: string) {
+  const store = Pkcs12.parse(pfx, password);
+  if (!store.ok) console.warn(store.error.reason._tag);
+  return store;
+}
+```
+
+### `selectIdentity`
+
+```ts
+function selectIdentity(contents: Contents, now: number): Result<Identity, CryptoError>
+```
+
+Choose the one signing identity in bags already read with `parse`, by the rules of `identity`.
+Returned bytes are independent copies of the supplied bags.
+
+| Parameter | Description |
+| --- | --- |
+| `now` | Unix seconds at which the certificate must be valid. |
+
+**Returns** The identity, or a CryptoError: `InvalidKey` without a supported signing key,
+`InvalidCertificate` when no single valid signing certificate matches, and
+`InvalidArgument` for a non-finite time.
+
+**Example**
+
+```ts twoslash
+import { Pkcs12 } from "@d4ario0/pki";
+// ---cut---
+function select(pfx: Uint8Array, password: string) {
+  return Pkcs12.parse(pfx, password).flatMap(bags => Pkcs12.selectIdentity(bags, Date.now() / 1000));
+}
+```
+
+### `identity`
+
+```ts
+function identity(bytes: Uint8Array, password: string | Redacted<string>, now: number): Result<Identity, CryptoError>
+```
+
+Authenticate and select a unique signing identity at the supplied Unix second.
+RSA, RSA-PSS, EC and Ed25519 keys qualify. The certificate must match a key bag,
+allow signing under KeyUsage and have no unhandled critical extensions.
+All private keys read from the file are zeroed after selection. Chain trust and revocation
+are still the caller's responsibility.
+
+| Parameter | Description |
+| --- | --- |
+| `bytes` | The PFX bytes. |
+| `password` | The PFX password, plain or wrapped in `Redacted`. |
+| `now` | Unix seconds at which the certificate must be valid, e.g. `Date.now() / 1000`. |
+
+**Returns** The private key, certificate and certificate details. Fails with `InvalidKey` when
+there is no supported signing key, `InvalidCertificate` when no single valid signing certificate matches,
+and the errors of `parse` otherwise.
+
+**Example**
+
+```ts twoslash
+import { Pkcs12 } from "@d4ario0/pki";
+// ---cut---
+function signer(pfx: Uint8Array, password: string) {
+  return Pkcs12.identity(pfx, password, Date.now() / 1000);
+}
+```
+
+### `create`
+
+```ts
+function create(options: CreateOptions, password: string | Redacted<string>): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Write a PFX in the format OpenSSL 3 exports by default, which OpenSSL and Node read. Readers
+without PBES2 support, such as older Windows and Java versions, cannot open it. The key is
+a shrouded key bag and the certificates are encrypted, both with PBES2 (PBKDF2-HMAC-SHA256
+and AES-256-CBC with random salts and IVs). Integrity uses an HMAC-SHA256 MAC. The key and
+its certificate share a localKeyId, the SHA-1 of the certificate, and an optional friendly name.
+
+| Parameter | Description |
+| --- | --- |
+| `options` | The key, certificates and encryption settings. |
+| `password` | Plain or wrapped in `Redacted`. Encoded as UTF-8 for PBES2 and as UTF-16 for the MAC, as OpenSSL does. |
+
+**Returns** The DER PFX. Fails with `InvalidArgument` for invalid certificates or settings,
+`InvalidKey` when the key does not match the first certificate, and `ProviderUnavailable`
+without secure randomness.
+
+**Example**
+
+```ts twoslash
+import { Pkcs12 } from "@d4ario0/pki";
+// ---cut---
+function archive(leaf: Uint8Array, ca: Uint8Array, password: string) {
+  return Pkcs12.create({ certificates: [leaf, ca] }, password);
+}
+```
+
+### `deriveKey`
+
+```ts
+function deriveKey(hash: "SHA-256" | "SHA-1", password: string | Redacted<string> | null, options: DeriveOptions): Result<Uint8Array<ArrayBufferLike>, CryptoError>
+```
+
+RFC 7292 Appendix B. A null password omits even the two-byte terminator.
+The password is encoded as UTF-16BE, so non-ASCII passwords match other implementations.
+Intermediate buffers are zeroed before returning.
+
+Only for existing PKCS#12 files. For new password hashing, use PBKDF2 from `Crypto` in `@d4ario0/stdx`.
+
+| Parameter | Description |
+| --- | --- |
+| `hash` | `"SHA-1"` or `"SHA-256"`. Other values fail with `UnsupportedAlgorithm`. |
+| `password` | Up to 65,536 UTF-16 code units, or `null` for no password, which differs from `""`. |
+| `options` | Purpose, salt, iteration count and output length. |
+
+**Returns** The derived bytes or a `CryptoError`: `InvalidArgument` for an oversized password or invalid
+options, `UnsupportedAlgorithm` for another hash or `ProviderError` if derivation fails.
+
+**Example**
+
+```ts twoslash
+import { Pkcs12 } from "@d4ario0/pki";
+
+const salt = crypto.getRandomValues(new Uint8Array(16));
+Pkcs12.deriveKey("SHA-1", "password", {
+  purpose: "key", salt, iterations: 2048, length: 24,
+}); // Result<Uint8Array, CryptoError>
+```
+
+### `createAsync`
+
+```ts
+function createAsync(options: CreateOptions & AsyncOptions, password: string | Redacted<string>): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Write a PFX using Web Crypto for PBKDF2. The MAC still uses the RFC 7292 KDF in TypeScript.
+
+**Returns** The result of `create`, or a `CryptoError` with reason `ProviderUnavailable` if Web Crypto
+is missing, `ProviderError` if PBKDF2 fails or `InvalidArgument` if 16 derivations are reached.
+
+**Example**
+
+```ts twoslash
+import { Pkcs12 } from "@d4ario0/pki";
+// ---cut---
+function archive(leaf: Uint8Array, password: string) {
+  return Pkcs12.createAsync({ certificates: [leaf] }, password);
+}
+```
+
+### `parseAsync`
+
+```ts
+function parseAsync(bytes: Uint8Array, password: string | Redacted<string> | null, options?: AsyncOptions): AsyncResult<Contents, CryptoError>
+```
+
+Read a PFX using Web Crypto for PBES2 derivation. The MAC and legacy SHA-1 schemes still
+run in TypeScript, and the iteration limits still apply.
+
+**Returns** The result of `parse`, or a `CryptoError` with reason `ProviderUnavailable` if Web Crypto
+is missing, `ProviderError` if PBKDF2 fails or `InvalidArgument` if 16 derivations are reached.
+
+**Example**
+
+```ts twoslash
+import { Pkcs12 } from "@d4ario0/pki";
+// ---cut---
+function count(pfx: Uint8Array, password: string) {
+  return Pkcs12.parseAsync(pfx, password).map(store => store.certificates.length);
+}
+```
+
+### `identityAsync`
+
+```ts
+function identityAsync(bytes: Uint8Array, password: string | Redacted<string>, now: number, options?: AsyncOptions): AsyncResult<Identity, CryptoError>
+```
+
+Select a signing identity using Web Crypto for PBKDF2. See `parseAsync` for what stays in TypeScript.
+
+**Returns** The result of `identity`, or a `CryptoError` with reason `ProviderUnavailable` if Web Crypto
+is missing, `ProviderError` if PBKDF2 fails or `InvalidArgument` if 16 derivations are reached.
+
+**Example**
+
+```ts twoslash
+import { Pkcs12 } from "@d4ario0/pki";
+// ---cut---
+function signer(pfx: Uint8Array, password: string) {
+  return Pkcs12.identityAsync(pfx, password, Date.now() / 1000);
+}
+```
+
+## Interfaces
+
+### `Identity`
+
+```ts
+interface Identity
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly privateKeyPkcs8` | `Uint8Array<ArrayBufferLike>` | Unencrypted PKCS#8. Zero it when done. |
+| `readonly certificateDer` | `Uint8Array<ArrayBufferLike>` | DER of the signing certificate. |
+| `readonly publicKey` | `Key.PublicKey` | RSA, RSA-PSS, EC or Ed25519. |
+| `readonly issuerName` | `string` | Issuer distinguished name in RFC 2253 order. |
+| `readonly serialNumber` | `string` | Decimal serial number. |
+| `readonly notBefore` | `number` | First valid second, in Unix seconds. |
+| `readonly notAfter` | `number` | Last valid second, in Unix seconds. |
+
+A signing key with its matching certificate, chosen from a PFX.
+
+### `DeriveOptions`
+
+```ts
+interface DeriveOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly purpose` | `"key" \| "iv" \| "mac"` | Diversifier for the output: an encryption key, a CBC IV or a MAC key. |
+| `readonly salt` | `Uint8Array<ArrayBufferLike>` | Up to 64 KiB. |
+| `readonly iterations` | `number` | From 1 to 2,000,000. |
+| `readonly length` | `number` | Output size in bytes, from 1 to 64. |
+
+Parameters for `deriveKey`, normally read from the PFX being opened.
+
+### `Bag`
+
+```ts
+interface Bag
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly value` | `Uint8Array<ArrayBufferLike>` | Unencrypted PKCS#8 private key or DER X.509 certificate. |
+| `readonly friendlyName?` | `string \| undefined` | The friendlyName attribute, a label shown by keychains. |
+| `readonly localKeyId?` | `Uint8Array<ArrayBufferLike> \| undefined` | The localKeyId attribute, which pairs a key with its certificate. |
+
+One key or certificate bag from a PFX, with its attributes.
+
+### `Contents`
+
+```ts
+interface Contents
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly keys` | `readonly Bag[]` | Private key bags, decrypted. |
+| `readonly certificates` | `readonly Bag[]` | Certificate bags. |
+
+Every key and certificate bag in a PFX, in file order. Nothing in it is trusted.
+
+### `CreateOptions`
+
+```ts
+interface CreateOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly key?` | `Key.PrivateKey \| undefined` | The private key. Its certificate must be the first entry of `certificates`. |
+| `readonly certificates` | `readonly Uint8Array<ArrayBufferLike>[]` | DER certificates: the key's certificate first, then its chain. At most 64. |
+| `readonly friendlyName?` | `string \| undefined` | Label shown by keychains for the key and its certificate. |
+| `readonly iterations?` | `number \| undefined` | PBKDF2 iterations for the key, the certificates and the MAC, from 1,000 to 2,000,000. Defaults to 600,000, where a file with a key takes about 1.4 s. `createAsync` and `NodePkcs12.create` run PBKDF2 natively and take about 0.4 s. The MAC key derivation has no native equivalent and runs in WebAssembly where the runtime allows it. OpenSSL uses 2,048, which is fast to brute force. |
+| `readonly encryptCertificates?` | `boolean \| undefined` | Encrypt the certificate bags too, as OpenSSL does. Defaults to `true`. |
+
+What to put in a new PFX. See `create`.
+
+### `AsyncOptions`
+
+```ts
+interface AsyncOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly provider?` | `Crypto \| undefined` | Web Crypto provider for PBKDF2. Defaults to `globalThis.crypto`. |
+
+Web Crypto settings for the asynchronous variants.

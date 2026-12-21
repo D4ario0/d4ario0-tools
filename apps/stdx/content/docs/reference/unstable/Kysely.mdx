@@ -1,0 +1,117 @@
+---
+title: "Kysely"
+description: "Run Kysely queries as `Result`s."
+---
+
+<Callout type="warn" title="Unstable">
+  Not covered by semver: any release may change or remove this module.
+</Callout>
+
+Run Kysely queries as `Result`s. `ResultKysely.make` takes your `Kysely<DB>` instance and
+makes its select, insert, update and delete builders yieldable: `yield*` a builder inside
+`Result.gen` or `Result.fn` to execute it, get its rows, or stop with a `SqlError`.
+Queries are still built with plain Kysely; nothing here re-types its builder API.
+`withTransaction` replaces `transaction()`: the body returns a `Result`, and a failure rolls back.
+
+Kysely is an optional peer dependency used for types only. This module is not part of the
+`@d4ario0/stdx/Unstable` barrel, so projects without Kysely never see it; import it from
+`@d4ario0/stdx/Unstable/Kysely`.
+
+`make` patches the builder prototypes of the Kysely copy your instance comes from, once. Builders
+from any instance of that copy, transactions included, become yieldable; before the first `make`
+they are not, and `yield*` on one throws a `TypeError`. Schema builders (`db.schema`) and `sql`
+template queries are not yieldable: run them with `await` as usual.
+
+## Import
+
+```ts
+import { ResultKysely } from "@d4ario0/stdx/Unstable/Kysely";
+```
+
+## Example
+
+```ts twoslash
+import { Kysely, SqliteDialect, type Generated } from "kysely";
+import { Result } from "@d4ario0/stdx";
+import { ResultKysely } from "@d4ario0/stdx/Unstable/Kysely";
+
+interface DB {
+  ticket: {
+    id: Generated<number>;
+    owner: string;
+  };
+}
+declare const dialect: SqliteDialect;
+
+const db = ResultKysely.make(new Kysely<DB>({ dialect }));
+
+const claim = Result.fn("claim")(async function* (owner: string) {
+  const [ticket] = yield* db.insertInto("ticket").values({ owner }).returning("id");
+  const mine = yield* db.selectFrom("ticket").selectAll().where("owner", "=", owner);
+  return { id: ticket!.id, count: mine.length };
+}); // (owner: string) => AsyncResult<{ id: number; count: number }, SqlError>
+```
+
+## Classes
+
+### `SqlError`
+
+```ts
+class SqlError extends TaggedError("Sql.SqlError")<{
+  message: string;
+  sql?: string;
+  /** The driver's error code, such as a Postgres SQLSTATE. */
+  code?: string;
+  /** The violated constraint, when the driver names it (Postgres does). */
+  constraint?: string;
+  cause: unknown;
+}>
+new (props: { message: string; sql?: string; code?: string; constraint?: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Sql.SqlError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `sql?` | `string \| undefined` |  |
+| `code?` | `string \| undefined` | The driver's error code, such as a Postgres SQLSTATE. |
+| `constraint?` | `string \| undefined` | The violated constraint, when the driver names it (Postgres does). |
+| `sql?` | `string \| undefined` |  |
+| `code?` | `string \| undefined` | The driver's error code, such as a Postgres SQLSTATE. |
+| `constraint?` | `string \| undefined` | The violated constraint, when the driver names it (Postgres does). |
+| `cause` | `unknown` |  |
+
+A query or transaction failed in the driver or the database: a constraint violation, a lost
+connection, a syntax error. `cause` is what the driver threw; `sql` is the compiled statement,
+without parameters, when the failure came from a query.
+
+`code` and `constraint` are copied from the driver's error when it has them as strings, so a
+caller can branch without parsing the message. What they hold is the driver's choice:
+`pg` and `postgres` give the SQLSTATE (`"23505"` for a unique violation) and the constraint
+name, `mysql2` a name such as `"ER_DUP_ENTRY"`, `better-sqlite3` a result code such as
+`"SQLITE_CONSTRAINT_UNIQUE"`. `node:sqlite` only says `"ERR_SQLITE_ERROR"`; its numeric
+`errcode` stays on `cause`.
+
+## Types
+
+### `ResultKysely`
+
+```ts
+type ResultKysely<DB> = Omit<Kysely<DB>, "transaction"> & {
+  /**
+   * Run `body` in a transaction. It commits when `body` succeeds and rolls back when it fails,
+   * returning that failure. Begin and commit failures are {@link SqlError}s. A `body` that throws
+   * is a defect: the transaction rolls back and the call rejects with a `Panic`.
+   */
+  withTransaction<T, E>(
+    body: (trx: Transaction<DB>) => Result<T, E> | AsyncResult<T, E> | Promise<Result<T, E>>,
+  ): AsyncResult<T, E | SqlError>;
+};
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `withTransaction` | `<T, E>(body: (trx: Transaction<DB>) => Result<T, E> \| AsyncResult<T, E> \| Promise<Result<T, E>>): AsyncResult<T, E \| SqlError>` | Run `body` in a transaction. It commits when `body` succeeds and rolls back when it fails, returning that failure. Begin and commit failures are `SqlError`s. A `body` that throws is a defect: the transaction rolls back and the call rejects with a `Panic`. |
+
+A Kysely instance whose transactions return `Result`s. Everything else is the instance itself.
+Make Kysely builders yieldable and transactions `Result`-based.

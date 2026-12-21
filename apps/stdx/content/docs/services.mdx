@@ -1,0 +1,123 @@
+---
+title: Creating a Service
+description: Group related operations behind explicit dependencies with Service.
+---
+
+A service is a TypeScript class. Pass its dependencies to the constructor once, then call its methods with just the inputs for that operation.
+
+## Where `@d4ario0/stdx` parts ways with Effect
+
+For services, `@d4ario0/stdx` makes a different choice from [Effect](/docs/effect). TypeScript classes already describe dependencies well enough. Instead of equivalents of Effect's `Context`, `Layer` and `Scope`, `@d4ario0/stdx` leaves construction and resource lifetimes to the application.
+
+The caller decides which clients to create, how long to share them and when to close them. The service decides how to use them. A user lookup can check a cache before querying a database without knowing anything about credentials or how a Worker gets its binding.
+
+You can write a plain class. `Service` saves the constructor boilerplate and gives you helpers for running `Result` generators with `this` bound to the instance.
+
+## Define and use one
+
+```ts twoslash
+import { Result, Service } from "@d4ario0/stdx";
+
+class Greeter extends Service<{
+  lookup: (id: number) => Result<string, "UserMissing">;
+  prefix: string;
+}> {
+  greet(id: number) {
+    return this.gen(function* () {
+      const name = yield* this.deps.lookup(id);
+      return `${this.deps.prefix}${name}`;
+    });
+  }
+}
+
+const greeter = Greeter.make({
+  prefix: "Hello, ",
+  lookup: id => (id === 1 ? Result.ok("Ada") : Result.error("UserMissing")),
+});
+
+greeter.greet(1); // Ok("Hello, Ada")
+greeter.greet(2); // Err("UserMissing")
+```
+
+`greet` is typed `Result<string, "UserMissing">`: the error type comes from the dependencies it uses.
+
+## Async and thrown errors
+
+Use `async function*` inside `this.gen` to get an `AsyncResult`. Use `this.genCatching` when a dependency may throw or reject. It captures the exception as an error, and an optional second argument maps the cause to your own type.
+
+Dependencies are exposed as `this.deps` and are read-only. Private helper methods on the class can use them too.
+
+## Read from a cache, fall back to a database
+
+On a cache hit, skip the database entirely. On a miss, read the name from the database and wait for the cache to store it before returning. Keep that policy in one method so every caller gets the same behavior:
+
+```ts twoslash
+import { Result, Service } from "@d4ario0/stdx";
+
+type Dependencies = {
+  cache: {
+    get(key: string): Promise<string | null>;
+    set(key: string, seconds: number, value: string): Promise<unknown>;
+  };
+  users: { findName(id: number): Promise<string | null> };
+};
+
+class Users extends Service<Dependencies> {
+  displayName(id: number) {
+    return this.genCatching(async function* () {
+      const { cache, users } = this.deps;
+      const key = `user:${id}:display-name`;
+      const cached = await cache.get(key);
+      if (cached !== null) return cached;
+
+      const name = await users.findName(id);
+      if (name === null) return yield* Result.error("UserMissing" as const);
+
+      await cache.set(key, 300, name);
+      return name;
+    });
+  }
+}
+```
+
+A cache miss is `null`, so even an empty display name counts as a hit. A missing user returns `UserMissing` and never reaches the cache write. If either dependency throws or rejects, `genCatching` returns a failure, including a failed cache write after a successful read.
+
+## Create a client once, when first needed
+
+A Worker cannot read its bindings while the module loads, and you may not want to open a connection for every request. `Thunk.make` delays the work until the first call, then reuses the result:
+
+```ts twoslash
+import { Thunk } from "@d4ario0/stdx";
+
+declare function createClient(url: string): { ping(): void };
+declare const env: { URL: string };
+
+const client = Thunk.make("client", () => createClient(env.URL));
+
+// Inside a handler:
+client().ping();
+```
+
+If `createClient` throws, the error reaches that request and the next call tries again. If it returns a promise that rejects, the rejection is kept, so catch it inside the initializer when you want a retry.
+
+## Keep HTTP out of the service
+
+A handler owns HTTP validation and status codes. `Users` owns the cache policy. You can call the same method from a background job or a test without constructing a framework context:
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+declare const users: { displayName(id: number): Result<string, "UserMissing"> | Promise<Result<string, "UserMissing">> };
+
+async function handle(id: number): Promise<Response> {
+  const result = await users.displayName(id);
+  return result.fold(
+    name => Response.json({ name }),
+    error => (error === "UserMissing" ? Response.json({ error: "User not found" }, { status: 404 }) : new Response(null, { status: 500 })),
+  );
+}
+```
+
+## Reference
+
+[`Service`](/docs/reference/core/Service), [`Thunk`](/docs/reference/core/Thunk)

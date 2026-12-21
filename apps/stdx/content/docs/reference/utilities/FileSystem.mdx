@@ -1,0 +1,299 @@
+---
+title: "FileSystem"
+description: "The file system port: the `FileSystem` interface that runtime adapters implement, `FileSystemError`, helpers that work over any adapter, and an in-memory adapter."
+---
+
+The file system port: the `FileSystem` interface that runtime adapters implement,
+`FileSystemError`, helpers that work over any adapter, and an in-memory adapter.
+
+Paths are `/`-separated strings. Adapters decide how relative paths resolve: the Node adapter
+(`@d4ario0/stdx/Runtime/Node`) uses the working directory, `memory` uses its root.
+Text is UTF-8. Every operation resolves to a `Result`; expected I/O failures are
+`FileSystemError` values with a portable `reason` and the host's raw `code`.
+
+A `Location` names a backend and its root (`memory://`, `file:///var/app`, `./data`).
+`open` turns one into a `FileSystem` using only the adapters the caller passes, so
+unused backends stay out of the bundle.
+
+## Import
+
+```ts
+import { FileSystem } from "@d4ario0/stdx";
+// or from the subpath
+import * as FileSystem from "@d4ario0/stdx/FileSystem";
+```
+
+## Example
+
+```ts twoslash
+import { FileSystem } from "@d4ario0/stdx";
+
+const fs = FileSystem.memory({ "/config/app.json": '{"port":8080}' });
+const text = await FileSystem.readText(fs, "/config/app.json"); // Ok('{"port":8080}')
+await fs.appendFile("/logs/app.log", "ready\n"); // Err: NotFound, /logs does not exist
+
+// Pick the backend from config: "memory://", "file:///var/app" or "./data".
+// import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+const open = (dataDir: string) => FileSystem.open(dataDir, {
+  Memory: () => FileSystem.memory(),
+  // File: ({ path }) => NodeFileSystem.at(path),
+});
+```
+
+## Functions
+
+### `fileSystemError`
+
+```ts
+function fileSystemError(reason: FileSystemErrorReason, operation: Operation, path: string, options?: { code?: string; cause?: unknown; }): FileSystemError
+```
+
+Build a `FileSystemError` with a standard message. For adapter authors.
+
+### `readText`
+
+```ts
+function readText(fs: FileSystem, path: string): AsyncResult<string, FileSystemError | Utf8.DecodeError>
+```
+
+Read a whole file as strict UTF-8. Malformed bytes return `Utf8.DecodeError` rather than
+being replaced with U+FFFD.
+
+### `exists`
+
+```ts
+function exists(fs: FileSystem, path: string): AsyncResult<boolean, FileSystemError>
+```
+
+Whether a path exists. A missing path or a missing parent is `Ok(false)`; permission errors
+and other failures stay errors, since they do not mean "absent".
+
+### `memory`
+
+```ts
+function memory(files?: Readonly<Record<string, string | Uint8Array>>): FileSystem
+```
+
+An in-memory adapter for tests and ephemeral storage. Relative paths resolve from `/`, and
+`..` never leaves the root. `files` seeds file contents; their parent directories are created.
+`mode` is ignored.
+
+### `open`
+
+```ts
+function open(location: string | Location, adapters: Adapters): Result<FileSystem, InvalidLocation | UnsupportedScheme | UnsupportedLocation>
+```
+
+Create a `FileSystem` for a location, parsing it first if it is a string. Only the adapters
+passed in are reachable, so a bundle carries just the backends the caller chose.
+
+**Returns** The adapter's file system, `UnsupportedLocation` when `adapters` has no factory for the
+variant, or a parse failure for strings.
+
+## Classes
+
+### `FileSystemError`
+
+```ts
+class FileSystemError extends TaggedError("FileSystem.Error")<{
+  reason: FileSystemErrorReason;
+  operation: Operation;
+  path: string;
+  code?: string;
+  message: string;
+  cause?: unknown;
+}>
+new (props: { reason: FileSystemErrorReason; operation: Operation; path: string; code?: string; message: string; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"FileSystem.Error"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason` | `FileSystemErrorReason` |  |
+| `operation` | `Operation` |  |
+| `path` | `string` |  |
+| `code?` | `string \| undefined` |  |
+| `code?` | `string \| undefined` |  |
+| `cause?` | `unknown` |  |
+
+A failed file system operation. `code` is the host's own code when there is one,
+such as `"ENOENT"` in Node.
+
+### `InvalidLocation`
+
+```ts
+class InvalidLocation extends TaggedError("FileSystem.InvalidLocation")<{
+  input: string;
+  message: string;
+  cause?: unknown;
+}>
+new (props: { input: string; message: string; cause?: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"FileSystem.InvalidLocation"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `input` | `string` |  |
+| `cause?` | `unknown` |  |
+
+The input is not a valid location: empty, a malformed URI or an unconvertible `file:` URL.
+
+### `UnsupportedScheme`
+
+```ts
+class UnsupportedScheme extends TaggedError("FileSystem.UnsupportedScheme")<{
+  input: string;
+  scheme: string;
+  message: string;
+}>
+new (props: { input: string; scheme: string; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"FileSystem.UnsupportedScheme"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `input` | `string` |  |
+| `scheme` | `string` |  |
+
+The URI scheme has no `Location` variant.
+
+### `UnsupportedLocation`
+
+```ts
+class UnsupportedLocation extends TaggedError("FileSystem.UnsupportedLocation")<{
+  location: Location;
+  message: string;
+}>
+new (props: { location: Location; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"FileSystem.UnsupportedLocation"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `location` | `Location` |  |
+
+`open` received no adapter for the location's variant.
+
+## Interfaces
+
+### `FileInfo`
+
+```ts
+interface FileInfo
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly type` | `"file" \| "directory" \| "other"` |  |
+| `readonly size` | `number` | Size in bytes. Directory sizes are adapter-specific. |
+| `readonly modified` | `Date` |  |
+
+Metadata returned by `FileSystem.stat`. Symbolic links are followed.
+
+### `WriteOptions`
+
+```ts
+interface WriteOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly exclusive?` | `boolean \| undefined` | Fail with `AlreadyExists` instead of replacing an existing file. |
+| `readonly mode?` | `number \| undefined` | POSIX permissions for a newly created file. Adapters without permissions ignore it. |
+
+Options for `FileSystem.writeFile`.
+
+### `FileSystem`
+
+```ts
+interface FileSystem
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readFile` | `(path: string): AsyncResult<Uint8Array, FileSystemError>` | Read a whole file. The returned bytes are not shared with the adapter. |
+| `writeFile` | `(path: string, data: string \| Uint8Array, options?: WriteOptions): AsyncResult<void, FileSystemError>` | Create or replace a file. |
+| `appendFile` | `(path: string, data: string \| Uint8Array, options?: Pick<WriteOptions, "mode">): AsyncResult<void, FileSystemError>` | Append to a file, creating it if absent. No separator is added. |
+| `makeDirectory` | `(path: string): AsyncResult<void, FileSystemError>` | Create a directory and any missing parents. An existing directory is not an error. |
+| `readDirectory` | `(path: string): AsyncResult<string[], FileSystemError>` | Names of a directory's direct children, in an unspecified order. |
+| `stat` | `(path: string): AsyncResult<FileInfo, FileSystemError>` |  |
+| `remove` | `(path: string, options?: { readonly recursive?: boolean; }): AsyncResult<void, FileSystemError>` | Remove a file or an empty directory. `recursive` also removes a directory's contents. |
+
+File access as a port. Parent directories are never created implicitly, except by
+`makeDirectory`. Writes accept bytes or text, which is encoded as UTF-8.
+
+## Types
+
+### `FileSystemErrorReason`
+
+```ts
+type FileSystemErrorReason =
+  | "NotFound" | "AlreadyExists" | "NotADirectory" | "IsADirectory" | "NotEmpty"
+  | "PermissionDenied" | "Unknown";
+```
+
+Portable failure categories. Adapters map host codes (`ENOENT`, `NotFoundError`) onto these.
+
+### `Operation`
+
+```ts
+type Operation =
+  | "readFile" | "writeFile" | "appendFile" | "makeDirectory" | "readDirectory" | "stat" | "remove";
+```
+
+The operations of `FileSystem`, as reported in `FileSystemError`.
+
+### `Location`
+
+```ts
+type Location = TaggedEnum<{
+  Memory: {};
+  File: { path: string };
+}>;
+```
+
+Resolves to:
+
+```ts
+type Location =
+  | { readonly _tag: "Memory"; }
+  | { readonly _tag: "File"; readonly path: string; };
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly _tag` | `"Memory"` |  |
+
+Where a file system lives. `Memory` is ephemeral; `File` is a host directory, used as the root.
+Build one with the variant constructors or parse a URI with `Location.parse`.
+Constructors, guards and matching for `Location`, plus URI conversion.
+
+- `parse("memory://")` is `Memory`.
+- `parse("file:///var/app")` is `File` with a decoded native path. Pass `{ windows: true }` on
+  Windows hosts.
+- A string without a scheme is a `File` path, kept as written (relative paths stay relative).
+  Prefix `./` when a relative path contains a colon.
+- `format` is the inverse: absolute paths become `file:` URLs, relative paths stay as they are.
+
+**Example**
+
+```ts twoslash
+import { FileSystem } from "@d4ario0/stdx";
+// ---cut---
+FileSystem.Location.parse("file:///var/my%20app"); // Ok(File { path: "/var/my app" })
+FileSystem.Location.format(FileSystem.Location.File({ path: "/var/my app" })); // "file:///var/my%20app"
+```
+
+### `Adapters`
+
+```ts
+type Adapters = {
+  readonly [K in Location["_tag"]]?: (location: Extract<Location, { readonly _tag: K }>) => FileSystem;
+};
+```
+
+One factory per `Location` variant. Each receives only its own variant.

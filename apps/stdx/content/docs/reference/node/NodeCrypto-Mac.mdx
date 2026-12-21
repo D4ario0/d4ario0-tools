@@ -1,0 +1,43 @@
+---
+title: "NodeCrypto.Mac"
+description: "HMAC on `node:crypto`, synchronous."
+---
+
+HMAC on `node:crypto`, synchronous. `hmac(algorithm, key, data)` returns the tag, and `verify` recomputes it and
+compares with `timingSafeEqual`, so use it instead of comparing tags yourself. A tag of the wrong length is
+`Ok(false)`, and an empty key is an `InvalidKey` error. Algorithms are the ones from `Hash`; SHA-1 is for
+legacy interoperability only.
+
+## Import
+
+```ts
+import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+```
+
+## Example
+
+```ts twoslash
+import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+
+const { Mac } = NodeCrypto;
+const tag = Mac.hmac("SHA-256", "shared secret", "message").getOrThrow();
+Mac.verify("SHA-256", "shared secret", "message", tag).getOrThrow(); // true
+```
+
+## Functions
+
+### `hmac`
+
+```ts
+function hmac(algorithm: Algorithm, key: Input, data: Input): Result<Uint8Array<ArrayBuffer>, CryptoError>
+```
+
+Authenticate `data` with `key`. `SHA-1` is legacy interoperability only.
+
+### `verify`
+
+```ts
+function verify(algorithm: Algorithm, key: Input, data: Input, tag: Uint8Array): any
+```
+
+Recompute the tag and compare it in constant time. A tag of the wrong length is `Ok(false)`.

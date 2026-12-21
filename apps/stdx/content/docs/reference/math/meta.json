@@ -1,0 +1,10 @@
+{
+  "title": "Math reference",
+  "pages": [
+    "BigDecimal",
+    "IntegerMath",
+    "MathError",
+    "Rational",
+    "Stats"
+  ]
+}

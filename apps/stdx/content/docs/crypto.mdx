@@ -1,0 +1,163 @@
+---
+title: Cryptography
+description: Choose a crypto module, encrypt a message, verify a signature and store passwords with Web Crypto.
+---
+
+Use these recipes to encrypt data, check signatures, store passwords and generate secure identifiers. The functions run on Web Crypto in browsers, Workers, Node and Deno. Import them from `@d4ario0/stdx/Crypto`, or as `Crypto.Hash` and so on from the root:
+
+```ts
+import { Aead, Hash, Password, SecureRandom, Signature } from "@d4ario0/stdx/Crypto";
+```
+
+Web Crypto operations return an `AsyncResult<…, CryptoError>`. Await it for a `Result`, or `yield*` it inside an async `Result.fn` body. `SecureRandom` is synchronous: `SecureRandom.randomBytes(32)` returns `Result<Uint8Array, CryptoError>`.
+
+Certificates, PKCS#12 keystores, RSA key containers and DER are the job of `@d4ario0/pki`, for example `X509.parse(pem)`.
+
+Start with the task you have:
+
+| Task | Module |
+| --- | --- |
+| Compute a SHA-2 fingerprint | `Hash.digest` |
+| Authenticate messages using a shared key | `Mac` |
+| Generate random bytes or identifiers | `SecureRandom` |
+| Encrypt and authenticate a message | `Aead` |
+| Sign with a private key and verify with a public key | `Signature` |
+| Store and check a password | `Password` |
+| Derive key material from a secret | `Kdf` |
+| Establish a shared secret with a peer | `KeyAgreement` |
+| Import or export a key | `KeyFormat` |
+| Protect an extractable key for transport | `KeyWrap` |
+| Interoperate with AES-CTR or AES-CBC protocols | `Cipher` |
+
+## Hash a value
+
+```ts twoslash
+import { Hex } from "@d4ario0/stdx";
+import { Hash } from "@d4ario0/stdx/Crypto";
+
+const hex = (await Hash.digest("abc")).map(Hex.encode).getOrThrow();
+```
+
+A digest alone carries no proof of origin. Use `Mac` for authenticated messages.
+
+## Generate random tokens
+
+```ts twoslash
+import { Base64 } from "@d4ario0/stdx";
+import { SecureRandom } from "@d4ario0/stdx/Crypto";
+
+const token = SecureRandom.randomBytes(32).map(Base64.encodeUrl).getOrThrow();
+```
+
+UUIDv7 and ULID from `SecureRandom` are ordered by time. Their timestamp and incrementing suffix make them unsuitable as secret tokens; for tokens, encode fresh random bytes as above.
+
+## Encrypt a message
+
+`Aead` uses [AES-GCM](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams), which both encrypts a message and detects tampering. The optional additional data is not encrypted, but it is authenticated: decryption fails unless the recipient supplies the same value.
+
+```ts twoslash
+import { Base64, Result } from "@d4ario0/stdx";
+import { Aead } from "@d4ario0/stdx/Crypto";
+
+const seal = Result.fn("seal")(async function* (message: string, key: CryptoKey) {
+  const sealed = yield* Aead.encrypt(message, key, { additionalData: "notes/v1" });
+  return {
+    iv: Base64.encodeUrl(sealed.iv),
+    ciphertext: Base64.encodeUrl(sealed.ciphertext),
+  };
+});
+```
+
+Create a key with `await Aead.generateKey()`, and store it apart from the data. Each call picks a fresh random 12-byte IV, which you store next to the ciphertext. The authentication tag is part of the ciphertext.
+
+Decrypt by decoding both parts and passing the same additional data:
+
+```ts twoslash
+import { Base64, Result, Utf8 } from "@d4ario0/stdx";
+import { Aead } from "@d4ario0/stdx/Crypto";
+
+const open = Result.fn("open")(async function* (record: { iv: string; ciphertext: string }, key: CryptoKey) {
+  const iv = yield* Base64.decodeUrl(record.iv);
+  const ciphertext = yield* Base64.decodeUrl(record.ciphertext);
+  const bytes = yield* Aead.decrypt({ iv, ciphertext }, key, { additionalData: "notes/v1" });
+  return yield* Utf8.decode(bytes);
+});
+```
+
+Reach for `Cipher` only when an existing protocol requires AES-CBC or AES-CTR. Neither mode detects tampering, so verify the protocol's own authentication tag over the IV and ciphertext before you decrypt.
+
+## Verify a signature
+
+The signer and the verifier must use exactly the same message bytes, and the public key must come from a source you trust. The default algorithm is Ed25519:
+
+```ts twoslash
+import { Signature } from "@d4ario0/stdx/Crypto";
+
+async function check(data: Uint8Array, signature: Uint8Array, publicKey: CryptoKey) {
+  const result = await Signature.verify(data, signature, publicKey);
+  return result.fold(
+    valid => (valid ? "verified" : "mismatch"),
+    error => error.reason._tag,
+  );
+}
+```
+
+A signature that does not match is `Ok(false)`. An error means the operation itself failed.
+
+## Store a password
+
+`Password.hash` returns a single string containing a version, a fresh salt, the iteration count and the hash. Store the whole string. It uses PBKDF2-HMAC-SHA-256, which every Web Crypto host supports:
+
+```ts twoslash
+import { Password } from "@d4ario0/stdx/Crypto";
+
+async function matches(candidate: string, stored: string) {
+  const result = await Password.verify(candidate, stored);
+  return result.fold(
+    matched => (matched ? "match" : "mismatch"),
+    error => error.reason._tag,
+  );
+}
+```
+
+Before doing any expensive work, `Password.verify` rejects malformed records and iteration counts outside its bounds. It only accepts records created by `Password.hash`.
+
+## Manage keys
+
+- `KeyFormat` reads and writes raw bytes, JWK, SPKI, PKCS#8 and unencrypted PEM. Specify the algorithm and allowed usages on import.
+- `KeyWrap` supports AES-KW and RSA-OAEP with SHA-256.
+- `KeyAgreement` derives a shared secret using X25519 or P-256 ECDH. Authenticate the peer's public key separately, and use `Kdf.hkdf` with a distinct context string for each purpose.
+
+## Synchronous crypto on Node
+
+Web Crypto is asynchronous and has a fixed set of algorithms. On Node, `NodeCrypto` from `@d4ario0/stdx/Runtime/Node` runs on `node:crypto`: it is synchronous, and it adds SHA-3, MD5, RIPEMD-160, scrypt, ChaCha20-Poly1305, AES-CBC, legacy Triple DES and the legacy RSA-SHA1 and OAEP-SHA1 that older systems require. Operations return the same `Result<T, CryptoError>`, so error handling does not change:
+
+```ts twoslash
+import { Hex } from "@d4ario0/stdx";
+import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+
+const digest = NodeCrypto.Hash.digest("SHA3-256", "abc").map(Hex.encode).getOrThrow();
+
+const tag = NodeCrypto.Mac.hmac("SHA-256", "key", "message").getOrThrow();
+const key = NodeCrypto.Kdf.pbkdf2("SHA-256", "passphrase", { salt: "salt", iterations: 600_000, length: 32 }).getOrThrow();
+```
+
+`NodeCrypto.Cipher.aead("AES-GCM", keyBytes)` seals to the same `{ iv, ciphertext }` shape as `Aead`, so one side can open what the other sealed with the same key bytes:
+
+```ts twoslash
+import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+
+const cipher = NodeCrypto.Cipher.aead("AES-GCM", new Uint8Array(32));
+const sealed = cipher.seal("secret", { additionalData: "v1" }).getOrThrow();
+const opened = cipher.open(sealed, { additionalData: "v1" });
+```
+
+RSA works on Node `KeyObject`s: import a PKCS#8 or PEM key with `NodeCrypto.Rsa.importPrivateKey`, then `sign`, `verify`, `encrypt` and `decrypt`. A bad signature is `Ok(false)`, and only an unusable key is an error. Portable code must not import this module; use it where you know the runtime is Node. For certificates and keystores on Node, see `@d4ario0/pki/Runtime/Node`.
+
+## Handle runtime differences
+
+`WebCrypto` looks for a Web Crypto provider each time it is called, and which algorithms are available depends on the host. Every operation can return a `CryptoError`. Check `error.operation` and `error.reason._tag` to tell failures apart.
+
+## Reference
+
+[`Hash`](/docs/reference/crypto/Hash), [`Mac`](/docs/reference/crypto/Mac), [`Aead`](/docs/reference/crypto/Aead), [`Cipher`](/docs/reference/crypto/Cipher), [`Signature`](/docs/reference/crypto/Signature), [`Password`](/docs/reference/crypto/Password), [`Kdf`](/docs/reference/crypto/Kdf), [`KeyAgreement`](/docs/reference/crypto/KeyAgreement), [`KeyFormat`](/docs/reference/crypto/KeyFormat), [`KeyWrap`](/docs/reference/crypto/KeyWrap), [`SecureRandom`](/docs/reference/crypto/SecureRandom), [`WebCrypto`](/docs/reference/crypto/WebCrypto), [`NodeCrypto`](/docs/reference/node/NodeCrypto)

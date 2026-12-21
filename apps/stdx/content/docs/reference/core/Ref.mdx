@@ -1,0 +1,129 @@
+---
+title: "Ref"
+description: "Read, update and subscribe to mutable cells or derive read-only views."
+---
+
+Read, update and subscribe to mutable cells or derive read-only views. Subscriptions
+run synchronously and receive the current value immediately.
+
+A change is detected with `equals`, so setting an equal value does nothing.
+Listeners always receive the latest value. A listener that throws is a defect: the remaining
+listeners still run, then the first failure is thrown as a `Panic`.
+
+## Import
+
+```ts
+import { Ref } from "@d4ario0/stdx";
+// or from the subpath
+import * as Ref from "@d4ario0/stdx/Ref";
+```
+
+## Example
+
+```ts twoslash
+import { Ref } from "@d4ario0/stdx";
+
+const count = Ref.make(0);
+const stop = count.subscribe(n => console.log(n)); // logs 0 now
+count.update(n => n + 1);                          // logs 1
+stop();
+```
+
+## Functions
+
+### `make`
+
+```ts
+function make<A>(initial: A, options?: Options<NoInfer<A>>): Ref<A>
+```
+
+Create a cell holding `initial`.
+
+### `readable`
+
+```ts
+function readable<A>(initial: A, start: (set: (value: A) => void) => () => void, options?: Options<NoInfer<A>>): ReadonlyRef<A>
+```
+
+A read-only view fed by an external source that runs only while someone listens. `start` runs
+on the first subscription and gets a setter; the function it returns runs after the last
+unsubscribe. A later subscription starts the source again.
+
+`get` never starts the source. It returns `initial` or the last value set, which may be stale
+while nobody is subscribed. A `start` or stop function that throws is a defect and becomes a
+`Panic`.
+
+**Example**
+
+```ts twoslash
+import { Ref } from "@d4ario0/stdx";
+// ---cut---
+const width = Ref.readable(innerWidth, set => {
+  const onResize = () => set(innerWidth);
+  addEventListener("resize", onResize);
+  return () => removeEventListener("resize", onResize);
+});
+const stop = width.subscribe(w => console.log(w)); // attaches the listener
+stop();                                            // detaches it
+```
+
+### `map`
+
+```ts
+function map<A, B>(source: ReadonlyRef<A>, transform: (value: A) => B, options?: Options<NoInfer<B>>): ReadonlyRef<B>
+```
+
+A derived read-only view. `get` returns the same reference until the source changes, and
+listeners run only when the derived value is not equal to the previous one.
+
+**Example**
+
+```ts twoslash
+import { Ref } from "@d4ario0/stdx";
+// ---cut---
+const user = Ref.make({ name: "Ada", visits: 1 });
+const name = Ref.map(user, u => u.name);
+name.subscribe(n => console.log(n)); // logs "Ada"; later visits don't log
+```
+
+## Interfaces
+
+### `ReadonlyRef`
+
+```ts
+interface ReadonlyRef<A>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `get` | `(): A` | Read the current value without subscribing. |
+| `subscribe` | `(listener: (value: A) => void): () => void` | Call the listener now and after every change. Returns the unsubscribe function. |
+
+A read-only view: the current value and change notifications.
+
+### `Ref`
+
+```ts
+interface Ref<A>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `set` | `(value: A): void` | Replace the value. Listeners run only when it is not equal to the old one. |
+| `update` | `(transform: (current: A) => A): void` | Replace the value with `transform(current)`. |
+| `get` | `(): A` | Read the current value without subscribing. |
+| `subscribe` | `(listener: (value: A) => void): () => void` | Call the listener now and after every change. Returns the unsubscribe function. |
+
+A readable and writable cell.
+
+### `Options`
+
+```ts
+interface Options<A>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `equals?` | `((a: A, b: A) => boolean) \| undefined` | Decide whether two values are the same. Defaults to `equals`. |
+
+Options for `make`.

@@ -1,0 +1,610 @@
+---
+title: "Result"
+description: "Represent success and expected failure as values, combine results and recover from errors."
+---
+
+Represent success and expected failure as values, combine results and recover from errors.
+Use `AsyncResult` for asynchronous work. In a `Result.gen` generator, `yield*` unwraps
+a success or stops at the first failure.
+
+## Import
+
+```ts
+import { assertUnreachable, NonExhaustiveError, AsyncResult, Result } from "@d4ario0/stdx";
+import { assertUnreachable, NonExhaustiveError, AsyncResult } from "@d4ario0/stdx/Result";
+```
+
+## Example
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const number = Result.try(() => BigInt("42"));
+if (number.ok) console.log(number.value); // 42n
+```
+
+## Functions
+
+### `assertUnreachable`
+
+```ts
+function assertUnreachable(value: never): never
+```
+
+Check that a switch or conditional handles every variant of a union.
+Adding a new variant makes the call fail type checking until it is handled.
+
+| Parameter | Description |
+| --- | --- |
+| `value` | The remaining value after all cases have been handled. |
+
+**Throws** An Error if execution reaches this call.
+
+**Example**
+
+```ts twoslash
+import { assertUnreachable } from "@d4ario0/stdx";
+
+function status(reason: "missing" | "denied") {
+  switch (reason) {
+    case "missing": return 404;
+    case "denied": return 403;
+    default: return assertUnreachable(reason);
+  }
+}
+```
+
+## Classes
+
+### `NonExhaustiveError`
+
+```ts
+class NonExhaustiveError extends Error
+new (error: E)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly error` | `E` | The error that did not match any registered case. |
+
+Thrown by `result.match().run()` when no case matches and no fallback exists.
+The original failure is available through `error`.
+
+### `AsyncResult`
+
+```ts
+class AsyncResult extends Promise<OuterResult<Value, Err>>
+new (executor: (resolve: (value: unknown) => void, reject: (reason?: any) => void) => void)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `$inferValue` | `Value` | Utility getter to infer the value type of the result. Note: this getter does not hold any value, it's only used for type inference. |
+| `$inferError` | `Err` | Utility getter to infer the error type of the result. Note: this getter does not hold any value, it's only used for type inference. |
+| `isAsyncResult` | `true` | Identify this instance as an AsyncResult. |
+| `errorOrNull` | `(): Promise<ErrorOr<Value, Err, null>>` | Return the failure or `null` on success. |
+| `getOrNull` | `(): Promise<ValueOr<Value, Err, null>>` | Return the success value or `null` on failure. |
+| `getOrDefault` | `<Else>(defaultValue: Value \| Else): Promise<Value \| Else>` | Retrieves the encapsulated value of the result, or a default value if the result is a failure. |
+| `getOrElse` | `<This, Else>(this: This, onFailure: (error: InferError<This>) => Else): Promise<InferValue<This> \| (Else extends AnyPromise ? Awaited<Else> : Else)>` | Retrieves the value of the result, or transforms the error using the `onFailure` callback into a value. |
+| `getOrThrow` | `(): Promise<Value>` | Resolve to the success value or reject with the stored error itself on failure. |
+| `fold` | `<This, SuccessResult, FailureResult>(this: This, onSuccess: (value: InferValue<This>) => SuccessResult, onFailure: (error: InferError<This>) => FailureResult): Promise<(SuccessResult extends AnyPromise ? Awaited<SuccessResult> : SuccessResult) \| (FailureResult extends AnyPromise ? Awaited<FailureResult> : FailureResult)>` | Returns the result of the `onSuccess` callback when the result represents success or the result of the `onFailure` callback when the result represents a failure. > [!NOTE] > Any exceptions that might be thrown inside the callbacks are not caught, so it is your responsibility > to handle these exceptions |
+| `tapError` | `<This extends AnyAsyncResult, R>(this: This, action: (error: InferError<This>) => R): AsyncResult<InferValue<This>, InferError<This> \| TapError<R>>` | Run a side effect with the error and keep the failure: error logs, alerts, metrics. Successes skip `action` and pass through unchanged. When `action` returns a `Result` or `AsyncResult` (or a promise of one), a failure there replaces the original one, as with Effect's `tapError`; a success there is discarded and the original failure kept. Any other return value is ignored. An exception thrown by `action` rejects the chain. |
+| `tap` | `<This extends AnyAsyncResult, R>(this: This, action: (value: InferValue<This>) => R): AsyncResult<InferValue<This>, InferError<This> \| TapError<R>>` | Run a side effect with the success value and keep the value: server logs, metrics, audit records. Failures skip `action` and pass through unchanged. When `action` returns a `Result` or `AsyncResult` (or a promise of one), a failure there becomes the failure of the chain, as with Effect's `tap`; its success value is discarded. Any other return value is ignored. An exception thrown by `action` rejects the chain. |
+| `filterOrFail` | `<This, Narrowed, NewError>(this: This, predicate: (value: InferValue<This>) => value is Narrowed, onFail: (value: InferValue<This>) => NewError): AsyncResult<Narrowed, NewError \| InferError<This>>; <This, NewError>(this: This, predicate: (value: InferValue<This>) => boolean, onFail: (value: InferValue<This>) => NewError): AsyncResult<InferValue<This>, NewError \| InferError<This>>` | Fail with `onFail(value)` when `predicate` returns false for the success value. A type guard narrows the success type. Existing failures pass through unchanged. |
+| `flatMap` | `<This extends AnyAsyncResult, Next extends AnyOuterResult \| Promise<AnyOuterResult>>(this: This, transform: (value: InferValue<This>) => Next): AsyncResult<InferValue<Awaited<Next>>, InferError<This> \| InferError<Awaited<Next>>>` | Chain a Result or promised Result on success, preserving failures from either step. |
+| `map` | `<This, ReturnType, U>(this: This, transform: (value: InferValue<This>) => ReturnType): [InferValue<This>] extends [never] ? AsyncResult<never, InferError<This>> : [ReturnType] extends [Generator<unknown, any, any> \| AsyncGenerator<unknown, any, any>] ? AsyncResult<InferGeneratorReturn<ReturnType>, InferError<This> \| InferGeneratorError<ReturnType>> : [ReturnType] extends [Promise<infer PValue>] ? PValue extends U ? AsyncResult<ExtractValue<U>, InferError<This> \| ExtractError<U>> : never : ReturnType extends U ? AsyncResult<ExtractValue<U>, InferError<This> \| ExtractError<U>> : never` | Transforms the value of a successful result using the `transform` callback. The `transform` callback can also be a generator function or a function that returns other `Result` or `AsyncResult` instances, which will be returned as-is (the `Error` types will be merged). Conceptually, it is similar to `Array.flatMap`. This map operation will be ignored if the current result represents a failure. |
+| `mapCatching` | `<This, ReturnType, ErrorType, U>(this: This, transformValue: (value: InferValue<This>) => ReturnType, transformError?: ((error: unknown) => ErrorType) \| undefined): [InferValue<This>] extends [never] ? AsyncResult<never, InferError<This>> : [ReturnType] extends [Generator<unknown, any, any> \| AsyncGenerator<unknown, any, any>] ? AsyncResult<InferGeneratorReturn<ReturnType>, ErrorType \| InferError<This> \| InferGeneratorError<ReturnType>> : [ReturnType] extends [Promise<infer PValue>] ? PValue extends U ? AsyncResult<ExtractValue<U>, ErrorType \| InferError<This> \| ExtractError<U>> : never : ReturnType extends U ? AsyncResult<ExtractValue<U>, ErrorType \| InferError<This> \| ExtractError<U>> : never` | Like `AsyncResult.map` it transforms the value of a successful result using the `transformValue` callback. In addition, it catches any exceptions that might be thrown inside the `transformValue` callback and encapsulates them in a failed result. |
+| `mapError` | `<This, NewError>(this: This, transform: (error: InferError<This>) => NewError): AsyncResult<InferValue<This>, NewError>` | Transforms the encapsulated error of a failed result using the `transform` callback into a new error. This can be useful for instance to capture similar or related errors and treat them as a single higher-level error type |
+| `recover` | `<This, ReturnType, U>(this: This, onFailure: (error: InferError<This>) => ReturnType): [InferError<This>] extends [never] ? AsyncResult<InferValue<This>, never> : [ReturnType] extends [Generator<unknown, any, any> \| AsyncGenerator<unknown, any, any>] ? AsyncResult<InferValue<This> \| InferGeneratorReturn<ReturnType>, InferGeneratorError<ReturnType>> : [ReturnType] extends [Promise<infer PValue>] ? PValue extends U ? AsyncResult<InferValue<This> \| ExtractValue<U>, ExtractError<U>> : never : ReturnType extends U ? AsyncResult<InferValue<This> \| ExtractValue<U>, ExtractError<U>> : never` | Transforms a failed result using the `onFailure` callback into a successful result. Useful for falling back to other scenarios when a previous operation fails. The `onFailure` callback can also be a generator function or a function that returns other `Result` or `AsyncResult` instances, which will be returned as-is (much like Array.flatMap). After a recovery, logically, the result can only be a success. Therefore, the error type is set to `never`, unless the `onFailure` callback returns a result-instance with another error type. |
+| `recoverCatching` | `<This, ReturnType, ErrorType, U>(this: This, onFailure: (error: InferError<This>) => ReturnType, transformError?: ((error: unknown) => ErrorType) \| undefined): [InferError<This>] extends [never] ? AsyncResult<InferValue<This>, never> : [ReturnType] extends [Generator<unknown, any, any> \| AsyncGenerator<unknown, any, any>] ? AsyncResult<InferValue<This> \| InferGeneratorReturn<ReturnType>, ErrorType \| InferGeneratorError<ReturnType>> : [ReturnType] extends [Promise<infer PValue>] ? PValue extends U ? AsyncResult<InferValue<This> \| ExtractValue<U>, ErrorType \| ExtractError<U>> : never : ReturnType extends U ? AsyncResult<InferValue<This> \| ExtractValue<U>, ErrorType \| ExtractError<U>> : never` | Like `AsyncResult.recover` it transforms a failed result using the `onFailure` callback into a successful result. In addition, it catches any exceptions that might be thrown inside the `onFailure` callback and encapsulates them in a failed result. |
+| `toString` | `(): string` | Print-friendly representation of the `AsyncResult` instance. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `error` | `<Error>(error: Error): AsyncResult<never, Error>` |  |
+| `ok` | `<Value>(value: Value): AsyncResult<Value, never>` |  |
+| `fromPromise` | `(promise: AnyPromise): AsyncResult<unknown, unknown>` |  |
+| `fromPromiseCatching` | `(promise: AnyPromise, transform?: (error: unknown) => unknown): AsyncResult<unknown, unknown>` |  |
+
+A promise that resolves to a `Result`. Chain transformations before
+awaiting it, then check `ok` on the resolved result.
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const count = Result.fromAsync(Promise.resolve(["a", "b"])).map(items => items.length);
+const result = await count;
+if (result.ok) console.log(result.value); // 2
+```
+
+## Types
+
+### `Result`
+
+Types in the `Result` namespace:
+
+| Name | Kind | Description |
+| --- | --- | --- |
+| `Result.Error` | type | A failed result whose `error` is an `E`. Construct it with `Result.error(error)`. |
+| `Result.Ok` | type | A successful result whose `value` is a `V`. Construct it with `Result.ok(value)`. |
+| `Result.InferError` | type | Extract the failure type from a result or async result. Other types produce `never`. |
+| `Result.InferValue` | type | Extract the success type from a result or async result. Other types pass through unchanged. |
+| `Result.InferResultFromGenerator` | type | Infer the return type of `Result.gen` from a generator instance. The error type includes failures from delegated results and the returned result. |
+
+Values on `Result`:
+
+#### `Result.ok`
+
+```ts
+Result.ok(): Ok<void>
+Result.ok<Value>(value: Value): Ok<Value>
+```
+
+Create a successful result for an operation with no return value.
+Create a successful result containing the supplied value.
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const doubled = Result.ok(21).map(n => n * 2);
+console.log(doubled.value); // 42
+```
+
+#### `Result.error`
+
+```ts
+Result.error<const Err extends string>(error: Err): Error<Err>
+Result.error<Err>(error: Err): Error<Err>
+```
+
+Create a failure and preserve the string literal as its error type.
+Create a failed result containing the supplied error.
+
+**Example**
+
+```ts twoslash
+import { Result, TaggedError } from "@d4ario0/stdx";
+
+class Missing extends TaggedError("Missing")<{ id: string }> {}
+const failure = Result.error(new Missing({ id: "42" }));
+console.log(failure.error.id); // "42"
+```
+
+#### `Result.isResult`
+
+```ts
+Result.isResult(possibleResult: unknown): possibleResult is AnyOuterResult
+```
+
+Check whether a value is a synchronous Result instance.
+
+#### `Result.isAsyncResult`
+
+```ts
+Result.isAsyncResult(possibleAsyncResult: unknown): possibleAsyncResult is AnyAsyncResult
+```
+
+Check whether a value is an AsyncResult instance.
+
+#### `Result.run`
+
+```ts
+Result.run(fn: AnyFunction): AnyResult | AnyAsyncResult
+```
+
+#### `Result.allInternal`
+
+```ts
+Result.allInternal(items: any[], opts: { catching: boolean; }): AnyResult | AnyAsyncResult
+```
+
+#### `Result.all`
+
+```ts
+Result.all<Items extends any[], Unwrapped extends any[] = UnwrapList<Items>>(...items: Items): ListContainsAsync<Items> extends true ? AsyncResult<ExtractValues<Unwrapped>, ExtractErrors<Unwrapped>[number]> : Result<ExtractValues<Unwrapped>, ExtractErrors<Unwrapped>[number]>
+```
+
+Combine values, callbacks, promises and Results in input order. A synchronous failure
+skips later callbacks. Already started asynchronous work is not cancelled.
+
+**Returns** A tuple of successes or the first failure in input order. Throws and promise
+rejections propagate; use `Result.allCatching` to capture callback exceptions.
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+Result.all(Result.ok(1), () => 2); // Ok([1, 2])
+```
+
+#### `Result.allCatching`
+
+```ts
+Result.allCatching<Items extends any[], Unwrapped extends any[] = UnwrapList<Items>>(...items: Items): ListContainsAsync<Items> extends true ? AsyncResult<ExtractValues<Unwrapped>, ExtractErrors<Unwrapped>[number] | AccountForThrowing<Items>> : Result<ExtractValues<Unwrapped>, ExtractErrors<Unwrapped>[number] | AccountForThrowing<Items>>
+```
+
+Combine inputs as in `Result.all`, capturing thrown callback exceptions and plain
+promise rejections as failed results. Existing AsyncResults retain their rejection behavior.
+
+#### `Result.wrap`
+
+```ts
+Result.wrap<Fn extends AnyAsyncFunction, ErrorType = globalThis.Error>(fn: Fn, transformError?: (error: unknown) => ErrorType): (...args: Parameters<Fn>) => AsyncResult<Awaited<ReturnType<Fn>>, ErrorType>
+Result.wrap<Fn extends AnyFunction, ErrorType = globalThis.Error>(fn: Fn, transformError?: (error: unknown) => ErrorType): (...args: Parameters<Fn>) => Result<ReturnType<Fn>, ErrorType>
+```
+
+Create a function that runs the supplied operation through `Result.try` each time it is called.
+Thrown exceptions and rejected promises become failures.
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parse = Result.wrap((text: string) => BigInt(text));
+const result = parse("42");
+if (result.ok) console.log(result.value); // 42n
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parse = Result.wrap((text: string) => BigInt(text));
+const result = parse("42");
+if (result.ok) console.log(result.value); // 42n
+```
+
+#### `Result.try`
+
+```ts
+Result.try<R extends Generator | AsyncGenerator>(fn: () => R): IfGeneratorAsync<R, AsyncResult<InferGeneratorReturn<R>, InferGeneratorError<R> | NativeError>, Result<InferGeneratorReturn<R>, InferGeneratorError<R> | NativeError>>
+Result.try<R extends Generator | AsyncGenerator, ErrorType extends AnyValue>(fn: () => R, transform: (error: unknown) => ErrorType): IfGeneratorAsync<R, AsyncResult<InferGeneratorReturn<R>, InferGeneratorError<R> | ErrorType>, Result<InferGeneratorReturn<R>, InferGeneratorError<R> | ErrorType>>
+Result.try<Fn extends AnyAsyncFunction<AnyResult>, R = Awaited<ReturnType<Fn>>>(fn: Fn): AsyncResult<InferValue<R>, InferError<R> | NativeError>
+Result.try<Fn extends AnyFunction<AnyResult>, R = ReturnType<Fn>>(fn: Fn): Result<InferValue<R>, InferError<R> | NativeError>
+Result.try<ReturnType extends AnyPromise>(fn: () => ReturnType): AsyncResult<Awaited<ReturnType>, NativeError>
+Result.try<ReturnType>(fn: () => ReturnType): Result<ReturnType, NativeError>
+Result.try<R extends AnyResult, E extends AnyValue>(fn: () => Promise<R>, transform: (error: unknown) => E): AsyncResult<InferValue<R>, InferError<R> | E>
+Result.try<R extends AnyResult, E extends AnyValue>(fn: () => R, transform: (error: unknown) => E): Result<InferValue<R>, InferError<R> | E>
+Result.try<ReturnType extends AnyPromise, ErrorType extends AnyValue>(fn: () => ReturnType, transform: (error: unknown) => ErrorType): AsyncResult<Awaited<ReturnType>, ErrorType>
+Result.try<ReturnType, ErrorType extends AnyValue>(fn: () => ReturnType, transform: (error: unknown) => ErrorType): Result<ReturnType, ErrorType>
+```
+
+Run a callback and turn thrown exceptions or rejected promises into failures.
+Returned Results retain their success or failure rather than being nested.
+
+| Parameter | Description |
+| --- | --- |
+| `transform` | Convert the caught cause into a domain error. Without a mapper, non-Error causes are wrapped in an `Error` with the original `cause`. |
+| `transform` | Convert the caught cause into a domain error. Without a mapper, non-Error causes are wrapped in an `Error` with the original `cause`. |
+| `transform` | Convert the caught cause into a domain error. Without a mapper, non-Error causes are wrapped in an `Error` with the original `cause`. |
+| `transform` | Convert the caught cause into a domain error. Without a mapper, non-Error causes are wrapped in an `Error` with the original `cause`. |
+| `transform` | Convert the caught cause into a domain error. Without a mapper, non-Error causes are wrapped in an `Error` with the original `cause`. |
+| `transform` | Convert the caught cause into a domain error. Without a mapper, non-Error causes are wrapped in an `Error` with the original `cause`. |
+| `transform` | Convert the caught cause into a domain error. Without a mapper, non-Error causes are wrapped in an `Error` with the original `cause`. |
+| `transform` | Convert the caught cause into a domain error. Without a mapper, non-Error causes are wrapped in an `Error` with the original `cause`. |
+| `transform` | Convert the caught cause into a domain error. Without a mapper, non-Error causes are wrapped in an `Error` with the original `cause`. |
+| `transform` | Convert the caught cause into a domain error. Without a mapper, non-Error causes are wrapped in an `Error` with the original `cause`. |
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+```
+
+#### `Result.fromAsync`
+
+```ts
+Result.fromAsync<T>(fn: () => Promise<T>): AsyncResult<ExtractValue<T>, ExtractError<T>>
+Result.fromAsync<T>(value: Promise<T>): AsyncResult<ExtractValue<T>, ExtractError<T>>
+```
+
+Utility method to transform an async function to an `AsyncResult` instance. Useful when you want to
+immediately chain operations after calling an async function/method that returns a Result.
+Utility method to transform a Promise, that holds a literal value or
+a `Result` or `AsyncResult` instance, into an `AsyncResult` instance. Useful when you want to immediately chain operations
+after calling an async function.
+
+| Parameter | Description |
+| --- | --- |
+| `fn` | the async callback function that returns a literal value or a `Result` or `AsyncResult` instance. |
+| `value` | a Promise that holds a literal value or a `Result` or `AsyncResult` instance. |
+
+**Returns** a new `AsyncResult` instance.
+
+> [!NOTE]
+> Any exceptions that might be thrown are not caught, so it is your responsibility
+> to handle these exceptions. Please refer to `Result.fromAsyncCatching` for a version that catches exceptions
+> and encapsulates them in a failed result.
+
+**Example**
+
+basic usage
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+// ---cut---
+type Db = { query(sql: string, params: unknown[]): Promise<{ name: string } | undefined> };
+
+function findUserById(db: Db, id: string) {
+  return Result.fromAsync(async () => {
+    const user = await db.query("SELECT * FROM users WHERE id = ?", [id]);
+    return user ? Result.ok(user) : Result.error("NotFound" as const);
+  });
+}
+
+const displayName = (db: Db) => findUserById(db, "123").fold(user => user.name, () => "Unknown User");
+```
+
+**Example**
+
+basic usage
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+// ---cut---
+declare function someAsyncOperation(): Promise<Result<number, Error>>;
+
+// without 'Result.fromAsync'
+const result = (await someAsyncOperation()).map((value) => value * 2); // Result<number, Error>
+
+// with 'Result.fromAsync'
+const asyncResult = Result.fromAsync(someAsyncOperation()).map((value) => value * 2); // AsyncResult<number, Error>
+```
+
+#### `Result.fromAsyncCatching`
+
+```ts
+Result.fromAsyncCatching<T, ErrorType = globalThis.Error>(fn: () => Promise<T>, transformError?: (err: unknown) => ErrorType): AsyncResult<ExtractValue<T>, ExtractError<T> | ErrorType>
+Result.fromAsyncCatching<T, ErrorType = globalThis.Error>(value: Promise<T>, transformError?: (err: unknown) => ErrorType): AsyncResult<ExtractValue<T>, ExtractError<T> | ErrorType>
+```
+
+Similar to `Result.fromAsync` this method transforms an async callback function into an `AsyncResult` instance.
+In addition, it catches any exceptions that might be thrown during the operation and encapsulates them in a failed result.
+Similar to `Result.fromAsync` this method transforms a Promise into an `AsyncResult` instance.
+In addition, it catches any exceptions that might be thrown during the operation and encapsulates them in a failed result.
+
+#### `Result.gen`
+
+```ts
+Result.gen<T extends Generator | AsyncGenerator>(fn: () => T): IfGeneratorAsync<T, AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T>>, Result<InferGeneratorReturn<T>, InferGeneratorError<T>>>
+Result.gen<T extends Generator | AsyncGenerator, This>(self: This, fn: (this: This) => T): IfGeneratorAsync<T, AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T>>, Result<InferGeneratorReturn<T>, InferGeneratorError<T>>>
+Result.gen<T extends Generator | AsyncGenerator>(generator: T): IfGeneratorAsync<T, AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T>>, Result<InferGeneratorReturn<T>, InferGeneratorError<T>>>
+```
+
+Executes the given `fn` (async) generator function and encapsulates the returned value or error as a Result.
+This method is often used once as entry point to run a specific flow. The reason for this is that nested generator functions or calls to other functions that return results are supported.
+Run the generator with `self` bound as its `this` value.
+Run an existing generator, stopping at the first delegated failure.
+
+| Parameter | Description |
+| --- | --- |
+| `self` | optional `this` context to bind the generator function to. |
+| `fn` | generator function with code to execute. Can be synchronous or asynchronous. |
+
+**Returns** a new `Result` or `AsyncResult` instance depending on the provided callback fn.
+
+**Example**
+
+basic usage
+
+```ts twoslash
+import { Result, type AsyncResult } from "@d4ario0/stdx";
+
+type Order = { ship(): Result<Date, "AlreadyShipped"> };
+
+const ship = (getOrderById: (id: string) => AsyncResult<Order, "NotFound">) => Result.gen(async function* () {
+  const order = yield* getOrderById("123");
+  const arrival = yield* order.ship();
+  return `Shipped, arriving on ${arrival.toDateString()}`;
+}); // AsyncResult<string, "NotFound" | "AlreadyShipped">
+```
+
+**Example**
+
+this context
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+// ---cut---
+class MyClass {
+  someValue = 12;
+
+  someMethod() {
+    return Result.gen(this, function* () {
+      const otherValue = yield* Result.ok(8);
+      return `The sum is ${this.someValue + otherValue}`;
+    });
+  }
+}
+```
+
+#### `Result.fn`
+
+```ts
+Result.fn<Args extends unknown[], T extends Generator | AsyncGenerator>(body: (this: { readonly name: string; }, ...args: Args) => T): FnResult<Args, T>
+Result.fn(name: string): <Args extends unknown[], T extends Generator | AsyncGenerator>(body: (this: { readonly name: string; }, ...args: Args) => T) => FnResult<Args, T>
+```
+
+Define a function whose body is a (async) generator, as a shorthand for
+`(...args) => Result.gen(function* () { ... })`. Pass a name first, or omit it and the
+generator's own name is used. The name becomes the function's `name` and is available inside
+the body as `this.name`.
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const divide = Result.fn("divide")(function* (a: number, b: number) {
+  if (b === 0) return yield* Result.error("DivisionByZero" as const);
+  return a / b;
+});
+divide(4, 2); // Result<number, "DivisionByZero">
+
+const half = Result.fn(function* half(n: number) { return n / 2; }); // half.name === "half"
+
+const parse = Result.fn("Config.parse")(function* (text: string) {
+  return yield* Result.error(`${this.name}: bad input` as const);
+});
+```
+
+#### `Result.genCatching`
+
+```ts
+Result.genCatching<T extends Generator | AsyncGenerator, ErrorType = globalThis.Error>(generator: T, transformError?: (error: unknown) => ErrorType): IfGeneratorAsync<T, AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T> | ErrorType>, Result<InferGeneratorReturn<T>, InferGeneratorError<T> | ErrorType>>
+Result.genCatching<T extends Generator | AsyncGenerator, ErrorType = globalThis.Error>(fn: () => T, transformError?: (error: unknown) => ErrorType): IfGeneratorAsync<T, AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T> | ErrorType>, Result<InferGeneratorReturn<T>, InferGeneratorError<T> | ErrorType>>
+Result.genCatching<T extends Generator | AsyncGenerator, This, ErrorType = globalThis.Error>(self: This, fn: (this: This) => T, transformError?: (error: unknown) => ErrorType): IfGeneratorAsync<T, AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T> | ErrorType>, Result<InferGeneratorReturn<T>, InferGeneratorError<T> | ErrorType>>
+```
+
+Similar to `Result.gen` this method transforms the given generator function into a `Result` or `AsyncResult`
+depending on whether the generator function contains async operations or not.
+In addition, it catches any exceptions that might be thrown during any operation and encapsulates them in a failed result.
+Run a generator function and capture exceptions as failures.
+Bind `self` as the generator context and capture exceptions as failures.
+
+#### `Result.assertOk`
+
+```ts
+Result.assertOk<Value>(result: Result<Value, any>): asserts result is Result<Value, never>
+```
+
+Narrow a result to success.
+
+**Throws** `Error` if the result is a failure.
+
+#### `Result.assertError`
+
+```ts
+Result.assertError<Err>(result: Result<any, Err>): asserts result is Result<never, Err>
+```
+
+Narrow a result to failure.
+
+**Throws** `Error` if the result is a success.
+
+Types for narrowing outcomes and extracting values and errors from operations.
+An operation that either succeeds with a value or fails with an expected error.
+Check `ok` to narrow the union before accessing `value` or `error`.
+Create and compose results. Use `Result.ok` and `Result.error` for known
+outcomes, `Result.try` for code that can throw, and `Result.gen` for a
+sequence of dependent operations.
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+function divide(a: number, b: number): Result<number, "zero"> {
+  return b === 0 ? Result.error("zero") : Result.ok(a / b);
+}
+
+const result = divide(6, 2);
+if (result.ok) console.log(result.value); // 3
+else console.error(result.error);
+```
+
+**Example**
+
+```ts twoslash
+import { Result } from "@d4ario0/stdx";
+
+const total = Result.gen(function* () {
+  const price = yield* Result.ok(12);
+  const quantity = yield* Result.ok(3);
+  return price * quantity;
+});
+console.log(total.getOrThrow()); // 36
+```

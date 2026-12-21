@@ -1,0 +1,304 @@
+---
+title: "Iter"
+description: "Batch, deduplicate and pair synchronous iterables or transform and collect streams of Results."
+---
+
+Batch, deduplicate and pair synchronous iterables or transform and collect streams of Results.
+Callback exceptions become `Panic`. `collectResult` stops at the first `Err`;
+`partitionResult` collects all failures and `filterMap` skips failed items.
+
+## Import
+
+```ts
+import { Iter } from "@d4ario0/stdx";
+// or from the subpath
+import * as Iter from "@d4ario0/stdx/Stream/Iter";
+```
+
+## Example
+
+```ts twoslash
+import { Iter, Num } from "@d4ario0/stdx";
+
+const numbers = Iter.collectResult(
+  Iter.mapOk(["1", "2"].map(Num.parseInteger), n => n * 2),
+).getOrThrow();
+// [2, 4]
+```
+
+## Functions
+
+### `filterMap`
+
+```ts
+function filterMap<T, U, E>(v: Iterable<T>, f: (item: T, index: number) => Result<U, E>): Generator<U, void, undefined>
+```
+
+Lazily transform plain items and yield only successful values. Each callback
+`Err` skips one item. The index counts all inputs, including skipped items.
+
+**Example**
+
+```ts twoslash
+import { Num, Iter } from "@d4ario0/stdx";
+// ---cut---
+[...Iter.filterMap(["2", "bad", "3"], Num.parseInteger)]; // [2, 3]
+```
+
+### `ok`
+
+```ts
+function ok<T>(v: Iterable<T>): Generator<Result<T, never>, void, undefined>
+```
+
+Lift plain values into an infallible stream of `Ok`, to feed the Result-aware functions.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Any iterable. |
+
+**Example**
+
+```ts twoslash
+import { Iter } from "@d4ario0/stdx";
+// ---cut---
+[...Iter.ok([1, 2])]; // [Ok(1), Ok(2)]
+```
+
+### `collectResult`
+
+```ts
+function collectResult<T, E>(v: Iterable<Result<T, E>>): Result<T[], E>
+```
+
+Collect every `Ok` into an array, or return the first `Err` and stop pulling from the source.
+
+For an array or tuple of Results use `Result.all`, which also preserves tuple types. This is
+the lazy, `Iterable`-typed counterpart for streams.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream. |
+
+**Returns** `Ok` with all values, or the first `Err`.
+
+**Example**
+
+```ts twoslash
+import { Iter } from "@d4ario0/stdx";
+// ---cut---
+Iter.collectResult(Iter.ok([1, 2, 3])).getOrThrow(); // [1, 2, 3]
+```
+
+### `partitionResult`
+
+```ts
+function partitionResult<T, E>(v: Iterable<Result<T, E>>): [T[], E[]]
+```
+
+Split into `[oks, errors]` in input order, draining the whole source: unlike
+`collectResult`, an `Err` does not stop it. For streams whose errors are per item (a
+batch of records), not terminal.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A stream of Results. |
+
+**Example**
+
+```ts twoslash
+import { Result, Iter } from "@d4ario0/stdx";
+// ---cut---
+Iter.partitionResult([Result.ok(1), Result.error("a"), Result.ok(2)]); // [[1, 2], ["a"]]
+```
+
+### `mapOk`
+
+```ts
+function mapOk<T, U, E>(v: Iterable<Result<T, E>>, f: (t: T) => U): Generator<Result<U, E>, void, undefined>
+```
+
+Transform each `Ok`. The first `Err` is passed through and ends the stream.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream. |
+| `f` | Maps a success value. A throw is a defect and becomes a `Panic`. |
+
+**Example**
+
+```ts twoslash
+import { Iter } from "@d4ario0/stdx";
+// ---cut---
+Iter.collectResult(Iter.mapOk(Iter.ok([1, 2]), n => n * 10)).getOrThrow(); // [10, 20]
+```
+
+### `mapError`
+
+```ts
+function mapError<T, E, E2>(v: Iterable<Result<T, E>>, f: (e: E) => E2): Generator<Result<T, E2>, void, undefined>
+```
+
+Transform the error of the `Err` that ends the stream; successes pass through untouched.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream. |
+| `f` | Maps the error, for example to translate a lower-level error into your own. |
+
+**Example**
+
+```ts twoslash
+import { Num, Iter } from "@d4ario0/stdx";
+// ---cut---
+const labelled = Iter.mapError(["x"].map(Num.parseInteger), e => new Error("bad number", { cause: e }));
+```
+
+### `andThen`
+
+```ts
+function andThen<T, U, E, E2>(v: Iterable<Result<T, E>>, f: (t: T) => Result<U, E2>): Generator<Result<U, E | E2>, void, undefined>
+```
+
+Chain a fallible step onto each `Ok`. The first `Err`, from the source or from `f`, ends the stream.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream. |
+| `f` | Returns a `Result` for each success value. |
+
+**Example**
+
+```ts twoslash
+import { Result, Iter } from "@d4ario0/stdx";
+// ---cut---
+const halved = Iter.andThen(Iter.ok([2, 4, 5]), (n) =>
+  n % 2 === 0 ? Result.ok(n / 2) : Result.error("odd"));
+// Ok(1), Ok(2), Err("odd")
+```
+
+### `tap`
+
+```ts
+function tap<T, E>(v: Iterable<Result<T, E>>, f: (t: T) => void): Generator<Result<T, E>, void, undefined>
+```
+
+Run a side effect on each `Ok`, passing everything through unchanged. Ends after the first `Err`.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream. |
+| `f` | Called with each success value. |
+
+**Example**
+
+```ts twoslash
+import { Iter } from "@d4ario0/stdx";
+// ---cut---
+Iter.collectResult(Iter.tap(Iter.ok([1, 2]), n => console.log(n))).getOrThrow(); // logs 1, 2
+```
+
+### `chunk`
+
+```ts
+function chunk<T, E>(v: Iterable<Result<T, E>>, n: number): Result.Error<InvalidChunkSize> | Result.Ok<Generator<Result<T[], E>, void, undefined>>
+```
+
+Group `Ok` values into arrays of `n`; the last group may be shorter. On `Err`, the partial
+group is dropped and the `Err` is yielded: the stream failed, so it is not a clean boundary.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A fallible stream. |
+| `n` | Group size, a positive integer. Invalid sizes return an error before iteration. |
+
+**Example**
+
+```ts twoslash
+import { Iter } from "@d4ario0/stdx";
+// ---cut---
+Iter.collectResult(Iter.chunk(Iter.ok([1, 2, 3]), 2).getOrThrow()).getOrThrow(); // [[1, 2], [3]]
+```
+
+### `chunkValues`
+
+```ts
+function chunkValues<T>(v: Iterable<T>, n: number): Result.Error<InvalidChunkSize> | Result.Ok<Generator<T[], any, any>>
+```
+
+Batch plain values lazily.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Any iterable. |
+| `n` | Batch size, a positive integer. Invalid sizes return an error before iteration. |
+
+**Example**
+
+```ts twoslash
+import { Iter } from "@d4ario0/stdx";
+// ---cut---
+[...Iter.chunkValues([1, 2, 3, 4, 5], 2).getOrThrow()]; // [[1, 2], [3, 4], [5]]
+```
+
+### `uniqueBy`
+
+```ts
+function uniqueBy<T, K>(v: Iterable<T>, key: (item: T, index: number) => K): Generator<T>
+```
+
+Yield the first item for each key and skip later items with the same key.
+Remembers one key per distinct value, so memory grows with the number of distinct keys.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Any iterable. |
+| `key` | Receives the item and its index. |
+
+**Example**
+
+```ts twoslash
+import { Iter } from "@d4ario0/stdx";
+// ---cut---
+[...Iter.uniqueBy(["apple", "avocado", "banana"], s => s[0])]; // ["apple", "banana"]
+```
+
+### `zipWith`
+
+```ts
+function zipWith<T, U, R>(v: Iterable<T>, other: Iterable<U>, f: (a: T, b: U, index: number) => R): Generator<R>
+```
+
+Pair items from two iterables until either ends. The left source is read first, so it can be
+read one item further than the right.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | The left iterable. |
+| `other` | The right iterable. |
+| `f` | Combines one item from each side. |
+
+**Example**
+
+```ts twoslash
+import { Iter } from "@d4ario0/stdx";
+// ---cut---
+[...Iter.zipWith([1, 2, 3], ["a", "b"], (n, s) => s + n)]; // ["a1", "b2"]
+```
+
+## Classes
+
+### `InvalidChunkSize`
+
+```ts
+class InvalidChunkSize extends TaggedError("Stream.InvalidChunkSize")<{ size: number }>
+new (props: { size: number; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Stream.InvalidChunkSize"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `size` | `number` |  |
+
+The requested batch size is not a positive safe integer.
