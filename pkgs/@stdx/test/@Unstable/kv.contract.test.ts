@@ -179,5 +179,6 @@ describe("KeyValueAdapterWorkersKV specifics", () => {
     const keys = (await paged.listKeys()).getOrThrow();
     assert.equal(keys.length, 1005);
     assert.ok(keys.every(key => /^k\d+$/.test(key)));
-  });
+    // 1,005 writes through workerd: ~2 s alone, past the 5 s default on a loaded CI runner.
+  }, 30_000);
 });
