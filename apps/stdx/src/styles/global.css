@@ -11,3 +11,12 @@ html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
 }
+
+/* Page navigations swap content without animating. `transition:animate="none"` on <html> covers
+   the root snapshot; this also covers every other view-transition snapshot (the persisted docs
+   island), which a browser would otherwise slide from the old scroll position to the new one. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+}

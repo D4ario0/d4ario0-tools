@@ -25,6 +25,16 @@ const imageUrl = image && Astro.site ? new URL(image, Astro.site).href : image;
     {description && <meta name="description" content={description} />}
     {imageUrl && <meta property="og:image" content={imageUrl} />}
     <ClientRouter />
+    <script>
+      // Every package's docs is its own site on the same origin (GitHub Pages). A client-side swap
+      // to another site would keep this site's persisted sidebar and header, so leaving this
+      // site's base path is a full page load: preventDefault hands the navigation to the browser.
+      const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+      document.addEventListener('astro:before-preparation', (event) => {
+        const path = event.to.pathname;
+        if (path !== base && !path.startsWith(`${base}/`)) event.preventDefault();
+      });
+    </script>
   </head>
   <body class="flex flex-col min-h-screen">
     <slot />
