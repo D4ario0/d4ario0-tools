@@ -49,6 +49,9 @@ jobs:
   docs-stdx:
     needs: release
     if: needs.release.outputs.published == 'true' && contains(needs.release.outputs.packages, '"name":"@d4ario0/stdx"')
+    # A called workflow gets at most the calling job's permissions; docs.yml needs to read the repo.
+    permissions:
+      contents: read
     uses: ./.github/workflows/docs.yml
     with:
       app: stdx
@@ -57,6 +60,9 @@ jobs:
   docs-pki:
     needs: release
     if: needs.release.outputs.published == 'true' && contains(needs.release.outputs.packages, '"name":"@d4ario0/pki"')
+    # A called workflow gets at most the calling job's permissions; docs.yml needs to read the repo.
+    permissions:
+      contents: read
     uses: ./.github/workflows/docs.yml
     with:
       app: pki
