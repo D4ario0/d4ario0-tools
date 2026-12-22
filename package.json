@@ -7,9 +7,14 @@
     "vendor:barcodes": "node scripts/vendor-barcodes.mjs",
     "wasm:build": "node scripts/build-wasm.mjs",
     "vectors:qr": "node scripts/fetch-qr-vectors.mjs",
-    "vendor:noble": "node scripts/vendor-noble.mjs"
+    "vendor:noble": "node scripts/vendor-noble.mjs",
+    "changeset": "changeset",
+    "build": "pnpm --filter \"./pkgs/*\" run build",
+    "check:packages": "node scripts/check-packages.mjs pkgs/@stdx pkgs/@pki",
+    "release": "pnpm run build && pnpm run check:packages && changeset publish"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "vite-plus": "catalog:"
   }
 }

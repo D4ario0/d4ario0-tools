@@ -107,3 +107,7 @@ node conformance/pkits.mjs /path/to/certs
 ```
 
 The runner uses a fixed 2011 validation time and enables SHA-1 for these historical fixtures only. Its 85 path checks cover RSA signatures, dates, distinguished names, key rollover, CA and path length constraints, keyCertSign, name constraints and unknown extensions. Another 38 checks cover CRLs, including revoked intermediates, rollover signers and distribution points. This is not the full suite: DSA, policy processing, delta and indirect CRLs are out of scope.
+
+## License
+
+[Apache-2.0](./LICENSE). Third-party code is vendored under `src/_internal/shims/` with its license and credited in [NOTICE](./NOTICE).

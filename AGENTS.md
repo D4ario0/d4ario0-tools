@@ -14,6 +14,15 @@ Each package versions independently. A module belongs in std unless it needs run
 
 Unstable modules live under `src/@Unstable/`, imported from `@d4ario0/<pkg>/Unstable`. They are not covered by the package's semver: any release may break them. A module is promoted to the same path without `@Unstable/` or rejected; either way the unstable path is deprecated. Put a module in the package it would graduate to. Today only std has `src/@Unstable/`; a specialized package adds it (and its `exports` entries, mirroring std) with its first unstable module.
 
+## Releases
+
+Packages are Apache-2.0 and released with Changesets; each versions on its own.
+
+- A change that users see needs a changeset: `pnpm changeset`, pick the packages and the bump. Commit the generated `.changeset/*.md` with the change.
+- `.github/workflows/release.yml` turns pending changesets into a "Version packages" PR on `main`. Merging it publishes the bumped packages to npm (trusted publishing, provenance), tags them (`@d4ario0/stdx@0.2.0`), creates GitHub Releases and deploys that package's docs site.
+- Published packages are compiled: `pnpm build` (`vp pack`, config in each package's `vite.config.ts`) writes `dist/` mirroring `src/`. `exports` points at `src/*.ts` for the workspace; `publishConfig.exports` points at `dist/` and is what npm users get. Add a subpath to both. `pnpm check:packages` packs, installs and imports every published export under plain Node.
+- `@d4ario0/barcode` is an experiment and is not released: it is `private`, has no `build` script and Changesets skips it (`privatePackages.version: false`). To release it, remove `private`, add a `pack` block and `build` script like stdx, add it to `check:packages`, and give it a CI workflow.
+
 ## Modules
 
 - Module files use PascalCase: `Result.ts`, `Http/HttpClient.ts`.

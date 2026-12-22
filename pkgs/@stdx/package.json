@@ -1,9 +1,22 @@
 {
   "name": "@d4ario0/stdx",
   "version": "0.1.0",
+  "license": "Apache-2.0",
+  "author": "D4ario0",
+  "homepage": "https://d4ario0.github.io/d4ario0-stdx/",
+  "bugs": {
+    "url": "https://github.com/D4ario0/d4ario0-tools/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/d4ario0-tools.git",
+    "directory": "pkgs/@stdx"
+  },
   "files": [
-    "src",
-    "NOTICE"
+    "dist",
+    "NOTICE",
+    "README.md",
+    "LICENSE"
   ],
   "type": "module",
   "sideEffects": false,
@@ -37,6 +50,7 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
+    "build": "vp pack",
     "test": "vp test run",
     "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
     "check:runtime": "sh ../../scripts/check-runtime.sh"
@@ -66,5 +80,98 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./Async": {
+        "types": "./dist/Async/index.d.ts",
+        "default": "./dist/Async/index.js"
+      },
+      "./Crypto": {
+        "types": "./dist/Crypto/index.d.ts",
+        "default": "./dist/Crypto/index.js"
+      },
+      "./Data": {
+        "types": "./dist/Data/index.d.ts",
+        "default": "./dist/Data/index.js"
+      },
+      "./Encoding": {
+        "types": "./dist/Encoding/index.d.ts",
+        "default": "./dist/Encoding/index.js"
+      },
+      "./Http": {
+        "types": "./dist/Http/index.d.ts",
+        "default": "./dist/Http/index.js"
+      },
+      "./Logging": {
+        "types": "./dist/Logging/index.d.ts",
+        "default": "./dist/Logging/index.js"
+      },
+      "./Math": {
+        "types": "./dist/Math/index.d.ts",
+        "default": "./dist/Math/index.js"
+      },
+      "./Net": {
+        "types": "./dist/Net/index.d.ts",
+        "default": "./dist/Net/index.js"
+      },
+      "./Stream": {
+        "types": "./dist/Stream/index.d.ts",
+        "default": "./dist/Stream/index.js"
+      },
+      "./Runtime/Node": {
+        "types": "./dist/@Runtime/Node/index.d.ts",
+        "default": "./dist/@Runtime/Node/index.js"
+      },
+      "./Runtime/Browser": {
+        "types": "./dist/@Runtime/Browser/index.d.ts",
+        "default": "./dist/@Runtime/Browser/index.js"
+      },
+      "./Runtime/*": null,
+      "./@Runtime/*": null,
+      "./@Unstable/*": null,
+      "./_internal/*": null,
+      "./Unstable": {
+        "types": "./dist/@Unstable/index.d.ts",
+        "default": "./dist/@Unstable/index.js"
+      },
+      "./Unstable/Storage": {
+        "types": "./dist/@Unstable/Storage/index.d.ts",
+        "default": "./dist/@Unstable/Storage/index.js"
+      },
+      "./Unstable/Email": {
+        "types": "./dist/@Unstable/Email/index.d.ts",
+        "default": "./dist/@Unstable/Email/index.js"
+      },
+      "./Unstable/Runtime/Node": {
+        "types": "./dist/@Unstable/@Runtime/Node/index.d.ts",
+        "default": "./dist/@Unstable/@Runtime/Node/index.js"
+      },
+      "./Unstable/Runtime/Browser": {
+        "types": "./dist/@Unstable/@Runtime/Browser/index.d.ts",
+        "default": "./dist/@Unstable/@Runtime/Browser/index.js"
+      },
+      "./Unstable/Runtime/Cloudflare": {
+        "types": "./dist/@Unstable/@Runtime/Cloudflare/index.d.ts",
+        "default": "./dist/@Unstable/@Runtime/Cloudflare/index.js"
+      },
+      "./Unstable/Runtime/*": null,
+      "./Unstable/@Runtime/*": null,
+      "./Unstable/_internal/*": null,
+      "./Unstable/*": {
+        "types": "./dist/@Unstable/*.d.ts",
+        "default": "./dist/@Unstable/*.js"
+      },
+      "./*": {
+        "types": "./dist/*.d.ts",
+        "default": "./dist/*.js"
+      }
+    }
   }
 }

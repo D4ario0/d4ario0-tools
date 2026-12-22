@@ -34,4 +34,4 @@ The choice happens at runtime, so bundles always include the polyfill (about 250
 
 ## License
 
-Third-party code is vendored under `src/_internal/shims/` with its license and credited in [NOTICE](./NOTICE).
+[Apache-2.0](./LICENSE). Third-party code is vendored under `src/_internal/shims/` with its license and credited in [NOTICE](./NOTICE).

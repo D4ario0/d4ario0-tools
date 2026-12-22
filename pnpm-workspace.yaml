@@ -5,6 +5,13 @@ catalog:
   "@types/node": ^26.6.12
   typescript: ^7.1.2
   "vite-plus": ^1.11.0
+# The @d4ario0 packages live on npmjs. Pinned here because a global pnpm config may route the
+# scope elsewhere (GitHub Packages), which would send `pnpm publish` and Changesets' `pnpm info`
+# checks to the wrong registry.
+registries:
+  https://registry.npmjs.org/:
+    scopes:
+      - "@d4ario0"
 allowBuilds:
   esbuild: true
   workerd: true

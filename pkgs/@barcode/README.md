@@ -133,3 +133,7 @@ node test/support/bench-qr.ts    # rough speed of encode, toSvg and a 720p decod
 ```
 
 `pnpm vectors:qr` at the repository root downloads the QR regression corpus (about 210 MB, not committed). Without it the vector tests skip.
+
+## License
+
+[Apache-2.0](./LICENSE). Third-party code is vendored under `src/_internal/shims/` with its license and credited in [NOTICE](./NOTICE).

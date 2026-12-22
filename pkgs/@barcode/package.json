@@ -1,9 +1,25 @@
 {
   "name": "@d4ario0/barcode",
   "version": "0.1.0",
+  "license": "Apache-2.0",
+  "author": "D4ario0",
+  "homepage": "https://github.com/D4ario0/d4ario0-tools/tree/main/pkgs/@barcode#readme",
+  "bugs": {
+    "url": "https://github.com/D4ario0/d4ario0-tools/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/d4ario0-tools.git",
+    "directory": "pkgs/@barcode"
+  },
   "type": "module",
   "sideEffects": false,
-  "files": ["src", "NOTICE", "README.md"],
+  "files": [
+    "dist",
+    "NOTICE",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./Runtime/Browser": "./src/@Runtime/Browser/index.ts",
@@ -24,5 +40,30 @@
     "@d4ario0/stdx": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
-  }
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./Runtime/Browser": {
+        "types": "./dist/@Runtime/Browser/index.d.ts",
+        "default": "./dist/@Runtime/Browser/index.js"
+      },
+      "./Runtime/*": null,
+      "./@Runtime/*": null,
+      "./_internal/*": null,
+      "./*": {
+        "types": "./dist/*.d.ts",
+        "default": "./dist/*.js"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "private": true
 }

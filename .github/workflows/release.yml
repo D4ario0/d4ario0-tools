@@ -1,0 +1,63 @@
+name: Release
+
+# Changesets flow, on every push to main:
+# - Pending changesets: opens or updates the "Version packages" PR, which bumps versions and
+#   writes CHANGELOG.md. Merging it is the release.
+# - No pending changesets: `pnpm release` builds, checks the packed packages, and publishes every
+#   package whose version is not on npm yet. The action then pushes a tag per package
+#   (@d4ario0/stdx@0.2.0) and creates its GitHub Release from the changelog.
+# Each package versions on its own; only the packages that changed are released.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Version PR or publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # version commit, tags, GitHub Releases
+      pull-requests: write # the "Version packages" PR
+      id-token: write # npm trusted publishing (OIDC) and provenance
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+      packages: ${{ steps.changesets.outputs.published-packages }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          node-version: "22" # build and check the packages on the engines.node floor
+
+      - id: changesets
+        uses: changesets/action@v2.2.0
+        with:
+          version-script: pnpm changeset version
+          publish-script: pnpm release
+          commit-message: Version packages
+          pr-title: Version packages
+        env:
+          # pnpm publishes with the workflow's OIDC token (no npm token). Each package needs a
+          # trusted publisher on npmjs.com: repo D4ario0/d4ario0-tools, workflow release.yml.
+          PNPM_CONFIG_PROVENANCE: "true"
+
+  docs-stdx:
+    needs: release
+    if: needs.release.outputs.published == 'true' && contains(needs.release.outputs.packages, '"name":"@d4ario0/stdx"')
+    uses: ./.github/workflows/docs.yml
+    with:
+      app: stdx
+    secrets: inherit
+
+  docs-pki:
+    needs: release
+    if: needs.release.outputs.published == 'true' && contains(needs.release.outputs.packages, '"name":"@d4ario0/pki"')
+    uses: ./.github/workflows/docs.yml
+    with:
+      app: pki
+    secrets: inherit

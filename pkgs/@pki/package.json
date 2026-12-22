@@ -1,10 +1,22 @@
 {
   "name": "@d4ario0/pki",
   "version": "0.1.0",
+  "license": "Apache-2.0",
+  "author": "D4ario0",
+  "homepage": "https://d4ario0.github.io/d4ario0-pki/",
+  "bugs": {
+    "url": "https://github.com/D4ario0/d4ario0-tools/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/d4ario0-tools.git",
+    "directory": "pkgs/@pki"
+  },
   "files": [
-    "src",
+    "dist",
     "NOTICE",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "type": "module",
   "sideEffects": false,
@@ -17,6 +29,7 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
+    "build": "vp pack",
     "test": "vp test run",
     "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
     "check:runtime": "sh ../../scripts/check-runtime.sh",
@@ -29,5 +42,29 @@
   },
   "peerDependencies": {
     "@d4ario0/stdx": "workspace:^"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./Runtime/Node": {
+        "types": "./dist/@Runtime/Node/index.d.ts",
+        "default": "./dist/@Runtime/Node/index.js"
+      },
+      "./Runtime/*": null,
+      "./@Runtime/*": null,
+      "./_internal/*": null,
+      "./*": {
+        "types": "./dist/*.d.ts",
+        "default": "./dist/*.js"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

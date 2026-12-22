@@ -1,0 +1,67 @@
+name: Docs
+
+# Builds one docs site and pushes it to the gh-pages branch of its own repo, served by GitHub
+# Pages at https://d4ario0.github.io/d4ario0-<app>/. release.yml calls this after it publishes the
+# package; run it by hand (from the release tag, e.g. @d4ario0/stdx@0.2.0) to redeploy.
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: Docs app under apps/ (stdx or pki).
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Docs app to deploy. Pick the release tag as the ref above.
+        required: true
+        type: choice
+        options: [stdx, pki]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.app }} docs
+    runs-on: ubuntu-latest
+    env:
+      APP: ${{ inputs.app }}
+      DOCS_REPO: D4ario0/d4ario0-${{ inputs.app }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+
+      # Regenerate the API reference from the checked-out source, then build the site.
+      - run: pnpm --filter "$APP" run reference
+      - run: pnpm --filter "$APP" run build
+
+      - name: Push apps/${{ inputs.app }}/dist to the gh-pages branch of D4ario0/d4ario0-${{ inputs.app }}
+        env:
+          # Private half of a deploy key with write access on the docs repo.
+          DEPLOY_KEY: ${{ inputs.app == 'stdx' && secrets.STDX_DOCS_DEPLOY_KEY || secrets.PKI_DOCS_DEPLOY_KEY }}
+          SECRET_NAME: ${{ inputs.app == 'stdx' && 'STDX_DOCS_DEPLOY_KEY' || 'PKI_DOCS_DEPLOY_KEY' }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::Add the $SECRET_NAME secret (a deploy key with write access to $DOCS_REPO)"
+            exit 1
+          fi
+          key="$RUNNER_TEMP/deploy_key"
+          install -m 600 /dev/null "$key"
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          # Pin GitHub's host keys from its API instead of trusting the first connection.
+          curl -fsS https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+
+          # One commit per deploy: the branch holds the current site, not a history of builds.
+          cd "apps/$APP/dist"
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Docs from $GITHUB_REF_NAME ($GITHUB_SHA)"
+          git push --force "git@github.com:$DOCS_REPO.git" gh-pages
