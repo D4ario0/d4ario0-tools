@@ -1,4 +1,6 @@
-import type { BaseLayoutProps, LayoutTab } from 'fumadocs-ui/layouts/shared';
+import type { ComponentProps } from 'react';
+import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
+import { Popover, PopoverContent, PopoverTrigger } from 'fumadocs-ui/components/ui/popover';
 import { packages } from '../../../shared/packages';
 import { appName, withBase } from './shared';
 
@@ -14,28 +16,61 @@ function Logo() {
   );
 }
 
+function Icon({ d, className }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d={d} />
+    </svg>
+  );
+}
+
+const upDown = 'M7 15l5 5 5-5M7 9l5-5 5 5';
+const check = 'M20 6L9 17l-5-5';
+
+/**
+ * The logo and package name, as a picker of the released packages (apps/shared/packages.ts).
+ * Every docs site is its own deploy, so the other entries link to their sites. Fumadocs renders
+ * this in the sidebar header and in the mobile top bar, and passes the slot's classes.
+ */
+function PackagePicker({ className }: ComponentProps<'a'>) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label={`${appName}, switch package`}
+        className={`${className ?? ''} -mx-1.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-fd-accent data-[popup-open]:bg-fd-accent`}
+      >
+        <Logo />
+        <span>{appName}</span>
+        <Icon d={upDown} className="size-3.5 shrink-0 text-fd-muted-foreground" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-72 flex-col gap-1 p-1">
+        {packages.map((pkg) => {
+          const current = pkg.name === appName;
+          return (
+            <a
+              key={pkg.name}
+              href={current ? withBase('/docs') : `${pkg.site}docs`}
+              aria-current={current ? 'page' : undefined}
+              className="flex items-start gap-2 rounded-lg p-2 hover:bg-fd-accent hover:text-fd-accent-foreground"
+            >
+              <div className="flex-1">
+                <p className="text-sm font-medium leading-none">{pkg.name}</p>
+                <p className="mt-1 text-[0.8125rem] text-fd-muted-foreground">{pkg.description}</p>
+              </div>
+              <Icon d={check} className={`mt-0.5 size-3.5 shrink-0 text-fd-primary ${current ? '' : 'invisible'}`} />
+            </a>
+          );
+        })}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function baseOptions(): BaseLayoutProps {
   return {
     nav: {
-      title: (
-        <>
-          <Logo />
-          {appName}
-        </>
-      ),
-      url: withBase('/'),
+      title: PackagePicker,
+      url: withBase('/docs'),
     },
   };
-}
-
-/**
- * The package picker at the top of the sidebar. This site's entry points at its own docs, so the
- * picker shows it as selected; the others link to their sites.
- */
-export function packageTabs(): LayoutTab[] {
-  return packages.map((pkg) => ({
-    title: pkg.name,
-    description: pkg.description,
-    url: pkg.name === appName ? withBase('/docs') : `${pkg.site}docs`,
-  }));
 }
