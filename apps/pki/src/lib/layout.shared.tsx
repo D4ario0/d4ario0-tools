@@ -1,4 +1,5 @@
-import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
+import type { BaseLayoutProps, LayoutTab } from 'fumadocs-ui/layouts/shared';
+import { packages } from '../../../shared/packages';
 import { appName, withBase } from './shared';
 
 // Same mark as public/favicon.svg: an operation (gray) branching into its Result, Ok (blue) or Err (red).
@@ -25,4 +26,16 @@ export function baseOptions(): BaseLayoutProps {
       url: withBase('/'),
     },
   };
+}
+
+/**
+ * The package picker at the top of the sidebar. This site's entry points at its own docs, so the
+ * picker shows it as selected; the others link to their sites.
+ */
+export function packageTabs(): LayoutTab[] {
+  return packages.map((pkg) => ({
+    title: pkg.name,
+    description: pkg.description,
+    url: pkg.name === appName ? withBase('/docs') : `${pkg.site}docs`,
+  }));
 }

@@ -9,7 +9,7 @@ import {
   ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/docs/page';
 import { Provider, type ProviderProps } from '@/components/provider';
-import { baseOptions } from '@/lib/layout.shared';
+import { baseOptions, packageTabs } from '@/lib/layout.shared';
 
 export interface DocsProps extends ProviderProps {
   tree: SerializedPageTree;
@@ -37,7 +37,7 @@ export function Docs({
 
   return (
     <Provider {...props}>
-      <DocsLayout {...baseOptions()} tree={data.tree}>
+      <DocsLayout {...baseOptions()} tree={data.tree} tabs={packageTabs()}>
         <DocsPage toc={toc}>
           <DocsTitle>{title}</DocsTitle>
           <DocsDescription>{description}</DocsDescription>
