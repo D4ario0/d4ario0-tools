@@ -2,5 +2,5 @@
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": ["node"] },
   "include": ["src"],
-  "exclude": ["src/_internal/shims/temporal-polyfill"]
+  "exclude": []
 }

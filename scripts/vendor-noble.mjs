@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Vendors the noble cryptography files that @d4ario0/pki uses into
-// pkgs/@pki/src/_internal/shims/noble/{hashes,curves,ciphers}.
+// pkgs/_internal/noble/{hashes,curves,ciphers}.
 // Usage: pnpm vendor:noble <hashes version> <curves version> <ciphers version>
 // Fetches the npm tarballs and copies the TypeScript sources reachable from the entries below. Imports
 // between the three packages (`@noble/hashes/utils.js`) are rewritten to relative paths. Fails on any
@@ -14,7 +14,7 @@ const [hashes, curves, ciphers] = process.argv.slice(2);
 if (!hashes || !curves || !ciphers) throw new Error("usage: node scripts/vendor-noble.mjs <hashes> <curves> <ciphers>");
 
 const root = resolve(import.meta.dirname, "..");
-const out = join(root, "pkgs/@pki/src/_internal/shims/noble");
+const out = join(root, "pkgs/_internal/noble");
 const tmp = mkdtempSync(join(tmpdir(), "vendor-noble-"));
 
 // Entries are the modules pki imports directly.

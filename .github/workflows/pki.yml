@@ -7,6 +7,7 @@ on:
       - pkgs/@pki/**
       # pki builds on stdx through the workspace, so a stdx change can break it.
       - pkgs/@stdx/src/**
+      - pkgs/_internal/**
       - pkgs/_wasm-helpers/**
       - scripts/build-wasm.mjs
       - scripts/check-runtime.sh
@@ -20,6 +21,7 @@ on:
     paths:
       - pkgs/@pki/**
       - pkgs/@stdx/src/**
+      - pkgs/_internal/**
       - pkgs/_wasm-helpers/**
       - scripts/build-wasm.mjs
       - scripts/check-runtime.sh

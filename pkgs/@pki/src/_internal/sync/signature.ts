@@ -1,5 +1,5 @@
 /** Synchronous ECDSA (P-256, P-384, P-521) and Ed25519 over noble, with raw or DER signatures. @internal */
-import { ed25519 } from "../shims/noble/curves/ed25519.ts";
+import { ed25519 } from "../../../../_internal/noble/curves/ed25519.ts";
 import * as Obj from "@d4ario0/stdx/Obj";
 import { Result } from "@d4ario0/stdx/Result";
 import type { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";

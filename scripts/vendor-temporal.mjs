@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Vendors the temporal-polyfill `full` build into pkgs/@stdx/src/_internal/shims/temporal-polyfill.
+// Vendors the temporal-polyfill `full` build into pkgs/_internal/temporal-polyfill.
 // Usage: pnpm vendor:temporal <temporal-polyfill version>
 // Copies only files reachable from `full/index.js` and `full/index.d.ts`, including the
 // temporal-utils and temporal-spec files they import, and rewrites those bare imports to
@@ -13,7 +13,7 @@ const version = process.argv[2];
 if (!version) throw new Error("usage: node scripts/vendor-temporal.mjs <version>");
 
 const root = resolve(import.meta.dirname, "..");
-const out = join(root, "pkgs/@stdx/src/_internal/shims/temporal-polyfill");
+const out = join(root, "pkgs/_internal/temporal-polyfill");
 const tmp = mkdtempSync(join(tmpdir(), "vendor-temporal-"));
 
 function fetchPackage(name, ver) {

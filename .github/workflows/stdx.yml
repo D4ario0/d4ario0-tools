@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - pkgs/@stdx/**
+      - pkgs/_internal/**
       - scripts/check-runtime.sh
       - scripts/check-packages.mjs
       - package.json
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - pkgs/@stdx/**
+      - pkgs/_internal/**
       - scripts/check-runtime.sh
       - scripts/check-packages.mjs
       - package.json

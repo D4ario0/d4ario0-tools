@@ -1,5 +1,7 @@
 packages:
   - pkgs/*
+  # Vendored third-party source, compiled into the packages that import it. Not a package.
+  - "!pkgs/_internal"
   - apps/*
 catalog:
   "@types/node": ^26.6.12

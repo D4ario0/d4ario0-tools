@@ -1,5 +1,5 @@
 /** PBKDF2 over any `Hasher`, for PBES2. @internal */
-import { pbkdf2 as noblePbkdf2 } from "../shims/noble/hashes/pbkdf2.ts";
+import { pbkdf2 as noblePbkdf2 } from "../../../../_internal/noble/hashes/pbkdf2.ts";
 import type { Redacted } from "@d4ario0/stdx/Logging/Redacted";
 import { Result } from "@d4ario0/stdx/Result";
 import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";

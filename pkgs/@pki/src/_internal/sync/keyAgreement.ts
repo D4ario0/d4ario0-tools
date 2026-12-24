@@ -1,5 +1,5 @@
 /** X25519 and ECDH key generation and public key derivation over noble. @internal */
-import { x25519 } from "../shims/noble/curves/ed25519.ts";
+import { x25519 } from "../../../../_internal/noble/curves/ed25519.ts";
 import * as Obj from "@d4ario0/stdx/Obj";
 import { Result } from "@d4ario0/stdx/Result";
 import type { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";

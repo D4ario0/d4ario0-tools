@@ -20,7 +20,7 @@
  */
 import { Result, type AsyncResult } from "./Result.ts";
 import { TaggedError } from "./Data/TaggedErrors.ts";
-import type { StandardSchemaV1 } from "./_internal/shims/standard-schema/StandardSchema.ts";
+import type { StandardSchemaV1 } from "../../_internal/standard-schema/StandardSchema.ts";
 
 /**
  * The structural validation contract implemented by Standard Schema v1 libraries.

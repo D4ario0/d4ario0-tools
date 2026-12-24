@@ -1,8 +1,8 @@
 @d4ario0/pki includes third-party code. Each vendored copy keeps its license next to it.
 
 ------------------------------------------------------------------------
-src/_internal/shims/noble: the parts of @noble/hashes, @noble/curves and @noble/ciphers that pki uses
+pkgs/_internal/noble: the parts of @noble/hashes, @noble/curves and @noble/ciphers that pki uses
 (SHA-1, SHA-2, HMAC, PBKDF2, P-256, P-384, P-521, Ed25519, X25519 and AES-CBC, with the modules they
-import). MIT, see src/_internal/shims/noble/{hashes,curves,ciphers}/LICENSE. Copyright (c) 2022
-Paul Miller (https://paulmillr.com). Versions in src/_internal/shims/noble/*/VERSION.
+import). MIT, see pkgs/_internal/noble/{hashes,curves,ciphers}/LICENSE. Copyright (c) 2022
+Paul Miller (https://paulmillr.com). Versions in pkgs/_internal/noble/*/VERSION.
 https://paulmillr.com/noble/

@@ -3,13 +3,13 @@ from typescript-result 3.5.2 by Erik Verweij (MIT, see src/_internal/shims/resul
 https://github.com/everweij/typescript-result/tree/26e86ac5cf36176b3f5f23e4f7cccc937149a739/src
 
 ------------------------------------------------------------------------
-src/_internal/shims/standard-schema: StandardSchemaV1 / StandardTypedV1 type definitions
+pkgs/_internal/standard-schema: StandardSchemaV1 / StandardTypedV1 type definitions
 from the Standard Schema spec (MIT). https://github.com/standard-schema/standard-schema
 
 ------------------------------------------------------------------------
-src/_internal/shims/temporal-polyfill: vendored from temporal-polyfill, temporal-utils
+pkgs/_internal/temporal-polyfill: vendored from temporal-polyfill, temporal-utils
 (MIT, Copyright (c) 2026 Adam Shaw) and temporal-spec (Apache-2.0).
-Versions and licenses are in src/_internal/shims/temporal-polyfill.
+Versions and licenses are in pkgs/_internal/temporal-polyfill.
 https://github.com/fullcalendar/temporal-polyfill
 
 ------------------------------------------------------------------------

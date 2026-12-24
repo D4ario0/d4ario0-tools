@@ -13,5 +13,5 @@
     "types": []
   },
   "include": ["src"],
-  "exclude": ["src/_internal/shims/temporal-polyfill", "src/@Runtime/Node", "src/@Unstable/@Runtime/Node"]
+  "exclude": ["src/@Runtime/Node", "src/@Unstable/@Runtime/Node"]
 }

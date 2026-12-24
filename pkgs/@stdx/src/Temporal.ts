@@ -16,4 +16,4 @@
  *
  * @module
  */
-export { Temporal } from "./_internal/shims/temporal-polyfill/temporal-polyfill/full/index.js";
+export { Temporal } from "../../_internal/temporal-polyfill/temporal-polyfill/full/index.js";
