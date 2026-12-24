@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT OR Apache-2.0
  */
 /**
- * Minimal PNG reader producing the RGBA `Image` shape `decodeQR` accepts.
+ * Minimal PNG reader producing the RGBA `Image` shape `qrReader` accepts.
  * Self-contained — includes a compact DEFLATE (RFC 1951) decompressor,
  * so it runs in any JS engine with no zlib dependency.
  * Handles every IHDR combination the spec allows (gray / RGB /
@@ -14,8 +14,8 @@
  * channels keep their high byte; ancillary chunks and CRCs are skipped.
  * @module
  */
-import type { Qr } from "@d4ario0/barcode";
-type Image = Qr.Image & { data: Uint8Array };
+import type { Image as ReaderImage } from "@d4ario0/barcode/qr";
+type Image = ReaderImage & { data: Uint8Array };
 
 /**
  * Inflates a zlib-wrapped DEFLATE stream (the PNG IDAT payload) into `out`,
@@ -172,11 +172,11 @@ const PASSES = [
  * Decodes a PNG into RGBA pixels.
  *
  * `scale` is an integer nearest-neighbor upscale factor. 1px-per-module
- * rasters are too small for the QR decoder's run-length detection, so pass
+ * rasters are too small for the QR reader's run-length detection, so pass
  * 2+ when the source is a tiny clean raster rather than a photo:
  *
  * ```js
- * const text = decodeQR(decodePNG(pngBytes, 4));
+ * const text = reader.read(decodePNG(pngBytes, 4));
  * ```
  */
 function decode(bytes: Uint8Array, scale: number, luma = false, output?: Uint8Array): Image {

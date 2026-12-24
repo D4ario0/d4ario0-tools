@@ -346,7 +346,7 @@ export function drawSymbol(
   data: Uint8Array,
   maskIdx?: number,
   test = false
-): Mat {
+): { symbol: Mat; mask: number } {
   if (symCache === undefined || symCache.ver !== ver) symCache = buildSymCache(ver);
   const { tpl, pos, pair, planes, planesT, work } = symCache;
   const [m, t, cand, candT] = work;
@@ -389,5 +389,5 @@ export function drawSymbol(
   const pv = planes[mask!]!;
   for (let i = 0; i < m.v.length; i++) m.v[i]! ^= pv[i]!;
   if (!test) drawInfo(m, ver, ecc, mask!);
-  return m;
+  return { symbol: m, mask: mask! };
 }

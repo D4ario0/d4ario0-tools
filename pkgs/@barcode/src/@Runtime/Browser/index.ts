@@ -1,5 +1,5 @@
 /**
- * Browser adapters for @d4ario0/barcode. Import from `@d4ario0/barcode/Runtime/Browser`; never re-exported from the root.
+ * Browser adapters for @d4ario0/barcode. Import from `@d4ario0/barcode/browser`; never re-exported from the root.
  * @module
  */
 /** Read QR codes and barcodes from a playing video. */

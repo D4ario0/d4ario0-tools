@@ -1,6 +1,8 @@
-# QR encoder and decoder
+# QR encoder
 
-Ported from [paulmillr/qr](https://github.com/paulmillr/qr) at commit `0ba1015452f42f9640c70c9fc171940b07902f6b` (v0.7.2). Upstream is MIT OR Apache-2.0; we use it under MIT (`LICENSE` in this folder). The decoder contains code derived from ZXing (Apache-2.0). Keep the copyright header in every file. Private: nothing outside `@d4ario0/barcode` may import from here; the public API is `src/Qr.ts`.
+Ported from [paulmillr/qr](https://github.com/paulmillr/qr) at commit `0ba1015452f42f9640c70c9fc171940b07902f6b` (v0.7.2). Upstream is MIT OR Apache-2.0; we use it under MIT (`LICENSE` in this folder). Keep the copyright header in every file. Private: nothing outside `@d4ario0/barcode` may import from here; the public API is `src/Qr.ts`.
+
+The reader is a port of the same project's decoder to Rust, in `pkgs/_wasm-helpers/qr`. It contains code derived from ZXing (Apache-2.0).
 
 Upstream is no longer tracked. A fix there has to be ported by hand; compare against the commit above.
 
@@ -9,54 +11,51 @@ Upstream is no longer tracked. A fix there has to be ported by hand; compare aga
 | File | Holds |
 |---|---|
 | `tables.ts` | Spec tables (ISO/IEC 18004:2024), capacity, format and version bits, mask predicates, popcount |
-| `reed-solomon.ts` | GF(256) tables, `mul`, `inv`, encoder parity (`rsCached`, `rsEcc`) |
+| `reed-solomon.ts` | GF(256) tables and parity (`rsCached`, `rsEcc`) |
 | `segments.ts` | Mode detection, optimal segmentation (`mixed`), data codewords and block interleaving |
 | `bitmap.ts` | Packed bit matrix, mask penalty scoring over words, symbol drawing with a per-version cache |
-| `encode.ts` | `encodeMatrix`: option checks, version search, returns the matrix without quiet zone |
-| `errors.ts` | `DataTooLong`, `InvalidInput`, `NotFound`, `InvalidImage`; `Qr.ts` re-exports them |
-| `image.ts` | Option and image checks, RGB/RGBA to luma |
-| `geometry.ts` | Quads, homographies, size arithmetic |
-| `detect.ts` | Binarization (adaptive threshold blocks), finder pattern search over the pyramid |
-| `payload.ts` | Data segment parsing: numeric, alphanumeric, byte, ECI |
-| `decode.ts` | `QRScanner` (sampling, alignment, timing, Reed-Solomon, retry search) and `decodeQR` |
+| `encode.ts` | `encodeMatrix`: option checks, version search, returns the matrix without quiet zone with its version and mask |
+| `errors.ts` | `DataTooLong`, `InvalidInput`; `Qr.ts` re-exports them |
 
-A planned 1D barcode reader can reuse `reed-solomon.ts`, `image.ts` and the binarization in `detect.ts`. Finder detection is QR-specific.
+The reader, in `pkgs/_wasm-helpers/qr/src`:
+
+| File | Holds |
+|---|---|
+| `lib.rs` | The exports: `read` makes the mandatory attempts, `retry` one more |
+| `detect.rs` | Binarization, finder pattern search over the pyramid, the order of retries |
+| `geometry.rs`, `math.rs` | Homographies, and the parts of JavaScript's `Math` it needs, bit for bit as in V8 |
+| `scan.rs` | Finder selection, alignment, timing, sampling |
+| `symbol.rs` | Format, unmasking, Reed-Solomon |
+| `payload.rs` | Data segments: numeric, alphanumeric, byte, ECI |
+
+`src/_internal/readers/qr.ts` holds what needs the host: the clock, the retry count, and `TextDecoder` for the character sets. Rebuild the module with `pnpm wasm:build qr pkgs/@barcode` at the repository root.
 
 ## What differs from upstream
 
-- Written for `noUncheckedIndexedAccess`. About 720 `!` assertions mark indexed reads that the algorithm guarantees are in range. They are type-only; a wrong one would surface as `undefined` arithmetic, so keep the vector suite green when editing.
-- Split into the files above. Upstream has two.
-- Removed: GIF, terminal ASCII and data-URL output, upstream's SVG output (rendering is `src/_internal/symbol.ts`), the `BarcodeDetector` ponyfill, `decodeQRBatch` and the async decode path, `processImage`, planar and YUV input formats, `nativeLimit`, `stride`, `textDecoder`, the debug hooks (`pointsOnDetect`, `imageOnResult`, `imageOnBitmap`) and the cooperative scan generator. Data Matrix is gone with the ponyfill's format list.
-- Options that remain: encoder `ecc`, `encoding`, `version`, `mask`; decoder `effort`, `timeLimit`. Input to the decoder is RGB or RGBA, told apart by data length.
-- The encoder uses `Utf8.encode` from `@d4ario0/stdx`. The ECI decoder keeps native `TextDecoder` (legacy encodings `@d4ario0/stdx` does not cover; it must decode leniently). An ECI label the runtime lacks fails that decode.
-
-## Errors
-
-| Kind | Where | Handling |
-|---|---|---|
-| Expected, from callers | bad option, text not in the forced mode, text too long, malformed image or options | Tagged errors returned as `Result` (`InvalidInput`, `DataTooLong`, `InvalidImage`) |
-| Expected, from the data | no code found, code unreadable | `NotFound`. `FAIL.*` values in the decoder are returned, never thrown |
-| Control flow | `FinderOverflow` in `detect.ts`: more finder candidates than 7x7 cells | Thrown inside the scan, caught in `decodeQR`, reported as `NotFound` |
-| Defects | capacity overflow after the version was chosen (`segments.ts`), byte segment without a text decoder, `decode` before `addImage` | `Panic` |
+- Written for `noUncheckedIndexedAccess`. The `!` assertions mark indexed reads that the algorithm guarantees are in range.
+- Split into the files above.
+- Removed: GIF, terminal ASCII and data-URL output, upstream's SVG output (rendering is `src/Renderer.ts`), and in the reader the `BarcodeDetector` ponyfill, batch and async decoding, planar and YUV input, `nativeLimit` and the debug hooks.
+- Options that remain: encoder `ecc`, `encoding`, `version`, `mask`; reader `effort`, `timeLimit`. An `effort` below 1 counts as 1.
+- The reader stops at the first code, and does not say why it found none.
+- An ECI character set the runtime lacks makes that attempt fail. Text is decoded leniently.
 
 ## Tests
 
-Tests live in `test/`. The vector suite needs `pnpm vectors:qr` at the repository root (about 210 MB, pinned to paulmillr/qr-code-vectors `879c6b9d1f446d0cea3a4f908077d87902eea34d`, not committed). `test/qr-vectors.test.ts` (46 tests, about 55 s):
+The large sets need `pnpm vectors:qr` at the repository root (about 210 MB, pinned to paulmillr/qr-code-vectors `879c6b9d1f446d0cea3a4f908077d87902eea34d`, not committed). Without it they skip.
 
-- 26 committed BoofCV PNGs in `test/fixtures/qr-decoding/` decode to their `.txt` payloads (CRLF normalized, one trailing newline dropped);
-- 9,281 python-qrcode encodings match module for module;
-- 536 BoofCV photos at `effort: Infinity, timeLimit: Infinity`. The photos listed in `test/fixtures/qr-detection-expected.json` (326, upstream's table) must decode to that text. The rest must decode to nothing. Every result must equal `test/fixtures/qr-detection-golden.json` exactly.
+- `test/qr-vectors.test.ts`: 9,281 python-qrcode encodings match module for module.
+- `test/qr-reader.test.ts`, about 95 s: 26 committed BoofCV symbols, 536 BoofCV photos at `effort: Infinity, timeLimit: Infinity`, segments and character sets, malformed and noisy images.
 
-Rules for the golden file:
+Every photo must equal `test/fixtures/qr-detection-golden.json` exactly: 326 texts and 210 misses, recorded with the TypeScript decoder. Rules for that file:
 
-- Feed photos as luminance from the image itself (`decodeJPEGLuma`, `decodePNGLuma` in `test/support/`, expanded to gray RGBA). Feeding RGBA changed five results.
-- Never re-record it (`RECORD_QR_GOLDEN=1`) to make a change pass. A diff means the decoder changed behaviour. Re-record only for a deliberate behaviour change, and review the diff by photo.
+- Never change it to make a test pass. A diff means the reader changed behavior. Change it only for a deliberate behavior change, and review the diff by photo.
+- Feed photos as luminance from the image itself (`decodeJPEGLuma`, `decodePNGLuma` in `test/support/`). Feeding the colors changed five results.
 - Keep `effort` and `timeLimit` at `Infinity` in tests. The default limit is time-based and machine-dependent.
 
-Also `test/qr-barcode.test.ts` (API, rendering, errors), `test/scanner.test.ts`, `test/reader.test.ts` and `test/base45.test.ts`.
+Also `test/qr.test.ts` (API, rendering, errors) and `test/scanner.test.ts`.
 
 ## Speed
 
-`node test/support/bench-qr.ts` from `pkgs/@barcode`. On the development machine after the port: short URL encode about 0.013 ms, 1,000 characters about 0.19 ms, version 40 about 0.45 ms, `toSvg` about 0.035 ms, one 1280x720 frame about 2.1 ms (upstream claims about 2.4 ms). Compare runs on the same machine; a change that moves any of them noticeably needs a reason.
+`node test/support/bench-qr.ts` from `pkgs/@barcode`. On the development machine: short URL encode 0.014 ms, 1,000 characters 0.2 ms, version 40 0.44 ms, `svg` 0.04 ms, one 1280x720 frame 1.3 ms with a code and 2.7 ms without. Compare runs on the same machine; a change that moves any of them noticeably needs a reason.
 
-Performance choices worth keeping: word-parallel mask penalty scoring over packed rows (without it large encodes are several times slower), a single-slot per-version cache of the symbol template and mask planes, and the four-level luma pyramid with lazy binarization in the decoder.
+Performance choices worth keeping: word-parallel mask penalty scoring over packed rows (without it large encodes are several times slower), a single-slot per-version cache of the symbol template and mask planes, and in the reader the four-level luma pyramid with lazy binarization.

@@ -7,17 +7,17 @@
  */
 /**
  * QR encoder: validates options, picks the smallest version, assembles codewords and draws the
- * symbol. Returns the borderless module matrix.
+ * symbol. Returns the borderless module matrix with its version and mask.
  * @module
  */
-import { Result } from "@d4ario0/stdx/Result";
+import { Result } from "@d4ario0/stdx/result";
 import { ALPHANUMERIC, ECC_LEVELS, MODES, capacity, type EncodingType, type ErrorCorrection } from "./tables.ts";
 import { ALNUM_VAL, detectType, encodeSegments, segmentText, utf8Length, type Segment } from "./segments.ts";
 import { drawSymbol } from "./bitmap.ts";
 import { DataTooLong, InvalidInput } from "./errors.ts";
-import type { Matrix } from "../symbol.ts";
+import type { Matrix } from "../drawing.ts";
 
-/** Encoder options; see `Qr.EncodeOptions`. */
+/** Encoder options; see `Options` in `Qr.ts`. */
 export interface EncodeOptions {
   readonly ecc?: ErrorCorrection | undefined;
   readonly encoding?: EncodingType | "mixed" | undefined;
@@ -25,10 +25,17 @@ export interface EncodeOptions {
   readonly mask?: number | undefined;
 }
 
+/** The borderless module matrix, with the version and mask that were chosen. */
+export interface Encoded {
+  readonly modules: Matrix;
+  readonly version: number;
+  readonly mask: number;
+}
+
 const invalid = (message: string) => new InvalidInput({ message, cause: undefined });
 
-/** Encode `text` as a square module matrix without quiet zone. */
-export const encodeMatrix = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Qr.encode"))(function* (text: string, options: EncodeOptions = {}) {
+/** Encode `text` as a square symbol without quiet zone. */
+export const encodeMatrix = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Qr.make"))(function* (text: string, options: EncodeOptions = {}) {
   const op = this.name;
   const { version, mask } = options;
   const ecc = options.ecc ?? "medium";
@@ -73,8 +80,8 @@ export const encodeMatrix = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Qr.encod
     if (bits <= capacity(ver, ecc).capacity) break;
   }
   if (ver > end) return yield* new DataTooLong({ message: `${op}: Capacity overflow` });
-  const m = drawSymbol(ver, ecc, encodeSegments(ver, ecc, segs), mask);
-  const { size, words, v } = m;
+  const drawn = drawSymbol(ver, ecc, encodeSegments(ver, ecc, segs), mask);
+  const { size, words, v } = drawn.symbol;
   const res: boolean[][] = new Array(size);
   for (let y = 0; y < size; y++) {
     const row: boolean[] = new Array(size);
@@ -82,6 +89,6 @@ export const encodeMatrix = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Qr.encod
     for (let x = 0; x < size; x++) row[x] = ((v[base + (x >>> 5)]! >>> (x & 31)) & 1) === 1;
     res[y] = row;
   }
-  const matrix: Matrix = res;
-  return matrix;
+  const encoded: Encoded = { modules: res, version: ver, mask: drawn.mask };
+  return encoded;
 });

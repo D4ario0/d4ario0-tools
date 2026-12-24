@@ -9,9 +9,7 @@
 
 /**
  * GF(2^8) exp/log tables with the QR primitive polynomial 0x11d. EXP is
- * doubled so products of two logs index it without a mod. Shared with the
- * decoder (it corrects with the same field the encoder generates parity in);
- * the PURE-annotated initializer lets bundlers drop it for consumers that
+ * doubled so products of two logs index it without a mod. The PURE-annotated initializer lets bundlers drop it for consumers that
  * only import the spec tables above.
  */
 export const GF256: { exp: Uint8Array; log: Uint8Array } = /* @__PURE__ */ (() => {
@@ -88,11 +86,3 @@ export function rsEcc(data: Uint8Array, gen: Uint8Array, mul32: Int32Array): Uin
   for (let j = 0; j < eccWords; j++) res[j] = w[j >>> 2]! >>> (8 * (j & 3));
   return res;
 }
-
-
-export const { exp: EXP, log: LOG } = GF256;
-
-/** Multiply two GF(256) elements. */
-export const mul = (a: number, b: number) => (a && b ? EXP[LOG[a]! + LOG[b]!]! : 0);
-/** Multiplicative inverse in GF(256); `a` must be nonzero. */
-export const inv = (a: number) => EXP[255 - LOG[a]!]!;

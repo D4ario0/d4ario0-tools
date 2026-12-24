@@ -4,7 +4,6 @@
   "scripts": {
     "vendor:temporal": "node scripts/vendor-temporal.mjs",
     "check:runtime": "pnpm -r run check:runtime",
-    "vendor:barcodes": "node scripts/vendor-barcodes.mjs",
     "wasm:build": "node scripts/build-wasm.mjs",
     "vectors:qr": "node scripts/fetch-qr-vectors.mjs",
     "vendor:noble": "node scripts/vendor-noble.mjs",

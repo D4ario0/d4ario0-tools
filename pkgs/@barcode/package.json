@@ -22,11 +22,20 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./Runtime/Browser": "./src/@Runtime/Browser/index.ts",
-    "./Runtime/*": null,
-    "./@Runtime/*": null,
-    "./_internal/*": null,
-    "./*": "./src/*.ts"
+    "./qr": "./src/Qr.ts",
+    "./code-128": "./src/Code128.ts",
+    "./ean-13": "./src/Ean13.ts",
+    "./ean-8": "./src/Ean8.ts",
+    "./upc-a": "./src/UpcA.ts",
+    "./renderer": "./src/Renderer.ts",
+    "./base45": "./src/Base45.ts",
+    "./lazy": "./src/Lazy.ts",
+    "./browser": "./src/@Runtime/Browser/index.ts",
+    "./qr.wasm": "./src/_internal/wasm/qr-reader/module.wasm",
+    "./code-128.wasm": "./src/_internal/wasm/code128-reader/module.wasm",
+    "./ean-13.wasm": "./src/_internal/wasm/ean-reader/module.wasm",
+    "./ean-8.wasm": "./src/_internal/wasm/ean-reader/module.wasm",
+    "./upc-a.wasm": "./src/_internal/wasm/ean-reader/module.wasm"
   },
   "scripts": {
     "test": "vp test run",
@@ -39,6 +48,7 @@
   "devDependencies": {
     "@d4ario0/stdx": "workspace:*",
     "@types/node": "catalog:",
+    "esbuild": "^0.28.2",
     "typescript": "catalog:"
   },
   "publishConfig": {
@@ -49,17 +59,47 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
-      "./Runtime/Browser": {
+      "./qr": {
+        "types": "./dist/Qr.d.ts",
+        "default": "./dist/Qr.js"
+      },
+      "./code-128": {
+        "types": "./dist/Code128.d.ts",
+        "default": "./dist/Code128.js"
+      },
+      "./ean-13": {
+        "types": "./dist/Ean13.d.ts",
+        "default": "./dist/Ean13.js"
+      },
+      "./ean-8": {
+        "types": "./dist/Ean8.d.ts",
+        "default": "./dist/Ean8.js"
+      },
+      "./upc-a": {
+        "types": "./dist/UpcA.d.ts",
+        "default": "./dist/UpcA.js"
+      },
+      "./renderer": {
+        "types": "./dist/Renderer.d.ts",
+        "default": "./dist/Renderer.js"
+      },
+      "./base45": {
+        "types": "./dist/Base45.d.ts",
+        "default": "./dist/Base45.js"
+      },
+      "./lazy": {
+        "types": "./dist/Lazy.d.ts",
+        "default": "./dist/Lazy.js"
+      },
+      "./browser": {
         "types": "./dist/@Runtime/Browser/index.d.ts",
         "default": "./dist/@Runtime/Browser/index.js"
       },
-      "./Runtime/*": null,
-      "./@Runtime/*": null,
-      "./_internal/*": null,
-      "./*": {
-        "types": "./dist/*.d.ts",
-        "default": "./dist/*.js"
-      }
+      "./qr.wasm": "./dist/_internal/wasm/qr-reader/module.wasm",
+      "./code-128.wasm": "./dist/_internal/wasm/code128-reader/module.wasm",
+      "./ean-13.wasm": "./dist/_internal/wasm/ean-reader/module.wasm",
+      "./ean-8.wasm": "./dist/_internal/wasm/ean-reader/module.wasm",
+      "./upc-a.wasm": "./dist/_internal/wasm/ean-reader/module.wasm"
     }
   },
   "engines": {

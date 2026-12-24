@@ -9,8 +9,8 @@
  * Text segmentation and data codeword assembly for the encoder.
  * @module
  */
-import { Panic } from "@d4ario0/stdx/Data/TaggedErrors";
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
+import { Panic } from "@d4ario0/stdx/tagged-errors";
+import * as Utf8 from "@d4ario0/stdx/utf8";
 import { ALPHANUMERIC, MODES, capacity, type EncodingType, type ErrorCorrection } from "./tables.ts";
 import { rsCached, rsEcc } from "./reed-solomon.ts";
 

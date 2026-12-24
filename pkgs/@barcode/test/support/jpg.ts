@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT OR Apache-2.0
  */
 /**
- * Minimal JPEG reader producing the RGBA `Image` shape `decodeQR` accepts.
+ * Minimal JPEG reader producing the RGBA `Image` shape `qrReader` accepts.
  * Handles baseline and progressive DCT
  * (SOF0/1/2) — both occur in this library's own photo test vectors — with
  * 8-bit precision, grayscale and YCbCr color (the JFIF norm; exotic Adobe
@@ -16,8 +16,8 @@
  * ±4/channel on all 510 photo vectors.
  * @module
  */
-import type { Qr } from "@d4ario0/barcode";
-type Image = Qr.Image & { data: Uint8Array };
+import type { Image as ReaderImage } from "@d4ario0/barcode/qr";
+type Image = ReaderImage & { data: Uint8Array };
 
 // JPEG zig-zag scan order -> natural (row-major) block index.
 const ZIGZAG = /* @__PURE__ */ (() => {
@@ -60,7 +60,7 @@ type ScanComp = { c: Comp; dc?: Huff; ac?: Huff };
  * rasters; photos should keep the default 1:
  *
  * ```js
- * const text = decodeQR(decodeJPG(jpgBytes));
+ * const text = reader.read(decodeJPG(jpgBytes));
  * ```
  */
 function decode(bytes: Uint8Array, scale: number, luma = false, output?: Uint8Array): Image {

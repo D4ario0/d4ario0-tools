@@ -1,4 +1,4 @@
-import { TaggedError } from "@d4ario0/stdx/Data/TaggedErrors";
+import { TaggedError } from "@d4ario0/stdx/tagged-errors";
 
 /**
  * The text does not fit in version 40, or in the fixed `version`, at this error correction level.
@@ -11,15 +11,3 @@ export class DataTooLong extends /* @__PURE__ */ TaggedError("Qr.DataTooLong")<{
  * @category errors
  */
 export class InvalidInput extends /* @__PURE__ */ TaggedError("Qr.InvalidInput")<{ message: string; cause: unknown }> {}
-
-/**
- * No QR code was found or it could not be read. In a camera loop, treat this as a frame miss.
- * @category errors
- */
-export class NotFound extends /* @__PURE__ */ TaggedError("Qr.NotFound")<{ message: string }> {}
-
-/**
- * The image is malformed: zero or huge dimensions, or `data` does not match `width * height`.
- * @category errors
- */
-export class InvalidImage extends /* @__PURE__ */ TaggedError("Qr.InvalidImage")<{ message: string; cause: unknown }> {}

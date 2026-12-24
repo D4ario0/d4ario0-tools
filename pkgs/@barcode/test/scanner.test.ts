@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { Scanner } from "@d4ario0/barcode/Runtime/Browser";
-import { Qr } from "@d4ario0/barcode";
+import { Scanner } from "@d4ario0/barcode/browser";
+import { Ean13, ean13Reader } from "@d4ario0/barcode/ean-13";
+import { Qr, qrReader } from "@d4ario0/barcode/qr";
+import { photograph } from "./support/distort.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,7 +25,7 @@ describe("Scanner", () => {
 
   it("uses the native detector when every format is supported", async () => {
     vi.stubGlobal("BarcodeDetector", nativeWith(["qr_code", "ean_13"], [[], [{ rawValue: "4006381333931", format: "ean_13" }]]));
-    const detector = await Scanner.detector(["ean_13"]);
+    const detector = await Scanner.detector([ean13Reader]);
     expect(detector.ok && detector.value.formats).toEqual(["ean_13"]);
     if (!detector.ok) return;
     const r = await Scanner.scan(video(), detector.value);
@@ -32,13 +34,13 @@ describe("Scanner", () => {
 
   it("reports Unsupported for formats nothing can read", async () => {
     vi.stubGlobal("BarcodeDetector", nativeWith(["qr_code"], [[]]));
-    const r = await Scanner.detector(["qr_code", "data_matrix"]);
+    const r = await Scanner.nativeDetector(["qr_code", "data_matrix"]);
     expect(!r.ok && r.error._tag === "Scanner.Unsupported" && r.error.formats).toEqual(["data_matrix"]);
   });
 
-  it("falls back to the bundled QR decoder and reads a real frame", async () => {
+  it("falls back to the QR reader and reads a real frame", async () => {
     vi.stubGlobal("BarcodeDetector", undefined);
-    const matrix = Qr.encode("HELLO WORLD").getOrThrow();
+    const matrix = Qr.make("HELLO WORLD").getOrThrow().modules;
     const scale = 4;
     const side = (matrix.length + 8) * scale;
     const data = new Uint8ClampedArray(side * side * 4).fill(255);
@@ -53,12 +55,41 @@ describe("Scanner", () => {
       constructor(public width: number, public height: number) {}
       getContext = () => ({ drawImage: () => {}, getImageData: () => ({ width: side, height: side, data }) });
     });
-    const detector = await Scanner.detector();
+    const detector = await Scanner.detector([qrReader]);
     expect(detector.ok).toBe(true);
     if (!detector.ok) return;
     const r = await Scanner.scan(video(), detector.value);
     expect(r.ok && r.value).toEqual({ format: "qr_code", value: "HELLO WORLD" });
-    expect(await Scanner.supportedFormats()).toEqual(["qr_code"]);
+    expect(await Scanner.supportedFormats([qrReader])).toEqual(["qr_code"]);
+  });
+
+  const stubFrame = (frame: { width: number; height: number; data: unknown }) =>
+    vi.stubGlobal("OffscreenCanvas", class {
+      constructor(public width: number, public height: number) {}
+      getContext = () => ({ drawImage: () => {}, getImageData: () => frame });
+    });
+
+  it("runs every reader when the browser lacks one of the formats", async () => {
+    vi.stubGlobal("BarcodeDetector", nativeWith(["qr_code"], [[{ rawValue: "native", format: "qr_code" }]]));
+    stubFrame(photograph(Ean13.make("400638133393").getOrThrow().modules, { scale: 3 }));
+    const detector = (await Scanner.detector([qrReader, ean13Reader])).getOrThrow();
+    expect(detector.formats).toEqual(["qr_code", "ean_13"]);
+    expect(await detector.detect(video())).toEqual([{ format: "ean_13", value: "4006381333931" }]);
+  });
+
+  it("does not load readers the native detector makes unnecessary", async () => {
+    vi.stubGlobal("BarcodeDetector", nativeWith(["ean_13"], [[]]));
+    const load = vi.fn(ean13Reader);
+    await Scanner.detector([Object.assign(load, { format: "ean_13" as const })]);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("reports Unsupported when a reader cannot load, and when there are none", async () => {
+    vi.stubGlobal("BarcodeDetector", undefined);
+    stubFrame({ width: 1, height: 1, data: new Uint8ClampedArray(4) });
+    const blocked = Object.assign(() => ean13Reader({ module: {} as WebAssembly.Module }), { format: "ean_13" as const });
+    expect((await Scanner.detector([qrReader, blocked])).error).toMatchObject({ _tag: "Scanner.Unsupported", formats: ["ean_13"] });
+    expect((await Scanner.detector([])).error?._tag).toBe("Scanner.Unsupported");
   });
 
   it("watch notifies only when the code changes and stops when unsubscribed", async () => {
@@ -108,7 +139,7 @@ describe("Scanner", () => {
     const drawImage = vi.fn();
     const ctx = { drawImage, imageSmoothingEnabled: true, getImageData: () => ({ width: 4, height: 4, data: new Uint8ClampedArray(64).fill(255) }) };
     vi.stubGlobal("OffscreenCanvas", class { constructor(public width: number, public height: number) {} getContext = () => ctx; });
-    const detector = await Scanner.detector(["qr_code"], { region: "center", maxSide: 200 });
+    const detector = await Scanner.detector([qrReader], { region: "center", maxSide: 200 });
     if (!detector.ok) throw new Error("no detector");
     const v = { ...video(), videoWidth: 1280, videoHeight: 720 } as unknown as HTMLVideoElement;
     await detector.value.detect(v);
@@ -116,7 +147,7 @@ describe("Scanner", () => {
     expect(drawImage).toHaveBeenCalledWith(v, 400, 120, 480, 480, 0, 0, 200, 200);
   });
 
-  it("switches to the bundled decoder when the native one is unavailable at runtime", async () => {
+  it("switches to the readers when the native one is unavailable at runtime", async () => {
     class Broken {
       static getSupportedFormats = async () => ["qr_code"];
       detect = async () => { throw new Error("Service unavailable"); };
@@ -124,7 +155,7 @@ describe("Scanner", () => {
     vi.stubGlobal("BarcodeDetector", Broken);
     const ctx = { drawImage: () => {}, getImageData: () => ({ width: 2, height: 2, data: new Uint8ClampedArray(16).fill(255) }) };
     vi.stubGlobal("OffscreenCanvas", class { constructor(public width: number, public height: number) {} getContext = () => ctx; });
-    const detector = await Scanner.detector(["qr_code"]);
+    const detector = await Scanner.detector([qrReader]);
     if (!detector.ok) throw new Error("no detector");
     await expect(detector.value.detect(video())).resolves.toEqual([]);
     await expect(detector.value.detect(video())).resolves.toEqual([]);
@@ -136,17 +167,21 @@ describe("Scanner", () => {
       detect = async () => { throw new Error("boom"); };
     }
     vi.stubGlobal("BarcodeDetector", Flaky);
-    const detector = await Scanner.detector(["qr_code"]);
+    const detector = await Scanner.detector([qrReader]);
     if (!detector.ok) throw new Error("no detector");
     await expect(detector.value.detect(video())).rejects.toThrow("boom");
   });
 
   it("reports Unsupported for a native detector that cannot read a test QR code", async () => {
     vi.stubGlobal("BarcodeDetector", nativeWith(["qr_code"], [[]]));
-    const ctx = { fillRect: () => {}, fillStyle: "" };
+    const drawn: string[] = [];
+    const ctx = { fillRect: (x: number, y: number, side: number) => void (side === 4 && drawn.push(`${x / 4 - 4},${y / 4 - 4}`)), fillStyle: "" };
     vi.stubGlobal("OffscreenCanvas", class { constructor(public width: number, public height: number) {} getContext = () => ctx; });
     const r = await Scanner.nativeDetector(["qr_code"], { verify: true });
     expect(!r.ok && r.error._tag).toBe("Scanner.Unsupported");
+    // The built-in test code is the real one.
+    const modules = Qr.make("scanner").getOrThrow().modules;
+    expect(drawn).toEqual(modules.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`${x},${y}`] : []))));
     const ok = await Scanner.nativeDetector(["qr_code"], { verify: false });
     expect(ok.ok).toBe(true);
   });

@@ -1,0 +1,4 @@
+crate pkgs/_wasm-helpers/code128 (code128-reader)
+sources sha256 10af2cd8699da6d2a5670b66384f85012beec74671de9df57d46b31bbfcde8f4
+module sha256 5eb1285a3f43b2cda2660dcb40351fd7a01869248aefa8d90aa8a5ce06c1ef3c (5082 bytes)
+toolchain rustc 1.98.0 (88d9e12ae 2026-08-18); wasm-opt version 133 (version_133)

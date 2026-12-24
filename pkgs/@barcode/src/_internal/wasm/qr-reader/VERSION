@@ -1,0 +1,4 @@
+crate pkgs/_wasm-helpers/qr (qr-reader)
+sources sha256 6c6d55c0dc02154d0ec670daa3e6c58fbe1f6ff4ddf57ddc46c73bfaa4f83929
+module sha256 40ccfce89a94fdc208d003fc2e62e5f28a7b9c3c981faf2e636eebc44803f429 (24403 bytes)
+toolchain rustc 1.98.0 (88d9e12ae 2026-08-18); wasm-opt version 133 (version_133)

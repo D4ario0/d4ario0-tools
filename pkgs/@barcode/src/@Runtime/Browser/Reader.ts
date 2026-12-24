@@ -2,15 +2,20 @@
  * A camera code reader without UI: it opens the camera into your `<video>`, scans it, and exposes
  * its state as `Ref`s. You render the layout, center zone and buttons; this holds the logic.
  *
- * It composes {@link Camera} (stream), `Scanner.detector` (native or bundled decoder), the scan
+ * It composes {@link Camera} (stream), `Scanner.detector` (native, or the readers you pass), the scan
  * region, a scan-rate limit, a duplicate window, the torch, and pausing while the page is hidden.
  *
  * @example
  * ```ts
- * import { Reader } from "@d4ario0/barcode/Runtime/Browser";
+ * import { Reader } from "@d4ario0/barcode/browser";
+ * import { ean13Reader, qrReader } from "@d4ario0/barcode/lazy";
  *
- * const reader = Reader.create(video, { formats: ["qr_code"], region: "center", maxScansPerSecond: 8 });
- * reader.result.subscribe(scan => scan && open(scan.value));
+ * const reader = Reader.create(video, {
+ *   readers: [qrReader, ean13Reader],
+ *   onScan: ({ value }) => open(value),
+ *   region: "center",
+ *   maxScansPerSecond: 8,
+ * });
  * reader.status.subscribe(status => (spinner.hidden = status !== "starting"));
  * await reader.start();
  * // later
@@ -18,10 +23,11 @@
  * ```
  * @module
  */
-import { Result, AsyncResult } from "@d4ario0/stdx/Result";
-import { TaggedError, isError } from "@d4ario0/stdx/Data/TaggedErrors";
-import * as Ref from "@d4ario0/stdx/Ref";
-import { Camera } from "@d4ario0/stdx/Runtime/Browser";
+import { Result, AsyncResult } from "@d4ario0/stdx/result";
+import { TaggedError, isError } from "@d4ario0/stdx/tagged-errors";
+import * as Ref from "@d4ario0/stdx/ref";
+import { Camera } from "@d4ario0/stdx/browser";
+import type { ReaderLoader } from "../../_internal/reader.ts";
 import * as Scanner from "./Scanner.ts";
 
 /**
@@ -66,11 +72,30 @@ export interface Flash {
  * Options for {@link create}.
  * @category configuration
  */
-export interface ReaderOptions extends Scanner.QrDetectorOptions {
-  /** Formats to read. Defaults to `["qr_code"]`. Linear barcodes need the native detector. */
-  readonly formats?: readonly Scanner.Format[];
-  /** A detector to use instead of `Scanner.detector(formats)`, for example one in a Web Worker. */
-  readonly detector?: Scanner.Detector;
+export type ReaderOptions = CameraOptions & (
+  | {
+    /**
+     * What to read: `qrReader`, `ean13Reader` and so on. From `@d4ario0/barcode/lazy` they are
+     * downloaded only if the native detector lacks a format; from the subpath of their format they
+     * are part of your bundle.
+     */
+    readonly readers: readonly ReaderLoader[];
+    readonly detector?: undefined;
+  }
+  | {
+    readonly readers?: undefined;
+    /** A detector to use instead of `Scanner.detector(readers)`, for example one in a Web Worker. */
+    readonly detector: Scanner.Detector;
+  }
+);
+
+/**
+ * The options of {@link create} besides what to read.
+ * @category configuration
+ */
+export interface CameraOptions extends Scanner.FrameOptions {
+  /** Called for every accepted code, as a subscriber of `result` would be. */
+  readonly onScan?: (scan: Scan) => void;
   readonly facing?: "environment" | "user";
   readonly deviceId?: string;
   /** Limit detections per second. Defaults to no limit. */
@@ -79,7 +104,7 @@ export interface ReaderOptions extends Scanner.QrDetectorOptions {
   readonly duplicateWindowMs?: number;
   /** Release the camera while the page is hidden and reopen it after. Defaults to `true`. */
   readonly pauseWhenHidden?: boolean;
-  /** Check the native detector against a generated QR code before trusting it. See `Scanner.nativeDetector`. */
+  /** Check the native detector against a known QR code before trusting it. See `Scanner.nativeDetector`. */
   readonly verifyNative?: boolean;
 }
 
@@ -116,8 +141,7 @@ export const isDuplicate = (last: Scan | undefined, next: Scanner.Detected, now:
  * Create a reader on a `<video>`. Nothing opens until {@link Reader.start}.
  * @category construction
  */
-export function create(video: HTMLVideoElement, options: ReaderOptions = {}): Reader {
-  const formats = options.formats ?? ["qr_code"];
+export function create(video: HTMLVideoElement, options: ReaderOptions): Reader {
   const windowMs = options.duplicateWindowMs ?? 1500;
   const status = Ref.make<Status>("idle");
   const error = Ref.make<ReaderError | undefined>(undefined);
@@ -138,7 +162,7 @@ export function create(video: HTMLVideoElement, options: ReaderOptions = {}): Re
   const getDetector = () =>
     (detector ??= options.detector
       ? Promise.resolve(Result.ok(options.detector))
-      : Scanner.detector(formats, {
+      : Scanner.detector(options.readers, {
           region: options.region,
           maxSide: options.maxSide,
           verify: options.verifyNative,
@@ -186,6 +210,7 @@ export function create(video: HTMLVideoElement, options: ReaderOptions = {}): Re
     }
     const found = await getDetector();
     if (!found.ok) {
+      detector = undefined; // a failed download may work next time
       camera.value.stop();
       return mine === generation ? fail(found.error) : Result.ok();
     }
@@ -248,6 +273,9 @@ export function create(video: HTMLVideoElement, options: ReaderOptions = {}): Re
     if (status.get() !== "error") status.set("idle");
   };
 
+  const { onScan } = options;
+  const unsubscribe = onScan && result.subscribe(scan => { if (scan) onScan(scan); });
+
   const document = (globalThis as { document?: Document }).document;
   const onVisibility = () => {
     if (disposed || options.pauseWhenHidden === false) return;
@@ -282,6 +310,7 @@ export function create(video: HTMLVideoElement, options: ReaderOptions = {}): Re
     dispose: () => {
       stop();
       disposed = true;
+      unsubscribe?.();
       document?.removeEventListener("visibilitychange", onVisibility);
     },
   };

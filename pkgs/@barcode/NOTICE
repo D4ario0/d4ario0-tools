@@ -1,14 +1,15 @@
 @d4ario0/barcode includes third-party code. Each vendored or ported copy keeps its license next to it.
 
 ------------------------------------------------------------------------
-src/_internal/qr: QR encoder and decoder ported from paulmillr/qr at commit
+src/_internal/qr (QR encoder) and src/_internal/wasm/qr-reader (QR reader, compiled from
+pkgs/_wasm-helpers/qr in the repository): ported from paulmillr/qr at commit
 0ba1015452f42f9640c70c9fc171940b07902f6b (dual MIT OR Apache-2.0; used under MIT, see
 src/_internal/qr/LICENSE). Copyright (c) 2023 Paul Miller. Contains code inspired by ZXing
 (Apache-2.0), Copyright (c) 2019 ZXing authors. https://github.com/paulmillr/qr
 
-QR Code is a registered trademark of DENSO WAVE INCORPORATED in Japan and other countries.
+The QR reader also contains the cube root of FreeBSD's s_cbrt.c: Copyright (C) 1993 by Sun
+Microsystems, Inc. All rights reserved. Developed at SunPro, a Sun Microsystems, Inc. business.
+Permission to use, copy, modify, and distribute this software is freely granted, provided that this
+notice is preserved.
 
-------------------------------------------------------------------------
-src/_internal/shims/etiket: Code 128, GS1-128, EAN/UPC, ITF and Code 39 encoders
-from etiket (MIT, see src/_internal/shims/etiket/LICENSE). Copyright (c) 2026 productdevbook.
-Commit in src/_internal/shims/etiket/VERSION. https://github.com/productdevbook/etiket
+QR Code is a registered trademark of DENSO WAVE INCORPORATED in Japan and other countries.

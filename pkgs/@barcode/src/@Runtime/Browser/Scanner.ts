@@ -1,25 +1,25 @@
 /**
  * Read QR codes and barcodes from a playing `<video>`, usually one started with `Camera.start`
- * from `@d4ario0/stdx/Runtime/Browser`. `Reader` builds on this module and
+ * from `@d4ario0/stdx/browser`. `Reader` builds on this module and
  * adds the camera, the torch, a duplicate window and pausing while the page is hidden; use it unless
  * you need the parts separately.
  *
  * Detection goes through a {@link Detector}. {@link detector} picks the native `BarcodeDetector`
- * when the browser supports every requested format, and otherwise falls back to the bundled QR
- * decoder (`Qr.decode`, main thread, about 2-5 ms per 720p-1080p frame) when only `qr_code` is
- * requested. Linear barcodes need native support; check {@link supportedFormats}.
- * Pass `region` and `maxSide` to {@link qrDetector} to crop and downscale the frame on the canvas
- * before decoding, and `maxScansPerSecond` to {@link watch} to throttle; both cut main-thread work
- * on phones. A custom `Detector`, such as one that decodes in a Web Worker, plugs into
- * {@link watch} and {@link scan} the same way.
+ * when the browser supports the format of every reader you pass, and otherwise loads those readers
+ * and runs them on the main thread. Nothing here imports a reader, so a page ships only the ones it
+ * passes, and those from `@d4ario0/barcode/lazy` are not even downloaded until they are needed. Pass `region` and `maxSide` to crop and shrink the frame on the canvas before reading, and
+ * `maxScansPerSecond` to {@link watch} to throttle; both cut main-thread work on phones. A custom
+ * `Detector`, such as one that reads in a Web Worker, plugs into {@link watch} and {@link scan} the
+ * same way.
  *
  * @example
  * ```ts
- * import { Camera } from "@d4ario0/stdx/Runtime/Browser";
- * import { Scanner } from "@d4ario0/barcode/Runtime/Browser";
+ * import { Camera } from "@d4ario0/stdx/browser";
+ * import { Scanner } from "@d4ario0/barcode/browser";
+ * import { qrReader } from "@d4ario0/barcode/lazy";
  *
  * const camera = await Camera.start(video);
- * const detector = await Scanner.detector(["qr_code"]);
+ * const detector = await Scanner.detector([qrReader]);
  * if (camera.ok && detector.ok) {
  *   const code = await Scanner.scan(video, detector.value, { signal: AbortSignal.timeout(30_000) });
  *   camera.value.stop();
@@ -27,11 +27,11 @@
  * ```
  * @module
  */
-import { Result, AsyncResult } from "@d4ario0/stdx/Result";
-import { TaggedError, isError } from "@d4ario0/stdx/Data/TaggedErrors";
-import * as Ref from "@d4ario0/stdx/Ref";
-import * as Deferred from "@d4ario0/stdx/Async/Deferred";
-import * as Qr from "../../Qr.ts";
+import { Result, AsyncResult } from "@d4ario0/stdx/result";
+import { TaggedError, isError } from "@d4ario0/stdx/tagged-errors";
+import * as Ref from "@d4ario0/stdx/ref";
+import * as Deferred from "@d4ario0/stdx/deferred";
+import type { ImageReader, ReaderLoader } from "../../_internal/reader.ts";
 
 /**
  * Formats from the `BarcodeDetector` spec. Which ones work depends on the browser.
@@ -118,10 +118,10 @@ export interface Region {
 }
 
 /**
- * Options for {@link qrDetector}.
+ * Options for {@link readerDetector}.
  * @category configuration
  */
-export interface QrDetectorOptions {
+export interface FrameOptions {
   /**
    * Decode only this part of the frame. `"center"` is a centered square of two thirds of the
    * shorter side, which suits a viewfinder overlay. Defaults to the whole frame.
@@ -135,7 +135,7 @@ export interface QrDetectorOptions {
 export const frameGeometry = (
   videoWidth: number,
   videoHeight: number,
-  { region, maxSide }: QrDetectorOptions = {},
+  { region, maxSide }: FrameOptions = {},
 ) => {
   let sx = 0, sy = 0, sw = videoWidth, sh = videoHeight;
   if (region === "center") {
@@ -156,17 +156,26 @@ export const frameGeometry = (
 };
 
 /**
- * The bundled QR decoder on the main thread. Fails when there is no canvas to read pixels from.
+ * The given readers on the main thread, all on the same frame. Fails when there is no canvas to read
+ * pixels from, or when a reader cannot be loaded.
  * @category detectors
  */
-export const qrDetector = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Scanner.qrDetector"))(function* (options: QrDetectorOptions = {}) {
+export const readerDetector = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Scanner.readerDetector"))(async function* (
+  readers: readonly ReaderLoader[],
+  options: FrameOptions = {},
+) {
+  const formats = readers.map(reader => reader.format);
   const canvas = makeCanvas();
   const context = canvas?.getContext("2d", { willReadFrequently: true });
   if (!canvas || !context) {
-    return yield* new Unsupported({ formats: ["qr_code"], message: `${this.name}: no 2D canvas in this runtime` });
+    return yield* new Unsupported({ formats, message: `${this.name}: no 2D canvas in this runtime` });
+  }
+  const loaded: ImageReader[] = [];
+  for (const result of await Promise.all(readers.map(reader => reader()))) {
+    loaded.push(yield* result.mapError(({ format, message }) => new Unsupported({ formats: [format], message: `${this.name}: ${message}` })));
   }
   const detector: Detector = {
-    formats: ["qr_code"],
+    formats,
     async detect(video) {
       const { videoWidth, videoHeight } = video;
       if (videoWidth === 0 || videoHeight === 0) return [];
@@ -178,8 +187,11 @@ export const qrDetector = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Scanner.qr
       context.imageSmoothingEnabled = false;
       // The browser crops and scales while drawing, so getImageData copies only dw x dh pixels.
       context.drawImage(video, sx, sy, sw, sh, 0, 0, dw, dh);
-      const decoded = Qr.decode(context.getImageData(0, 0, dw, dh));
-      return decoded.ok ? [{ format: "qr_code", value: decoded.value }] : [];
+      const image = context.getImageData(0, 0, dw, dh);
+      return loaded.flatMap(reader => {
+        const value = reader.scan(image);
+        return value === undefined ? [] : [{ format: reader.format, value }];
+      });
     },
   };
   return detector;
@@ -188,22 +200,25 @@ export const qrDetector = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Scanner.qr
 /** Native errors that mean the detector is unusable here, not that a frame had no code. */
 const nativeBroken = /not implemented|service unavailable/i;
 
+/** A QR code that says "scanner": one base 36 number per row, the leftmost module highest. */
+const TEST_CODE = "18mf3 mxc1 wrj1 wtwd worh mwjl 18prz 4qo my8e 17l3o 1ze2 h2ov hjaz 3ef 18nm6 mum6 wqki wp94 wpzv muho 18qhe";
+
 /**
  * Draw a known QR code and check the native detector reads it. Some browsers report support and
  * never find a code (Chromium on Apple-silicon macOS 13, for example).
  */
 const nativeReadsQr = async (instance: NativeBarcodeDetector): Promise<boolean> => {
-  const matrix = Qr.encode("scanner").getOrElse(() => undefined);
+  const rows = TEST_CODE.split(" ").map(row => Number.parseInt(row, 36));
   const canvas = makeCanvas();
   const context = canvas?.getContext("2d", {});
-  if (!matrix || !canvas || !context) return true; // cannot test; trust the browser
+  if (!canvas || !context) return true; // cannot test; trust the browser
   const scale = 4, quiet = 4;
-  canvas.width = canvas.height = (matrix.length + 2 * quiet) * scale;
+  canvas.width = canvas.height = (rows.length + 2 * quiet) * scale;
   context.fillStyle = "#fff";
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = "#000";
-  matrix.forEach((row, y) => row.forEach((dark, x) => {
-    if (dark) context.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
+  rows.forEach((row, y) => rows.forEach((_, x) => {
+    if ((row >> (rows.length - 1 - x)) & 1) context.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
   }));
   const found = await Result.try(() => instance.detect(canvas as CanvasImageSource));
   return !found.ok || found.value.some(code => code.rawValue === "scanner");
@@ -215,8 +230,8 @@ const nativeReadsQr = async (instance: NativeBarcodeDetector): Promise<boolean> 
  */
 export interface NativeDetectorOptions {
   /**
-   * When `qr_code` is requested, decode a generated QR code once first and report `Unsupported` if
-   * the browser cannot read it. Costs one encode and one detect at startup.
+   * When `qr_code` is requested, decode a known QR code once first and report `Unsupported` if
+   * the browser cannot read it. Costs one detect at startup.
    */
   readonly verify?: boolean;
 }
@@ -253,22 +268,24 @@ export const nativeDetector = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Scanne
  * Options for {@link detector}.
  * @category configuration
  */
-export interface DetectorOptions extends NativeDetectorOptions, QrDetectorOptions {}
+export interface DetectorOptions extends NativeDetectorOptions, FrameOptions {}
 
 /**
- * The best available detector: native for any supported formats, the bundled decoder for QR only.
- * If the native detector throws "not implemented" or "service unavailable" while scanning a
- * QR-only detector, it switches to the bundled decoder for the rest of its life.
+ * The best available detector: the native one if it supports the format of every reader, otherwise
+ * the readers. They are loaded only when needed. If the native detector throws "not implemented" or
+ * "service unavailable" while scanning, the readers take over for the rest of the detector's life.
+ *
+ * For formats without a reader here, such as `data_matrix`, use {@link nativeDetector}.
  * @category detectors
  */
 export const detector = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Scanner.detector"))(async function* (
-  formats: readonly Format[] = ["qr_code"],
+  readers: readonly ReaderLoader[],
   options: DetectorOptions = {},
 ) {
-  const qrOnly = formats.length === 1 && formats[0] === "qr_code";
+  const formats = readers.map(reader => reader.format);
+  if (formats.length === 0) return yield* new Unsupported({ formats, message: `${this.name}: no readers were given` });
   const native = await nativeDetector(formats, options);
-  if (!native.ok) return qrOnly ? yield* qrDetector(options) : yield* native;
-  if (!qrOnly) return native.value;
+  if (!native.ok) return yield* readerDetector(readers, options);
   let fallback: Detector | undefined;
   const resilient: Detector = {
     formats,
@@ -278,9 +295,9 @@ export const detector = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Scanner.dete
         return await native.value.detect(video);
       } catch (cause) {
         if (!nativeBroken.test(isError(cause) ? cause.message : String(cause))) throw cause;
-        const bundled = qrDetector(options);
-        if (!bundled.ok) throw cause;
-        fallback = bundled.value;
+        const own = await readerDetector(readers, options);
+        if (!own.ok) throw cause;
+        fallback = own.value;
         return fallback.detect(video);
       }
     },
@@ -289,13 +306,13 @@ export const detector = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Scanner.dete
 });
 
 /**
- * Formats {@link detector} can read here: the native ones plus `qr_code` when the bundled
- * decoder can run.
+ * Formats {@link detector} can read here with these readers: theirs if there is a canvas to read
+ * pixels from, plus the native ones, which {@link nativeDetector} reads without a reader.
  * @category detectors
  */
-export const supportedFormats = async (): Promise<readonly Format[]> => {
+export const supportedFormats = async (readers: readonly ReaderLoader[] = []): Promise<readonly Format[]> => {
   const formats = new Set((await nativeFormats()) as Format[]);
-  if (makeCanvas()) formats.add("qr_code");
+  if (makeCanvas()) for (const { format } of readers) formats.add(format);
   return [...formats];
 };
 

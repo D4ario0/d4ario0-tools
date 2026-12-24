@@ -6,7 +6,7 @@
  * (MIT OR Apache-2.0; MIT chosen).
  */
 /**
- * QR spec tables and bit-level helpers shared by the encoder and the decoder.
+ * QR spec tables and bit-level helpers for the encoder. The reader has its own in Rust.
  * @module
  */
 
@@ -16,8 +16,8 @@ export type ErrorCorrection = "low" | "medium" | "quartile" | "high";
 export type EncodingType = "numeric" | "alphanumeric" | "byte";
 
 /**
- * ISO/IEC 18004:2024 Table 1: total codewords by version (shared with the
- * decoder). Computed as data modules / 8: symbol area minus function
+ * ISO/IEC 18004:2024 Table 1: total codewords by version.
+ * Computed as data modules / 8: symbol area minus function
  * patterns (finders+separators+format 191+timing, alignment grid overlaps
  * removed) minus version info for ver >= 7.
  */
@@ -36,7 +36,7 @@ export const BYTES: number[] = /* @__PURE__ */ (() => {
 })();
 /** All error-correction levels, in spec table order (also the packed-table segment order). */
 export const ECC_LEVELS: ErrorCorrection[] = ['low', 'medium', 'quartile', 'high'];
-/** ISO/IEC 18004:2024 Table 9: ECC codewords per block, by level (shared with the decoder). */
+/** ISO/IEC 18004:2024 Table 9: ECC codewords per block, by level. */
 // prettier-ignore
 export const WORDS_PER_BLOCK: Record<ErrorCorrection, number[]> = {
   low: [
@@ -122,8 +122,7 @@ export function capacity(ver: number, ecc: ErrorCorrection) {
 }
 /**
  * ISO/IEC 18004:2024 Table 10 mask predicates, evaluated arithmetically as an
- * 8-bit vector (bit m set when mask predicate m fires at x,y). Shared with
- * the decoder, which tests a single mask's bit to unmask read modules.
+ * 8-bit vector (bit m set when mask predicate m fires at x,y).
  */
 export function maskCalc(x: number, y: number): number {
   const x2 = x % 2;

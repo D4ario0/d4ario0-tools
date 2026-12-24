@@ -16,9 +16,9 @@
  * @module
  */
 
-import { Result } from "@d4ario0/stdx/Result";
-import { TaggedError } from "@d4ario0/stdx/Data/TaggedErrors";
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
+import { Result } from "@d4ario0/stdx/result";
+import { TaggedError } from "@d4ario0/stdx/tagged-errors";
+import * as Utf8 from "@d4ario0/stdx/utf8";
 
 /**
  * The input was not valid base45, or decoded to invalid UTF-8 (`decodeStr`).

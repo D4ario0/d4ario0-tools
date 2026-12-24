@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { Reader } from "@d4ario0/barcode/Runtime/Browser";
-import type { Scanner } from "@d4ario0/barcode/Runtime/Browser";
+import { Reader } from "@d4ario0/barcode/browser";
+import { ean13Reader } from "@d4ario0/barcode/lazy";
+import type { Scanner } from "@d4ario0/barcode/browser";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -72,6 +73,35 @@ describe("Reader", () => {
     expect(seen).toEqual(["T-1"]);
     await vi.advanceTimersByTimeAsync(1000);
     expect(seen).toEqual(["T-1", "T-1"]);
+    reader.dispose();
+  });
+
+  it("calls onScan for accepted codes until it is disposed", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { video } = setup();
+    const onScan = vi.fn();
+    const reader = Reader.create(video, { detector: repeating("T-1"), duplicateWindowMs: 1000, onScan });
+    expect(onScan).not.toHaveBeenCalled();
+    await reader.start();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(onScan).toHaveBeenCalledTimes(1);
+    expect(onScan).toHaveBeenCalledWith(expect.objectContaining({ format: "qr_code", value: "T-1" }));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onScan).toHaveBeenCalledTimes(2);
+    reader.dispose();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(onScan).toHaveBeenCalledTimes(2);
+  });
+
+  it("loads the readers again after they failed", async () => {
+    const { video } = setup();
+    const load = vi.fn(() => ean13Reader({ module: {} as WebAssembly.Module }));
+    const failing = Object.assign(load, { format: "ean_13" as const });
+    vi.stubGlobal("OffscreenCanvas", class { getContext = () => ({}); });
+    const reader = Reader.create(video, { readers: [failing] });
+    expect((await reader.start()).error?._tag).toBe("Scanner.Unsupported");
+    expect((await reader.start()).error?._tag).toBe("Scanner.Unsupported");
+    expect(load).toHaveBeenCalledTimes(2);
     reader.dispose();
   });
 

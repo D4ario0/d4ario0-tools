@@ -1,7 +1,7 @@
-import { assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertError, unwrapError } from "@d4ario0/stdx/testing";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
-import * as Base45 from "@d4ario0/barcode/Base45";
+import * as Base45 from "@d4ario0/barcode/base45";
 
 // RFC 9285 section 4.3 examples.
 test("RFC 9285 vectors", () => {

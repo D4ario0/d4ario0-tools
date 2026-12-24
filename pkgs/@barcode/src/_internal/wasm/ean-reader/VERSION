@@ -1,0 +1,4 @@
+crate pkgs/_wasm-helpers/ean (ean-reader)
+sources sha256 0c95fa802f3cd9c6d6ca6fc9fa4785e08b0427812f463f25434e3069a37fca03
+module sha256 1acf6c5769fcd250f4eb1749faa84fca99cb4904b49813ac2cc7b53c5c9eeb57 (5080 bytes)
+toolchain rustc 1.98.0 (88d9e12ae 2026-08-18); wasm-opt version 133 (version_133)
