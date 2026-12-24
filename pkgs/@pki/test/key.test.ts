@@ -1,4 +1,4 @@
-import { unwrapError } from "@d4ario0/stdx/Testing";
+import { unwrapError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { createPrivateKey, createPublicKey, generateKeyPairSync, type KeyObject } from "node:crypto";
 import { execFileSync } from "node:child_process";

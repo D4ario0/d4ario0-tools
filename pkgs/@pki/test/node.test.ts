@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vite-plus/test";
 import { Key, Pkcs12 } from "@d4ario0/pki";
-import { NodeKey, NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+import { NodeKey, NodePkcs12 } from "@d4ario0/pki/node";
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}.p12`, import.meta.url)));
 const tag = (result: { ok: boolean; error?: unknown }) =>

@@ -14,9 +14,9 @@
  * ```
  * @module
  */
-import { equals } from "@d4ario0/stdx/Bytes";
-import { Result, type AsyncResult } from "@d4ario0/stdx/Result";
-import { TaggedError } from "@d4ario0/stdx/Data/TaggedErrors";
+import { equals } from "@d4ario0/stdx/bytes";
+import { Result, type AsyncResult } from "@d4ario0/stdx/result";
+import { TaggedError } from "@d4ario0/stdx/tagged-errors";
 import * as Crl from "./Crl.ts";
 import * as Ocsp from "./Ocsp.ts";
 import * as X509 from "./X509.ts";

@@ -1,8 +1,8 @@
-import { Result } from "@d4ario0/stdx/Result";
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
-import * as Hex from "@d4ario0/stdx/Encoding/Hex";
-import * as WebCrypto from "@d4ario0/stdx/Crypto/WebCrypto";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import { Result } from "@d4ario0/stdx/result";
+import * as Utf8 from "@d4ario0/stdx/utf8";
+import * as Hex from "@d4ario0/stdx/hex";
+import * as WebCrypto from "@d4ario0/stdx/crypto/web-crypto";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { fail, input, native } from "../_internal/crypto.ts";
 import * as Der from "../Der.ts";
 import * as Key from "../Key.ts";

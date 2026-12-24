@@ -22,11 +22,32 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./Runtime/Node": "./src/@Runtime/Node/index.ts",
-    "./Runtime/*": null,
-    "./@Runtime/*": null,
-    "./_internal/*": null,
-    "./*": "./src/*.ts"
+    "./asn1": "./src/Asn1.ts",
+    "./chain": "./src/Chain.ts",
+    "./cms": "./src/Cms.ts",
+    "./crl": "./src/Crl.ts",
+    "./csr": "./src/Csr.ts",
+    "./der": "./src/Der.ts",
+    "./key": "./src/Key.ts",
+    "./ocsp": "./src/Ocsp.ts",
+    "./pem": "./src/Pem.ts",
+    "./pkcs12": "./src/Pkcs12.ts",
+    "./tsp": "./src/Tsp.ts",
+    "./x509": "./src/X509.ts",
+    "./node": "./src/@Runtime/Node/index.ts",
+    "./Asn1": "./src/Asn1.ts",
+    "./Chain": "./src/Chain.ts",
+    "./Cms": "./src/Cms.ts",
+    "./Crl": "./src/Crl.ts",
+    "./Csr": "./src/Csr.ts",
+    "./Der": "./src/Der.ts",
+    "./Key": "./src/Key.ts",
+    "./Ocsp": "./src/Ocsp.ts",
+    "./Pem": "./src/Pem.ts",
+    "./Pkcs12": "./src/Pkcs12.ts",
+    "./Tsp": "./src/Tsp.ts",
+    "./X509": "./src/X509.ts",
+    "./Runtime/Node": "./src/@Runtime/Node/index.ts"
   },
   "scripts": {
     "build": "vp pack",
@@ -51,16 +72,109 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
-      "./Runtime/Node": {
+      "./asn1": {
+        "types": "./dist/Asn1.d.ts",
+        "default": "./dist/Asn1.js"
+      },
+      "./chain": {
+        "types": "./dist/Chain.d.ts",
+        "default": "./dist/Chain.js"
+      },
+      "./cms": {
+        "types": "./dist/Cms.d.ts",
+        "default": "./dist/Cms.js"
+      },
+      "./crl": {
+        "types": "./dist/Crl.d.ts",
+        "default": "./dist/Crl.js"
+      },
+      "./csr": {
+        "types": "./dist/Csr.d.ts",
+        "default": "./dist/Csr.js"
+      },
+      "./der": {
+        "types": "./dist/Der.d.ts",
+        "default": "./dist/Der.js"
+      },
+      "./key": {
+        "types": "./dist/Key.d.ts",
+        "default": "./dist/Key.js"
+      },
+      "./ocsp": {
+        "types": "./dist/Ocsp.d.ts",
+        "default": "./dist/Ocsp.js"
+      },
+      "./pem": {
+        "types": "./dist/Pem.d.ts",
+        "default": "./dist/Pem.js"
+      },
+      "./pkcs12": {
+        "types": "./dist/Pkcs12.d.ts",
+        "default": "./dist/Pkcs12.js"
+      },
+      "./tsp": {
+        "types": "./dist/Tsp.d.ts",
+        "default": "./dist/Tsp.js"
+      },
+      "./x509": {
+        "types": "./dist/X509.d.ts",
+        "default": "./dist/X509.js"
+      },
+      "./node": {
         "types": "./dist/@Runtime/Node/index.d.ts",
         "default": "./dist/@Runtime/Node/index.js"
       },
-      "./Runtime/*": null,
-      "./@Runtime/*": null,
-      "./_internal/*": null,
-      "./*": {
-        "types": "./dist/*.d.ts",
-        "default": "./dist/*.js"
+      "./Asn1": {
+        "types": "./dist/Asn1.d.ts",
+        "default": "./dist/Asn1.js"
+      },
+      "./Chain": {
+        "types": "./dist/Chain.d.ts",
+        "default": "./dist/Chain.js"
+      },
+      "./Cms": {
+        "types": "./dist/Cms.d.ts",
+        "default": "./dist/Cms.js"
+      },
+      "./Crl": {
+        "types": "./dist/Crl.d.ts",
+        "default": "./dist/Crl.js"
+      },
+      "./Csr": {
+        "types": "./dist/Csr.d.ts",
+        "default": "./dist/Csr.js"
+      },
+      "./Der": {
+        "types": "./dist/Der.d.ts",
+        "default": "./dist/Der.js"
+      },
+      "./Key": {
+        "types": "./dist/Key.d.ts",
+        "default": "./dist/Key.js"
+      },
+      "./Ocsp": {
+        "types": "./dist/Ocsp.d.ts",
+        "default": "./dist/Ocsp.js"
+      },
+      "./Pem": {
+        "types": "./dist/Pem.d.ts",
+        "default": "./dist/Pem.js"
+      },
+      "./Pkcs12": {
+        "types": "./dist/Pkcs12.d.ts",
+        "default": "./dist/Pkcs12.js"
+      },
+      "./Tsp": {
+        "types": "./dist/Tsp.d.ts",
+        "default": "./dist/Tsp.js"
+      },
+      "./X509": {
+        "types": "./dist/X509.d.ts",
+        "default": "./dist/X509.js"
+      },
+      "./Runtime/Node": {
+        "types": "./dist/@Runtime/Node/index.d.ts",
+        "default": "./dist/@Runtime/Node/index.js"
       }
     }
   },

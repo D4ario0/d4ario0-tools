@@ -6,7 +6,7 @@ Read and write DER, PEM and keys. Parse, verify and create X.509 certificates, C
 pnpm add @d4ario0/pki @d4ario0/stdx
 ```
 
-Use **`@d4ario0/pki`** when you work with the formats around keys: certificates, keystores and the ASN.1 they are made of. Asynchronous hashing, encryption and signing use `Crypto` from `@d4ario0/stdx` (Web Crypto). The synchronous paths use the audited noble libraries (`@noble/hashes`, `@noble/curves`, `@noble/ciphers`), vendored under `src/_internal/shims/noble` so the package has no runtime dependencies besides std. Parsing, key conversion and password-protected formats are synchronous. Verification, signing (`X509.create`, `Csr.create`, `Cms.sign`, `Tsp.respond`), `Chain.validate` and `Key.generate` are asynchronous and use Web Crypto for RSA. The `Async` variants of the password functions (`Key.readPrivateAsync`, `Key.encryptPkcs8Async`, `Pkcs12.parseAsync`, `identityAsync`, `createAsync`) run PBKDF2 on Web Crypto, which is much faster on Workers.
+Use **`@d4ario0/pki`** when you work with the formats around keys: certificates, keystores and the ASN.1 they are made of. Asynchronous hashing, encryption and signing use `Crypto` from `@d4ario0/stdx` (Web Crypto). The synchronous paths use the audited noble libraries (`@noble/hashes`, `@noble/curves`, `@noble/ciphers`), vendored under `pkgs/_internal/noble` so the package has no runtime dependencies besides std. Parsing, key conversion and password-protected formats are synchronous. Verification, signing (`X509.create`, `Csr.create`, `Cms.sign`, `Tsp.respond`), `Chain.validate` and `Key.generate` are asynchronous and use Web Crypto for RSA. The `Async` variants of the password functions (`Key.readPrivateAsync`, `Key.encryptPkcs8Async`, `Pkcs12.parseAsync`, `identityAsync`, `createAsync`) run PBKDF2 on Web Crypto, which is much faster on Workers.
 
 ```ts
 import { Pkcs12, X509 } from "@d4ario0/pki";
@@ -14,6 +14,8 @@ import { Pkcs12, X509 } from "@d4ario0/pki";
 const signer = Pkcs12.identity(pfx, password, Date.now() / 1000); // Result<Identity, CryptoError>
 const subject = signer.flatMap(s => X509.parse(s.certificateDer)).map(cert => cert.subject);
 ```
+
+Every module is also its own import, in lowercase: `import * as X509 from "@d4ario0/pki/x509"`. The original paths (`@d4ario0/pki/X509`) still work.
 
 | Module | Use it for |
 |---|---|
@@ -32,7 +34,7 @@ const subject = signer.flatMap(s => X509.parse(s.certificateDer)).map(cert => ce
 
 ## Node
 
-`@d4ario0/pki/Runtime/Node` has synchronous password functions that run PBKDF2, AES-CBC and 3DES-CBC on `node:crypto`: `NodeKey.readPrivate`, `NodeKey.encryptPkcs8`, `NodePkcs12.parse`, `NodePkcs12.identity` and `NodePkcs12.create`. They take the same arguments and return the same results and errors as the portable functions. The RFC 7292 MAC KDF and RC2 stay in TypeScript, so legacy keystores gain little. `NodePkcs12.identity(..., { trustedSingleKey: true })` reads with OpenSSL's `crypto.parsePKCS12` where Node has it; it returns only the first key, so use it only for trusted single-key files.
+`@d4ario0/pki/node` has synchronous password functions that run PBKDF2, AES-CBC and 3DES-CBC on `node:crypto`: `NodeKey.readPrivate`, `NodeKey.encryptPkcs8`, `NodePkcs12.parse`, `NodePkcs12.identity` and `NodePkcs12.create`. They take the same arguments and return the same results and errors as the portable functions. The RFC 7292 MAC KDF and RC2 stay in TypeScript, so legacy keystores gain little. `NodePkcs12.identity(..., { trustedSingleKey: true })` reads with OpenSSL's `crypto.parsePKCS12` where Node has it; it returns only the first key, so use it only for trusted single-key files.
 
 Local medians on an Intel i7-1165G7, Node 26.15:
 
@@ -110,4 +112,4 @@ The runner uses a fixed 2011 validation time and enables SHA-1 for these histori
 
 ## License
 
-[Apache-2.0](./LICENSE). Third-party code is vendored under `src/_internal/shims/` with its license and credited in [NOTICE](./NOTICE).
+[Apache-2.0](./LICENSE). Third-party code is vendored under the repo's `pkgs/_internal/` with its license and credited in [NOTICE](./NOTICE).

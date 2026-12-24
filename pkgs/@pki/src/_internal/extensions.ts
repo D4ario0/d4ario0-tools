@@ -1,11 +1,11 @@
 /** Distinguished names and certificate extensions, shared by X509 and Csr. @internal */
-import * as Utf16 from "@d4ario0/stdx/Encoding/Utf16";
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
-import { toBigInt } from "@d4ario0/stdx/Bytes";
-import { Result } from "@d4ario0/stdx/Result";
-import * as Hex from "@d4ario0/stdx/Encoding/Hex";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
-import * as Ip from "@d4ario0/stdx/Net/Ip";
+import * as Utf16 from "@d4ario0/stdx/utf16";
+import * as Utf8 from "@d4ario0/stdx/utf8";
+import { toBigInt } from "@d4ario0/stdx/bytes";
+import { Result } from "@d4ario0/stdx/result";
+import * as Hex from "@d4ario0/stdx/hex";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
+import * as Ip from "@d4ario0/stdx/ip";
 import * as Der from "../Der.ts";
 import type {
   AuthorityKeyId, Certificate, DistributionPoint, Extension, GeneralName, Policy, QcStatement,

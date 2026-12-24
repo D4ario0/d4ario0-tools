@@ -16,9 +16,9 @@
  * ```
  * @module
  */
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
-import { equals } from "@d4ario0/stdx/Bytes";
-import { Result, type AsyncResult } from "@d4ario0/stdx/Result";
+import * as Utf8 from "@d4ario0/stdx/utf8";
+import { equals } from "@d4ario0/stdx/bytes";
+import { Result, type AsyncResult } from "@d4ario0/stdx/result";
 import * as A from "./Asn1.ts";
 import * as Der from "./Der.ts";
 import * as Pem from "./Pem.ts";

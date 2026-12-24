@@ -13,10 +13,10 @@
  * ```
  * @module
  */
-import * as Str from "@d4ario0/stdx/Str";
-import { Result } from "@d4ario0/stdx/Result";
-import { TaggedError } from "@d4ario0/stdx/Data/TaggedErrors";
-import * as Base64 from "@d4ario0/stdx/Encoding/Base64";
+import * as Str from "@d4ario0/stdx/str";
+import { Result } from "@d4ario0/stdx/result";
+import { TaggedError } from "@d4ario0/stdx/tagged-errors";
+import * as Base64 from "@d4ario0/stdx/base64";
 
 /**
  * The text is not valid PEM, or does not hold the expected block.

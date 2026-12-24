@@ -3,7 +3,7 @@ import { test } from "vite-plus/test";
 import { X509Certificate, createPrivateKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Pkcs12 } from "@d4ario0/pki";
-import { KeyFormat, Signature } from "@d4ario0/stdx/Crypto";
+import { KeyFormat, Signature } from "@d4ario0/stdx/crypto";
 
 const fixture = (name: string) =>
   readFileSync(new URL(`../test/fixtures/${name}.p12`, import.meta.url));

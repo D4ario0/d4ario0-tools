@@ -15,8 +15,8 @@
  * ```
  * @module
  */
-import { equals } from "@d4ario0/stdx/Bytes";
-import { Result, type AsyncResult } from "@d4ario0/stdx/Result";
+import { equals } from "@d4ario0/stdx/bytes";
+import { Result, type AsyncResult } from "@d4ario0/stdx/result";
 import * as A from "./Asn1.ts";
 import * as Der from "./Der.ts";
 import * as X509 from "./X509.ts";

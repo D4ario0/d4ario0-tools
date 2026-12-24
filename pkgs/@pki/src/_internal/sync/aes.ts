@@ -1,8 +1,8 @@
 /** AES-CBC with PKCS#7 padding over noble, for PBES2 and legacy key files. @internal */
 import { cbc } from "../../../../_internal/noble/ciphers/aes.ts";
-import { Result } from "@d4ario0/stdx/Result";
+import { Result } from "@d4ario0/stdx/result";
 import { fail } from "../crypto.ts";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { bytes, type Input } from "./hash.ts";
 
 /** A cipher bound to one key and IV. Decrypt as often as needed, encrypt once. */

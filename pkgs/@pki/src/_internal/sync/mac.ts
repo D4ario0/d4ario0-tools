@@ -1,6 +1,6 @@
 /** HMAC over any `Hasher`, with constant-time verification. @internal */
 import { hmac as nobleHmac } from "../../../../_internal/noble/hashes/hmac.ts";
-import * as Bytes from "@d4ario0/stdx/Bytes";
+import * as Bytes from "@d4ario0/stdx/bytes";
 import { bytes, type Hasher, type Input } from "./hash.ts";
 
 /**

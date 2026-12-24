@@ -1,10 +1,10 @@
 /** Key readers and writers behind `Key.ts`, with the provider-taking variants the runtime adapters use. @internal */
-import * as WebCrypto from "@d4ario0/stdx/Crypto/WebCrypto";
-import * as Num from "@d4ario0/stdx/Num";
-import { equals, toBigInt } from "@d4ario0/stdx/Bytes";
-import { Result, type AsyncResult } from "@d4ario0/stdx/Result";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
-import type { Redacted } from "@d4ario0/stdx/Logging/Redacted";
+import * as WebCrypto from "@d4ario0/stdx/crypto/web-crypto";
+import * as Num from "@d4ario0/stdx/num";
+import { equals, toBigInt } from "@d4ario0/stdx/bytes";
+import { Result, type AsyncResult } from "@d4ario0/stdx/result";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
+import type { Redacted } from "@d4ario0/stdx/redacted";
 import { fail, native, unredact } from "./crypto.ts";
 import * as Asn1 from "../Asn1.ts";
 import * as Der from "../Der.ts";
@@ -511,7 +511,7 @@ export function toPkcs8(key: PrivateKey): Result<Uint8Array<ArrayBuffer>, Crypto
  * PBKDF2-HMAC-SHA256, a random 16-byte salt and AES-256-CBC with a random IV. OpenSSL, Node and
  * Java read it. Key derivation runs in pure TypeScript, so the default 600,000 iterations take
  * about a second. {@link encryptPkcs8Async} (Web Crypto) and `NodeKey.encryptPkcs8`
- * (`@d4ario0/pki/Runtime/Node`) take about a tenth of that.
+ * (`@d4ario0/pki/node`) take about a tenth of that.
  *
  * @param password - Encoded as UTF-8.
  * @returns The DER bytes, or a CryptoError: `InvalidKey` for an invalid key, `InvalidArgument`

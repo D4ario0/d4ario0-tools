@@ -18,9 +18,9 @@
  * ```
  * @module
  */
-import { equals } from "@d4ario0/stdx/Bytes";
-import { Result } from "@d4ario0/stdx/Result";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import { equals } from "@d4ario0/stdx/bytes";
+import { Result } from "@d4ario0/stdx/result";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { verifySigned, type SignatureCache } from "./_internal/signature.ts";
 import { sequence, time } from "./_internal/asn1.ts";
 import * as Der from "./Der.ts";
@@ -32,7 +32,7 @@ import { plan, type SignOptions } from "./_internal/sign.ts";
 import { randomBytes } from "./_internal/primitives.ts";
 import * as Asn1 from "./Asn1.ts";
 import { fail } from "./_internal/crypto.ts";
-import type { AsyncResult } from "@d4ario0/stdx/Result";
+import type { AsyncResult } from "@d4ario0/stdx/result";
 
 export type { NameAttribute, Name, Extensions as ExtensionOptions } from "./_internal/build.ts";
 export type { SignOptions, SignHash } from "./_internal/sign.ts";

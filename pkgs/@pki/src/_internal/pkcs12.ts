@@ -1,7 +1,7 @@
 /** Shared, password-integrity PFX reader and writer. @internal */
-import * as Utf16 from "@d4ario0/stdx/Encoding/Utf16";
-import { Result } from "@d4ario0/stdx/Result";
-import type { Redacted } from "@d4ario0/stdx/Logging/Redacted";
+import * as Utf16 from "@d4ario0/stdx/utf16";
+import { Result } from "@d4ario0/stdx/result";
+import type { Redacted } from "@d4ario0/stdx/redacted";
 import { CryptoError, fail, unredact } from "../_internal/crypto.ts";
 import * as Der from "../Der.ts";
 import { deriveWith } from "./kdf.ts";
@@ -9,7 +9,7 @@ import { sha1, sha256, verify } from "./primitives.ts";
 import { sequence } from "./asn1.ts";
 import { Oid } from "./oid.ts";
 import { derivations, invalid, pbes2Encrypt, random, roundBudget, unsupported, type Provider } from "./pbe.ts";
-import * as Num from "@d4ario0/stdx/Num";
+import * as Num from "@d4ario0/stdx/num";
 import * as Asn1 from "../Asn1.ts";
 import * as Key from "../Key.ts";
 import * as X509 from "../X509.ts";

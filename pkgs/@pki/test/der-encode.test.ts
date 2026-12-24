@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { rootCertificates } from "node:tls";
 import { test } from "vite-plus/test";
-import { Hex } from "@d4ario0/stdx/Encoding";
+import { Hex } from "@d4ario0/stdx/encoding";
 import { Asn1, Der, Key, Pem } from "@d4ario0/pki";
 
 const hex = (value: Asn1.Value) => Hex.encode(Der.encode(value).getOrThrow());

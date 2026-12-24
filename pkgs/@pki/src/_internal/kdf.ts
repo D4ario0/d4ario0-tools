@@ -1,8 +1,8 @@
 /** The RFC 7292 password KDF, exported as `Pkcs12.deriveKey`. @internal */
-import * as Utf16 from "@d4ario0/stdx/Encoding/Utf16";
-import * as Num from "@d4ario0/stdx/Num";
-import { Result } from "@d4ario0/stdx/Result";
-import type { Redacted } from "@d4ario0/stdx/Logging/Redacted";
+import * as Utf16 from "@d4ario0/stdx/utf16";
+import * as Num from "@d4ario0/stdx/num";
+import { Result } from "@d4ario0/stdx/result";
+import type { Redacted } from "@d4ario0/stdx/redacted";
 import { CryptoError, fail, unredact } from "../_internal/crypto.ts";
 import { sha1, sha256, type Hasher } from "./primitives.ts";
 import * as Wasm from "./wasm/pkcs12-kdf/index.ts";

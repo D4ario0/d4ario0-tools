@@ -15,13 +15,13 @@
  * ```
  * @module
  */
-import * as Utf16 from "@d4ario0/stdx/Encoding/Utf16";
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
-import * as Str from "@d4ario0/stdx/Str";
-import * as Bytes from "@d4ario0/stdx/Bytes";
-import * as Num from "@d4ario0/stdx/Num";
-import { Result } from "@d4ario0/stdx/Result";
-import { TaggedError } from "@d4ario0/stdx/Data/TaggedErrors";
+import * as Utf16 from "@d4ario0/stdx/utf16";
+import * as Utf8 from "@d4ario0/stdx/utf8";
+import * as Str from "@d4ario0/stdx/str";
+import * as Bytes from "@d4ario0/stdx/bytes";
+import * as Num from "@d4ario0/stdx/num";
+import { Result } from "@d4ario0/stdx/result";
+import { TaggedError } from "@d4ario0/stdx/tagged-errors";
 import type { Value } from "./Asn1.ts";
 
 /**

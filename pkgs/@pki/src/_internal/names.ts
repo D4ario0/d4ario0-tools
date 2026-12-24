@@ -1,8 +1,8 @@
-import * as Hex from "@d4ario0/stdx/Encoding/Hex";
-import * as Utf16 from "@d4ario0/stdx/Encoding/Utf16";
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
-import { Result } from "@d4ario0/stdx/Result";
-import * as Ip from "@d4ario0/stdx/Net/Ip";
+import * as Hex from "@d4ario0/stdx/hex";
+import * as Utf16 from "@d4ario0/stdx/utf16";
+import * as Utf8 from "@d4ario0/stdx/utf8";
+import { Result } from "@d4ario0/stdx/result";
+import * as Ip from "@d4ario0/stdx/ip";
 import * as Der from "../Der.ts";
 import type { Certificate, GeneralName, NameConstraints } from "../X509.ts";
 import { sequence } from "./asn1.ts";

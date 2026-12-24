@@ -1,7 +1,7 @@
 /** Signature creation for certificates and CSRs, the counterpart of signature.ts. @internal */
-import * as WebCrypto from "@d4ario0/stdx/Crypto/WebCrypto";
-import { Result } from "@d4ario0/stdx/Result";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import * as WebCrypto from "@d4ario0/stdx/crypto/web-crypto";
+import { Result } from "@d4ario0/stdx/result";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { fail, input, native } from "../_internal/crypto.ts";
 import * as Asn1 from "../Asn1.ts";
 import * as Key from "../Key.ts";

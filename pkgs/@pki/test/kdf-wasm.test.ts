@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import * as Utf16 from "@d4ario0/stdx/Encoding/Utf16";
+import * as Utf16 from "@d4ario0/stdx/utf16";
 import { Pkcs12 } from "@d4ario0/pki";
 // The two implementations behind Pkcs12.deriveKey: the WebAssembly module and the TypeScript fallback.
 import { deriveTs } from "../src/_internal/kdf.ts";

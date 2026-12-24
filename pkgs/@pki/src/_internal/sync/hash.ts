@@ -1,5 +1,5 @@
 /** SHA-1 and SHA-2 over noble as callable hashers, which HMAC, PBKDF2 and the RFC 7292 KDF take. @internal */
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
+import * as Utf8 from "@d4ario0/stdx/utf8";
 import type { CHash } from "../../../../_internal/noble/hashes/utils.ts";
 import { sha256 as nobleSha256, sha384 as nobleSha384, sha512 as nobleSha512 } from "../../../../_internal/noble/hashes/sha2.ts";
 import { sha1 as nobleSha1 } from "../../../../_internal/noble/hashes/legacy.ts";

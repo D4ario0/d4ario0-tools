@@ -1,8 +1,8 @@
 // Small CryptoError helpers for pki. Provider lookup is `WebCrypto.get(provider, operation)` and
 // secret unwrapping is `Redacted.reveal`, both from `@d4ario0/stdx`.
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
-import { Result, type AsyncResult } from "@d4ario0/stdx/Result";
-import { CryptoError, type Reason } from "@d4ario0/stdx/Crypto/CryptoError";
+import * as Utf8 from "@d4ario0/stdx/utf8";
+import { Result, type AsyncResult } from "@d4ario0/stdx/result";
+import { CryptoError, type Reason } from "@d4ario0/stdx/crypto/crypto-error";
 export { CryptoError };
 
 /** An expected failure that this library detects itself, such as an incompatible key. */
@@ -22,4 +22,4 @@ export const input = (v: string | Uint8Array): Uint8Array<ArrayBuffer> => {
 };
 
 /** Accept a secret either plain or wrapped in `Redacted`. Named for `rg unredact`. */
-export { reveal as unredact } from "@d4ario0/stdx/Logging/Redacted";
+export { reveal as unredact } from "@d4ario0/stdx/redacted";

@@ -1,5 +1,5 @@
-import { Result } from "@d4ario0/stdx/Result";
-import { TaggedError } from "@d4ario0/stdx/Data/TaggedErrors";
+import { Result } from "@d4ario0/stdx/result";
+import { TaggedError } from "@d4ario0/stdx/tagged-errors";
 import * as Der from "../Der.ts";
 import type { Certificate, VerifyOptions } from "../X509.ts";
 import { malformed, sequence } from "./asn1.ts";

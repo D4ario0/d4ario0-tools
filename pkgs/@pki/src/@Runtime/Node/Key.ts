@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { NodeKey } from "@d4ario0/pki/Runtime/Node";
+ * import { NodeKey } from "@d4ario0/pki/node";
  *
  * function unlock(pem: string, password: string) {
  *   return NodeKey.readPrivate(pem, { password });
@@ -13,8 +13,8 @@
  * ```
  * @module
  */
-import type { Redacted } from "@d4ario0/stdx/Logging/Redacted";
-import { Result } from "@d4ario0/stdx/Result";
+import type { Redacted } from "@d4ario0/stdx/redacted";
+import { Result } from "@d4ario0/stdx/result";
 import { encryptWith, readPrivateWith, type EncryptOptions, type PrivateKey, type ReadOptions } from "../../_internal/key.ts";
 import { nodeProvider } from "./NodeProvider.ts";
 

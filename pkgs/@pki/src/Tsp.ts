@@ -16,10 +16,10 @@
  * ```
  * @module
  */
-import { equals, toBigInt } from "@d4ario0/stdx/Bytes";
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
-import { Result, type AsyncResult } from "@d4ario0/stdx/Result";
-import { TaggedError } from "@d4ario0/stdx/Data/TaggedErrors";
+import { equals, toBigInt } from "@d4ario0/stdx/bytes";
+import * as Utf8 from "@d4ario0/stdx/utf8";
+import { Result, type AsyncResult } from "@d4ario0/stdx/result";
+import { TaggedError } from "@d4ario0/stdx/tagged-errors";
 import * as Asn1 from "./Asn1.ts";
 import * as Cms from "./Cms.ts";
 import * as Der from "./Der.ts";

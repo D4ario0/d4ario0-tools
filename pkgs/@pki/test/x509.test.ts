@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { X509Certificate } from "node:crypto";
 import { test } from "vite-plus/test";
 import { rootCertificates } from "node:tls";
-import { isCryptoError } from "@d4ario0/stdx/Crypto";
+import { isCryptoError } from "@d4ario0/stdx/crypto";
 import { X509 } from "@d4ario0/pki";
 
 test("every Node root certificate parses and agrees with Node", () => {

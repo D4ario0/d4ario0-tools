@@ -1,9 +1,9 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { createCipheriv, createHash, createHmac, pbkdf2Sync } from "node:crypto";
 import { Hex, Redacted } from "@d4ario0/stdx";
-import { isCryptoError } from "@d4ario0/stdx/Crypto";
+import { isCryptoError } from "@d4ario0/stdx/crypto";
 // The synchronous hashing, HMAC, PBKDF2 and AES-CBC behind PKCS#8, PKCS#12, CMS and TSP.
 import { aesCbc, hmac, pbkdf2, sha1, sha256, sha384, sha512, verify } from "../src/_internal/primitives.ts";
 

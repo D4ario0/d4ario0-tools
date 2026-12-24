@@ -1,7 +1,7 @@
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
-import * as Hex from "@d4ario0/stdx/Encoding/Hex";
-import { Result, type AsyncResult } from "@d4ario0/stdx/Result";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import * as Utf8 from "@d4ario0/stdx/utf8";
+import * as Hex from "@d4ario0/stdx/hex";
+import { Result, type AsyncResult } from "@d4ario0/stdx/result";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { fail } from "../_internal/crypto.ts";
 import * as Asn1 from "../Asn1.ts";
 import * as Der from "../Der.ts";

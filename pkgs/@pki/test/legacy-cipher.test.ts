@@ -1,8 +1,8 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { createCipheriv } from "node:crypto";
 import { test } from "vite-plus/test";
-import { Hex } from "@d4ario0/stdx/Encoding";
+import { Hex } from "@d4ario0/stdx/encoding";
 import * as Cipher from "../src/_internal/cipher.ts";
 
 const hex = (text: string) => new Uint8Array(Buffer.from(text, "hex"));

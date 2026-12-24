@@ -1,7 +1,7 @@
-import { Result } from "@d4ario0/stdx/Result";
-import * as Hex from "@d4ario0/stdx/Encoding/Hex";
-import type { Redacted } from "@d4ario0/stdx/Logging/Redacted";
-import type { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import { Result } from "@d4ario0/stdx/result";
+import * as Hex from "@d4ario0/stdx/hex";
+import type { Redacted } from "@d4ario0/stdx/redacted";
+import type { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { fail } from "../_internal/crypto.ts";
 import * as Key from "../Key.ts";
 import * as X509 from "../X509.ts";

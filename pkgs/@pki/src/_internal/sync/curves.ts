@@ -1,8 +1,8 @@
 /** Curve tables and key checks shared by `signature.ts` and `keyAgreement.ts`. @internal */
 import { p256, p384, p521 } from "../../../../_internal/noble/curves/nist.ts";
-import * as Obj from "@d4ario0/stdx/Obj";
-import { Result } from "@d4ario0/stdx/Result";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import * as Obj from "@d4ario0/stdx/obj";
+import { Result } from "@d4ario0/stdx/result";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { fail } from "../crypto.ts";
 
 export type Curve = typeof p256;

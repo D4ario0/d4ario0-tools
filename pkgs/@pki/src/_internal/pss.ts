@@ -1,6 +1,6 @@
 /** RSASSA-PSS parameters (RFC 4055), shared by keys and certificate signatures. @internal */
-import { Result } from "@d4ario0/stdx/Result";
-import type { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import { Result } from "@d4ario0/stdx/result";
+import type { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { fail } from "../_internal/crypto.ts";
 import * as Der from "../Der.ts";
 import { malformed, sequence } from "./asn1.ts";

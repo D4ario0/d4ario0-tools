@@ -1,8 +1,8 @@
 /** Portable 3DES-CBC and RC2-CBC for opening old PKCS#12 files. @internal */
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
-import * as Num from "@d4ario0/stdx/Num";
-import { Result } from "@d4ario0/stdx/Result";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import * as Utf8 from "@d4ario0/stdx/utf8";
+import * as Num from "@d4ario0/stdx/num";
+import { Result } from "@d4ario0/stdx/result";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { fail } from "../_internal/crypto.ts";
 import { decrypt64, encrypt64, type Block64 } from "./cbc64.ts";
 import { rc2 } from "./rc2.ts";

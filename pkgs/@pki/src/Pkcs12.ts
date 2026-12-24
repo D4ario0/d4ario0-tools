@@ -16,9 +16,9 @@
  * ```
  * @module
  */
-import { Result, type AsyncResult } from "@d4ario0/stdx/Result";
-import type { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
-import type { Redacted } from "@d4ario0/stdx/Logging/Redacted";
+import { Result, type AsyncResult } from "@d4ario0/stdx/result";
+import type { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
+import type { Redacted } from "@d4ario0/stdx/redacted";
 import type * as Key from "./Key.ts";
 import { createWith, identityReader, reader } from "./_internal/pkcs12.ts";
 import { portable, withWebPbkdf2 } from "./_internal/pbe.ts";

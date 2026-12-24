@@ -1,7 +1,7 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { Hex } from "@d4ario0/stdx/Encoding";
+import { Hex } from "@d4ario0/stdx/encoding";
 import { Pkcs12 } from "@d4ario0/pki";
 
 test("PKCS#12 derivation matches SHA-1 vectors and distinguishes null and empty passwords", () => {

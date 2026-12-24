@@ -1,8 +1,8 @@
 /** X25519 and ECDH key generation and public key derivation over noble. @internal */
 import { x25519 } from "../../../../_internal/noble/curves/ed25519.ts";
-import * as Obj from "@d4ario0/stdx/Obj";
-import { Result } from "@d4ario0/stdx/Result";
-import type { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import * as Obj from "@d4ario0/stdx/obj";
+import { Result } from "@d4ario0/stdx/result";
+import type { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { fail } from "../crypto.ts";
 import { attempt, bytes32, nist, nistPrivate, nistPublic, provider, type KeyPair, type NistCurve } from "./curves.ts";
 

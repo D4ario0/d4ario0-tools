@@ -1,11 +1,11 @@
 /**
  * The PBE provider on `node:crypto`: native PBKDF2, AES-CBC and 3DES-CBC, through `NodeCrypto` from
- * `@d4ario0/stdx/Runtime/Node`. Shared by the Node adapters and not exported from
- * `@d4ario0/pki/Runtime/Node`. The RFC 7292 KDF and RC2 stay in TypeScript: OpenSSL exposes neither
+ * `@d4ario0/stdx/node`. Shared by the Node adapters and not exported from
+ * `@d4ario0/pki/node`. The RFC 7292 KDF and RC2 stay in TypeScript: OpenSSL exposes neither
  * through `node:crypto`.
  * @internal
  */
-import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+import { NodeCrypto } from "@d4ario0/stdx/node";
 import { portable, type Provider } from "../../_internal/pbe.ts";
 
 const { Cipher, Kdf } = NodeCrypto;

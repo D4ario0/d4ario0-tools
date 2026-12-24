@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+ * import { NodePkcs12 } from "@d4ario0/pki/node";
  *
  * function signer(pfx: Uint8Array, password: string) {
  *   return NodePkcs12.identity(pfx, password, Date.now() / 1000);
@@ -17,9 +17,9 @@
  */
 import type { KeyObject, X509Certificate } from "node:crypto";
 import * as nodeCrypto from "node:crypto";
-import type { Redacted } from "@d4ario0/stdx/Logging/Redacted";
-import { Result } from "@d4ario0/stdx/Result";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import type { Redacted } from "@d4ario0/stdx/redacted";
+import { Result } from "@d4ario0/stdx/result";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { fail, unredact } from "../../_internal/crypto.ts";
 import { checkEnvelope, createWith, identityReader, reader, type Contents } from "../../_internal/pkcs12.ts";
 import type { CreateOptions } from "../../Pkcs12.ts";

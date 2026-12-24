@@ -1,4 +1,4 @@
-import { Result } from "@d4ario0/stdx/Result";
+import { Result } from "@d4ario0/stdx/result";
 import * as Der from "../Der.ts";
 
 export const malformed = (element: Der.Element, message: string) =>

@@ -1,8 +1,8 @@
 /** ASN.1 values for names and extensions in new certificates and requests. @internal */
-import { Result } from "@d4ario0/stdx/Result";
-import { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import { Result } from "@d4ario0/stdx/result";
+import { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import { fail } from "../_internal/crypto.ts";
-import * as Ip from "@d4ario0/stdx/Net/Ip";
+import * as Ip from "@d4ario0/stdx/ip";
 import * as Asn1 from "../Asn1.ts";
 import * as Der from "../Der.ts";
 import type {

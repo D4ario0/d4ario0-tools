@@ -14,7 +14,7 @@ const signer = sample("signer/aes256");
 const now = Date.UTC(2027, 0, 1) / 1000;
 const load = {
   TS: async () => (await import("@d4ario0/pki")).Pkcs12,
-  Node: async () => (await import("@d4ario0/pki/Runtime/Node")).NodePkcs12,
+  Node: async () => (await import("@d4ario0/pki/node")).NodePkcs12,
 };
 
 if (process.argv[2] === "--cold") {

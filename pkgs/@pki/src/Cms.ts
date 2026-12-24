@@ -18,14 +18,14 @@
  * ```
  * @module
  */
-import * as Arr from "@d4ario0/stdx/Arr";
-import { equals } from "@d4ario0/stdx/Bytes";
-import * as Hex from "@d4ario0/stdx/Encoding/Hex";
-import * as Obj from "@d4ario0/stdx/Obj";
-import * as Utf8 from "@d4ario0/stdx/Encoding/Utf8";
-import { Result, type AsyncResult } from "@d4ario0/stdx/Result";
-import { TaggedError } from "@d4ario0/stdx/Data/TaggedErrors";
-import type { CryptoError } from "@d4ario0/stdx/Crypto/CryptoError";
+import * as Arr from "@d4ario0/stdx/arr";
+import { equals } from "@d4ario0/stdx/bytes";
+import * as Hex from "@d4ario0/stdx/hex";
+import * as Obj from "@d4ario0/stdx/obj";
+import * as Utf8 from "@d4ario0/stdx/utf8";
+import { Result, type AsyncResult } from "@d4ario0/stdx/result";
+import { TaggedError } from "@d4ario0/stdx/tagged-errors";
+import type { CryptoError } from "@d4ario0/stdx/crypto/crypto-error";
 import * as Asn1 from "./Asn1.ts";
 import * as Der from "./Der.ts";
 import * as Key from "./Key.ts";

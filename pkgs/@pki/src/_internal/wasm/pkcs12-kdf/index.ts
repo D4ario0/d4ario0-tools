@@ -7,8 +7,8 @@
  * allowed (Cloudflare Workers), {@link derive} returns `undefined` and the caller uses TypeScript.
  * @internal
  */
-import * as Base64 from "@d4ario0/stdx/Encoding/Base64";
-import { Result } from "@d4ario0/stdx/Result";
+import * as Base64 from "@d4ario0/stdx/base64";
+import { Result } from "@d4ario0/stdx/result";
 import { base64 } from "./module.ts";
 
 interface Exports {
