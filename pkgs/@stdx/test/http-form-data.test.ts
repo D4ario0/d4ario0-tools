@@ -1,10 +1,10 @@
-import { unwrapError } from "@d4ario0/stdx/Testing";
+import { unwrapError } from "@d4ario0/stdx/testing";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import * as z from "zod";
 import * as v from "valibot";
 import { FormData, HttpBody } from "@d4ario0/stdx";
-import * as Fields from "@d4ario0/stdx/Http/FormData";
+import * as Fields from "@d4ario0/stdx/form-data";
 
 test("mixed fields preserve files, empty strings and submission order", () => {
   assert.equal(Fields, FormData);

@@ -17,8 +17,8 @@
  * ```ts
  * // A Worker with `"send_email": [{ "name": "EMAIL" }]` in its Wrangler config.
  * import type { SendEmail } from "@cloudflare/workers-types";
- * import { EmailClient, InvalidEmailAddressError, isTransientEmailError } from "@d4ario0/stdx/Unstable";
- * import { EmailAdapterWorkers } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+ * import { EmailClient, InvalidEmailAddressError, isTransientEmailError } from "@d4ario0/stdx/unstable";
+ * import { EmailAdapterWorkers } from "@d4ario0/stdx/unstable/cloudflare";
  *
  * export default {
  *   async fetch(request: Request, env: { EMAIL: SendEmail }) {
@@ -107,7 +107,7 @@ type CancelFn = (messageId: string, options: EmailAdapterOptions) => Promise<voi
  *   EmailRateLimitedError,
  *   EmailRejectedError,
  *   type EmailClientArgs,
- * } from "@d4ario0/stdx/Unstable";
+ * } from "@d4ario0/stdx/unstable";
  *
  * const ResendAdapter = (resend: Resend) =>
  *   ({
@@ -250,8 +250,8 @@ const prefixed = (prefix: string, error: InvalidInput): InvalidInput =>
  * @example
  * ```ts
  * import type { SendEmail } from "@cloudflare/workers-types";
- * import { EmailClient } from "@d4ario0/stdx/Unstable";
- * import { EmailAdapterWorkers } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+ * import { EmailClient } from "@d4ario0/stdx/unstable";
+ * import { EmailAdapterWorkers } from "@d4ario0/stdx/unstable/cloudflare";
  *
  * declare const env: { EMAIL: SendEmail };
  *

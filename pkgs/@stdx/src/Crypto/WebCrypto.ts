@@ -9,7 +9,7 @@
  *
  * @example
  * ```ts
- * import * as WebCrypto from "@d4ario0/stdx/Crypto/WebCrypto";
+ * import * as WebCrypto from "@d4ario0/stdx/crypto/web-crypto";
  * const available = WebCrypto.get().ok;
  * ```
  *

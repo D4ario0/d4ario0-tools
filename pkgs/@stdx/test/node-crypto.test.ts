@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { createHash, createHmac, generateKeyPairSync, hkdfSync, pbkdf2Sync } from "node:crypto";
 import { test } from "vite-plus/test";
 import { Crypto, Hex, Redacted, Utf8 } from "@d4ario0/stdx";
-import { assertError } from "@d4ario0/stdx/Testing";
-import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+import { assertError } from "@d4ario0/stdx/testing";
+import { NodeCrypto } from "@d4ario0/stdx/node";
 
 const { Hash, Mac, Kdf, Cipher, Rsa } = NodeCrypto;
 const key = new Uint8Array(32).fill(7);

@@ -2,7 +2,7 @@ import { beforeEach, describe, it } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Kysely, SqliteDialect, type Generated } from "kysely";
 import { Panic, Result, TaggedError, isPanic } from "@d4ario0/stdx";
-import { ResultKysely, SqlError } from "@d4ario0/stdx/Unstable/Kysely";
+import { ResultKysely, SqlError } from "@d4ario0/stdx/unstable/kysely";
 import { memorySqlite } from "./support/sqlite.ts";
 
 interface DB {

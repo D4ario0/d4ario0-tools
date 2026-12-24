@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
 import { expect, expectTypeOf, test } from "vite-plus/test";
 import { Redacted, isPanic } from "@d4ario0/stdx";
-import * as Direct from "@d4ario0/stdx/Logging/Redacted";
+import * as Direct from "@d4ario0/stdx/redacted";
 
 test("default output is REDACTED in string, template, JSON and inspect", () => {
   const secret = Redacted.make("hunter2");

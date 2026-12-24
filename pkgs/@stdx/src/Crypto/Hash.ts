@@ -5,12 +5,12 @@
  * `digest` defaults to SHA-256 and also takes `SHA-384` and `SHA-512`; `sha1` exists for legacy
  * interoperability only. A digest identifies content but proves nothing about who made it: use `Mac` when
  * both sides share a key, or `Signature` when they do not. For algorithms Web Crypto lacks, such as SHA-3,
- * use `NodeCrypto.Hash` from `@d4ario0/stdx/Runtime/Node`.
+ * use `NodeCrypto.Hash` from `@d4ario0/stdx/node`.
  *
  * @example
  * ```ts
  * import { Hex } from "@d4ario0/stdx";
- * import { Hash } from "@d4ario0/stdx/Crypto";
+ * import { Hash } from "@d4ario0/stdx/crypto";
  * const hex = (await Hash.digest("abc")).map(Hex.encode).getOrThrow();
  * ```
  *

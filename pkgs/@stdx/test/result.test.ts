@@ -1,4 +1,4 @@
-import { assertOk, assertError } from "@d4ario0/stdx/Testing";
+import { assertOk, assertError } from "@d4ario0/stdx/testing";
 import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { AsyncResult, NonExhaustiveError, Result } from "@d4ario0/stdx";
 import type { RedundantElseClauseError } from "../src/_internal/shims/result-typescript/matcher.ts";

@@ -6,7 +6,7 @@
  *
  * @example
  * ```ts
- * import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+ * import { NodeCrypto } from "@d4ario0/stdx/node";
  *
  * const { Mac } = NodeCrypto;
  * const tag = Mac.hmac("SHA-256", "shared secret", "message").getOrThrow();

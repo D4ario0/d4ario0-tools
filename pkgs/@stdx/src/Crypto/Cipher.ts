@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { Cipher } from "@d4ario0/stdx/Crypto";
+ * import { Cipher } from "@d4ario0/stdx/crypto";
  *
  * const key = await Cipher.generateKey("AES-CBC");
  * const iv = crypto.getRandomValues(new Uint8Array(16));

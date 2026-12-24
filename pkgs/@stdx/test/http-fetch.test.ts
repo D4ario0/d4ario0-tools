@@ -1,7 +1,7 @@
 import { test } from "vite-plus/test";
-import { unwrapError } from "@d4ario0/stdx/Testing";
+import { unwrapError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
-import { Fetch } from "@d4ario0/stdx/Http";
+import { Fetch } from "@d4ario0/stdx/http";
 import { Redacted } from "@d4ario0/stdx";
 
 type Call = { url: string; init: RequestInit; headers: Headers };

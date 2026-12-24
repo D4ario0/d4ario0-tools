@@ -2,8 +2,8 @@ import { test, describe } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { gunzipSync, inflateRawSync, inflateSync } from "node:zlib";
 import { Checksum, Compression, Url, Utf8 } from "@d4ario0/stdx";
-import * as ChecksumPath from "@d4ario0/stdx/Checksum";
-import * as CompressionPath from "@d4ario0/stdx/Compression";
+import * as ChecksumPath from "@d4ario0/stdx/checksum";
+import * as CompressionPath from "@d4ario0/stdx/compression";
 
 describe("Checksum.crc32", () => {
   test("matches the standard check value and continues across parts", () => {

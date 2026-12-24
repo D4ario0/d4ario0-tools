@@ -2,7 +2,7 @@
  * Hash data, authenticate messages, derive keys, encrypt and sign with `node:crypto`. Operations are
  * synchronous and include algorithms Web Crypto lacks (SHA-3, MD5, scrypt, ChaCha20-Poly1305) and
  * the legacy RSA-SHA1 and OAEP-SHA1 that older systems require. For certificates and keystores use
- * `@d4ario0/pki/Runtime/Node`.
+ * `@d4ario0/pki/node`.
  *
  * Cloudflare Workers may support only some of these APIs. Use `Crypto` from `@d4ario0/stdx` for
  * portable operations.
@@ -13,7 +13,7 @@
  * @example
  * ```ts
  * import { Hex } from "@d4ario0/stdx";
- * import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+ * import { NodeCrypto } from "@d4ario0/stdx/node";
  *
  * const hex = NodeCrypto.Hash.digest("SHA-256", "abc").map(Hex.encode);
  * ```

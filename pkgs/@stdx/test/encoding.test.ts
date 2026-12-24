@@ -1,8 +1,8 @@
-import { assertOk, assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertOk, assertError, unwrapError } from "@d4ario0/stdx/testing";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Base64, Hex, Json, Utf8, Utf16 } from "@d4ario0/stdx";
-import * as Utf16Path from "@d4ario0/stdx/Encoding/Utf16";
+import * as Utf16Path from "@d4ario0/stdx/utf16";
 
 test("base64 roundtrip + padding", () => {
   assert.deepEqual(Base64.encode("hi?>"), "aGk/Pg==");

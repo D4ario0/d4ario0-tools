@@ -1,12 +1,12 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { pbkdf2Sync, createCipheriv } from "node:crypto";
 import { Hex, Result } from "@d4ario0/stdx";
-import { CryptoError, isCryptoError } from "@d4ario0/stdx/Crypto";
-import * as Web from "@d4ario0/stdx/Crypto";
-import * as WebCrypto from "@d4ario0/stdx/Crypto/WebCrypto";
-import type { Reason } from "@d4ario0/stdx/Crypto/CryptoError";
+import { CryptoError, isCryptoError } from "@d4ario0/stdx/crypto";
+import * as Web from "@d4ario0/stdx/crypto";
+import * as WebCrypto from "@d4ario0/stdx/crypto/web-crypto";
+import type { Reason } from "@d4ario0/stdx/crypto/crypto-error";
 
 function failure<T>(result: Result<T, CryptoError>, reason: Reason) {
   assertError(result);

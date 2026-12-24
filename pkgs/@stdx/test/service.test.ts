@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test, vi } from "vite-plus/test";
 import { AsyncResult, Result, Service } from "@d4ario0/stdx";
-import { Service as Direct } from "@d4ario0/stdx/Service";
+import { Service as Direct } from "@d4ario0/stdx/service";
 
 class Users extends Service<{
   lookup: (id: number) => Result<string, "missing">;

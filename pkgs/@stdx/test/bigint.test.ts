@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { BigInt as Big, isPanic } from "@d4ario0/stdx";
-import * as BigIntPath from "@d4ario0/stdx/BigInt";
+import * as BigIntPath from "@d4ario0/stdx/big-int";
 
 test("BigInt is reachable from the root and its subpath", () => {
   assert.equal(Big.gcd, BigIntPath.gcd);

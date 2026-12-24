@@ -1,8 +1,8 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Yaml, isEncodingError, type EncodingError } from "@d4ario0/stdx";
-import * as Errors from "@d4ario0/stdx/Encoding/EncodingError";
+import * as Errors from "@d4ario0/stdx/encoding-error";
 import { Xml } from "@d4ario0/stdx";
 
 test("std codec errors retain their constructors and tags", () => {

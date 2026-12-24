@@ -14,8 +14,8 @@
  *
  * @example
  * ```ts
- * import { EmailClient } from "@d4ario0/stdx/Unstable";
- * import { EmailAdapterWorkers } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+ * import { EmailClient } from "@d4ario0/stdx/unstable";
+ * import { EmailAdapterWorkers } from "@d4ario0/stdx/unstable/cloudflare";
  *
  * export default {
  *   async fetch(request: Request, env: { EMAIL: SendEmail }) {

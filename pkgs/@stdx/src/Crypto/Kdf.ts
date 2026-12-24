@@ -12,7 +12,7 @@
  *
  * @example
  * ```ts
- * import { Kdf } from "@d4ario0/stdx/Crypto";
+ * import { Kdf } from "@d4ario0/stdx/crypto";
  * const secret = crypto.getRandomValues(new Uint8Array(32));
  * const salt = crypto.getRandomValues(new Uint8Array(16));
  * const bytes = await Kdf.hkdf(secret, { salt, info: "app/v1" });

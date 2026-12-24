@@ -1,5 +1,5 @@
 /**
- * Browser adapters for `@d4ario0/stdx` ports. Import from `@d4ario0/stdx/Runtime/Browser`; never re-exported from the root.
+ * Browser adapters for `@d4ario0/stdx` ports. Import from `@d4ario0/stdx/browser`; never re-exported from the root.
  * @module
  */
 /** Open a camera into a `<video>` element. */

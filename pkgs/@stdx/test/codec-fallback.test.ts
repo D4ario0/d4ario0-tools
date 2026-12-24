@@ -1,4 +1,4 @@
-import { assertError, assertOk } from "@d4ario0/stdx/Testing";
+import { assertError, assertOk } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vite-plus/test";
 import { Base64, Bytes, Hex, Random } from "@d4ario0/stdx";

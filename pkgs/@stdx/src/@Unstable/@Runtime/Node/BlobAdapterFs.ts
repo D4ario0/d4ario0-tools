@@ -13,8 +13,8 @@
  *
  * @example
  * ```ts
- * import { BlobStorage } from "@d4ario0/stdx/Unstable";
- * import { BlobAdapterFs } from "@d4ario0/stdx/Unstable/Runtime/Node";
+ * import { BlobStorage } from "@d4ario0/stdx/unstable";
+ * import { BlobAdapterFs } from "@d4ario0/stdx/unstable/node";
  *
  * const uploads = BlobStorage.make("Uploads", BlobAdapterFs("./var/uploads"));
  * await uploads.put("avatars/ada.png", new Uint8Array([1, 2]), { contentType: "image/png" });

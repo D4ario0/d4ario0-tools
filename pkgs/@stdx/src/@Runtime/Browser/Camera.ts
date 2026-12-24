@@ -8,7 +8,7 @@
  *
  * @example
  * ```ts
- * import { Camera } from "@d4ario0/stdx/Runtime/Browser";
+ * import { Camera } from "@d4ario0/stdx/browser";
  *
  * async function scan(video: HTMLVideoElement) {
  *   const camera = await Camera.start(video, { facing: "environment" });

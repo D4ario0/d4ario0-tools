@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { MemoryRateLimitAdapter, RateLimiter } from "@d4ario0/stdx/Unstable";
+ * import { MemoryRateLimitAdapter, RateLimiter } from "@d4ario0/stdx/unstable";
  *
  * const limiter = RateLimiter.make("Api", MemoryRateLimitAdapter({ limit: 3, windowSeconds: 1 }));
  * await limiter.allow("k", { cost: 2 }); // Ok(true)

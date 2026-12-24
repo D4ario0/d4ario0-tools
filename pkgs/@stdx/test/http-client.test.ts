@@ -1,6 +1,6 @@
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
-import { unwrapError } from "@d4ario0/stdx/Testing";
+import { unwrapError } from "@d4ario0/stdx/testing";
 import { FormData, HttpBody, HttpClient, HttpStatus, MediaType, Panic, Result, Xml } from "@d4ario0/stdx";
 import * as z from "zod";
 import * as v from "valibot";

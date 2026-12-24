@@ -1,4 +1,4 @@
-import { assertOk, assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertOk, assertError, unwrapError } from "@d4ario0/stdx/testing";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import * as z from "zod";
@@ -6,7 +6,7 @@ import * as v from "valibot";
 import { Result } from "@d4ario0/stdx";
 import { Fetch, HttpBody, Url, HttpStatus, FetchError, AbortError, TimeoutError } from "@d4ario0/stdx";
 import * as http from "@d4ario0/stdx";
-import * as urlModule from "@d4ario0/stdx/Url";
+import * as urlModule from "@d4ario0/stdx/url";
 
 test("public exports, relative references and origins", () => {
   assert.equal(http.Url, Url);

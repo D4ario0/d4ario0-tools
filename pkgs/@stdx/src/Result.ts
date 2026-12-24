@@ -140,3 +140,39 @@ export type Result<Value, Err> = Ok<Value> | Error<Err>;
  * @category construction
  */
 export const Result: typeof ResultFactory = ResultFactory;
+
+/**
+ * Create a successful result. The same function as `Result.ok`.
+ *
+ * @example
+ * ```ts
+ * import { err, ok } from "@d4ario0/stdx/result";
+ *
+ * const half = (n: number) => (n % 2 === 0 ? ok(n / 2) : err("odd"));
+ * console.log(half(4).ok); // true
+ * ```
+ *
+ * @category construction
+ */
+export const ok: typeof ResultFactory.ok = ResultFactory.ok;
+
+/**
+ * Create a failed result. The same function as `Result.error`.
+ *
+ * @category construction
+ */
+export const err: typeof ResultFactory.error = ResultFactory.error;
+
+/**
+ * Define a fallible operation from a generator. The same function as `Result.fn`.
+ *
+ * @category construction
+ */
+export const fn: typeof ResultFactory.fn = ResultFactory.fn;
+
+/**
+ * Run a generator that unwraps results with `yield*`. The same function as `Result.gen`.
+ *
+ * @category construction
+ */
+export const gen: typeof ResultFactory.gen = ResultFactory.gen;

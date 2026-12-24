@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { defineKey } from "@d4ario0/stdx/Unstable";
+ * import { defineKey } from "@d4ario0/stdx/unstable";
  *
  * const userProfile = defineKey<[userId: string], { name: string }>({
  *   namespace: "user",
@@ -87,7 +87,7 @@ export interface KeyFactory<Args extends readonly string[], Value> extends KeyOp
  *
  * @example
  * ```ts
- * import { defineKey } from "@d4ario0/stdx/Unstable";
+ * import { defineKey } from "@d4ario0/stdx/unstable";
  *
  * const session = defineKey<[sessionId: string], { userId: string }>({ namespace: "auth", name: "session" });
  * session("s1").key; // "auth:session:s1"
@@ -112,7 +112,7 @@ export function defineKey<Args extends readonly string[], Value>(options: KeyOpt
  *
  * @example
  * ```ts
- * import type { KeySpec } from "@d4ario0/stdx/Unstable";
+ * import type { KeySpec } from "@d4ario0/stdx/unstable";
  *
  * type Specs =
  *   | KeySpec<["user", "profile", userId: string], { name: string }>
@@ -160,7 +160,7 @@ export type SpecValue<Specs extends AnyKeySpec, Tuple extends KeyTuple> = Specs 
  *
  * @example
  * ```ts
- * import { TupleKeyring, type KeySpec } from "@d4ario0/stdx/Unstable";
+ * import { TupleKeyring, type KeySpec } from "@d4ario0/stdx/unstable";
  *
  * type Specs = KeySpec<["user", "profile", userId: string], { name: string }>;
  * const keys = new TupleKeyring<Specs>({ "user:profile": 300 });

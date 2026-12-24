@@ -2,8 +2,8 @@ import { afterAll, describe, it } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import type { DurableObjectNamespace } from "@cloudflare/workers-types";
-import { RateLimiter } from "@d4ario0/stdx/Unstable";
-import { RateLimitAdapterDurableObject } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+import { RateLimiter } from "@d4ario0/stdx/unstable";
+import { RateLimitAdapterDurableObject } from "@d4ario0/stdx/unstable/cloudflare";
 import { bundleWorker } from "./support/bundle-worker.ts";
 import { compatibilityDate, legacyCompatibilityDate } from "./support/compat.ts";
 

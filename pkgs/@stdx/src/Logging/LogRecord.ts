@@ -5,9 +5,9 @@
  *
  * @example
  * ```ts
- * import { Log } from "@d4ario0/stdx";
+ * import { Logging } from "@d4ario0/stdx";
  *
- * const record = Log.LogRecord.make({ message: "Ready", logLevel: "info" });
+ * const record = Logging.LogRecord.make({ message: "Ready", logLevel: "info" });
  * record.category; // []
  * ```
  *

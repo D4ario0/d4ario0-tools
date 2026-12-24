@@ -2,7 +2,7 @@
 import { test } from "vite-plus/test";
 import type { Kysely } from "kysely";
 import { Result, type AsyncResult } from "@d4ario0/stdx";
-import { ResultKysely, type SqlError } from "@d4ario0/stdx/Unstable/Kysely";
+import { ResultKysely, type SqlError } from "@d4ario0/stdx/unstable/kysely";
 import {
   EmailClient,
   type EmailClientArgs,
@@ -17,7 +17,7 @@ import {
   type KeySpec,
   type KeyValue,
   type TTLTable,
-} from "@d4ario0/stdx/Unstable";
+} from "@d4ario0/stdx/unstable";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const expectType = <T extends true>(): T => true as T;

@@ -6,7 +6,7 @@
  *
  * @example
  * ```ts
- * import { Geolocation } from "@d4ario0/stdx/Runtime/Browser";
+ * import { Geolocation } from "@d4ario0/stdx/browser";
  *
  * const here = await Geolocation.current({ timeout: 10_000 });
  * if (here.ok) console.log(here.value.coords.latitude, here.value.coords.longitude);

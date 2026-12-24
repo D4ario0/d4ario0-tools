@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+ * import { NodeCrypto } from "@d4ario0/stdx/node";
  *
  * const key = NodeCrypto.SecureRandom.randomBytes(32).getOrThrow();
  * const sealed = NodeCrypto.Cipher.aead("AES-GCM", key).seal("secret");

@@ -1,8 +1,8 @@
-import { assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertError, unwrapError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Num, isPanic, type Result } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Num";
+import * as direct from "@d4ario0/stdx/num";
 
 const max = Number.MAX_SAFE_INTEGER;
 

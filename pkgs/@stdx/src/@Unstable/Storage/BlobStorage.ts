@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/Unstable";
+ * import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/unstable";
  *
  * const blobs = BlobStorage.make("Avatars", MemoryBlobAdapter());
  * await blobs.put("avatars/ada.png", new Uint8Array([1, 2]), { contentType: "image/png" });
@@ -243,7 +243,7 @@ export type BlobStorage<
  *
  * @example
  * ```ts
- * import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/Unstable";
+ * import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/unstable";
  *
  * const certificates = BlobStorage.make("Certificates", MemoryBlobAdapter());
  * const first = await certificates.putIfAbsent("a.cer", new Uint8Array([1])); // Ok(true)

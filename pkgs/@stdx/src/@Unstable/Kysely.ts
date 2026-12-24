@@ -6,8 +6,8 @@
  * `withTransaction` replaces `transaction()`: the body returns a `Result`, and a failure rolls back.
  *
  * Kysely is an optional peer dependency used for types only. This module is not part of the
- * `@d4ario0/stdx/Unstable` barrel, so projects without Kysely never see it; import it from
- * `@d4ario0/stdx/Unstable/Kysely`.
+ * `@d4ario0/stdx/unstable` barrel, so projects without Kysely never see it; import it from
+ * `@d4ario0/stdx/unstable/kysely`.
  *
  * `make` patches the builder prototypes of the Kysely copy your instance comes from, once. Builders
  * from any instance of that copy, transactions included, become yieldable; before the first `make`
@@ -18,7 +18,7 @@
  * ```ts
  * import { Kysely, SqliteDialect, type Generated } from "kysely";
  * import { Result } from "@d4ario0/stdx";
- * import { ResultKysely } from "@d4ario0/stdx/Unstable/Kysely";
+ * import { ResultKysely } from "@d4ario0/stdx/unstable/kysely";
  *
  * interface DB {
  *   ticket: {
@@ -148,7 +148,7 @@ class Rollback {
  * ```ts
  * import { Kysely, SqliteDialect } from "kysely";
  * import { Result } from "@d4ario0/stdx";
- * import { ResultKysely } from "@d4ario0/stdx/Unstable/Kysely";
+ * import { ResultKysely } from "@d4ario0/stdx/unstable/kysely";
  *
  * interface DB {
  *   account: {

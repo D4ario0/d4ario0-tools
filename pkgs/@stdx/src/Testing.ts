@@ -11,7 +11,7 @@
  * ```ts
  * import { Result } from "@d4ario0/stdx";
  *
- * import { assertOk } from "@d4ario0/stdx/Testing";
+ * import { assertOk } from "@d4ario0/stdx/testing";
  * assertOk(Result.ok(42), 42); // passes
  * ```
  *

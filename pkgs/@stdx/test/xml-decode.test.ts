@@ -1,4 +1,4 @@
-import { assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertError, unwrapError } from "@d4ario0/stdx/testing";
 import { test, describe } from "vite-plus/test";
 import assert from "node:assert/strict";
 import * as z from "zod";

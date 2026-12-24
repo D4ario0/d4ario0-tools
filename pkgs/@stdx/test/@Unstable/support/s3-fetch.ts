@@ -1,6 +1,6 @@
 import type { AwsClient } from "aws4fetch";
-import { Clock } from "@d4ario0/stdx/Async";
-import type { BlobHead, BlobListEntry, BlobPutOptions, BlobStorageArgs } from "@d4ario0/stdx/Unstable";
+import { Clock } from "@d4ario0/stdx/async";
+import type { BlobHead, BlobListEntry, BlobPutOptions, BlobStorageArgs } from "@d4ario0/stdx/unstable";
 
 const entities: Record<string, string> = { "&quot;": '"', "&apos;": "'", "&lt;": "<", "&gt;": ">", "&amp;": "&" };
 const unescapeXml = (text: string) => text.replace(/&(quot|apos|lt|gt|amp);/g, match => entities[match]!);

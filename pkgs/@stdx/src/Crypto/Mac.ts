@@ -11,7 +11,7 @@
  * ```ts
  * import { Result } from "@d4ario0/stdx";
  * import { Base64 } from "@d4ario0/stdx";
- * import { Mac } from "@d4ario0/stdx/Crypto";
+ * import { Mac } from "@d4ario0/stdx/crypto";
  *
  * const signed = await Result.gen(async function* () {
  *   const key = yield* Mac.generateKey();

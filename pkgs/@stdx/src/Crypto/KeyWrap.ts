@@ -11,7 +11,7 @@
  * @example
  * ```ts
  * import { Result } from "@d4ario0/stdx";
- * import { Aead, KeyWrap } from "@d4ario0/stdx/Crypto";
+ * import { Aead, KeyWrap } from "@d4ario0/stdx/crypto";
  *
  * const result = await Result.gen(async function* () {
  *   const wrapping = yield* KeyWrap.generateKey();

@@ -1,8 +1,8 @@
-import { assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertError, unwrapError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Arr, Num, Result, isPanic } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Arr";
+import * as direct from "@d4ario0/stdx/arr";
 
 const fail = (): never => { throw Error("callback"); };
 

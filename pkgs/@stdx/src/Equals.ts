@@ -24,7 +24,7 @@ import { isHash, type Hash } from "./Hash.ts";
  *
  * @category protocols
  */
-export const symbol: unique symbol = /* @__PURE__ */ Symbol.for("@d4ario0/stdx/Equals");
+export const symbol: unique symbol = /* @__PURE__ */ Symbol.for("@d4ario0/stdx/equals");
 
 /**
  * Implement this protocol to compare instances of the same prototype by value.

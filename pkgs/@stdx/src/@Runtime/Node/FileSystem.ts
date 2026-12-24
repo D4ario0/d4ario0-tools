@@ -6,7 +6,7 @@
  * @example
  * ```ts
  * import { FileSystem } from "@d4ario0/stdx";
- * import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+ * import { NodeFileSystem } from "@d4ario0/stdx/node";
  *
  * const text = await FileSystem.readText(NodeFileSystem, "notes.txt");
  * if (!text.ok && text.error._tag === "FileSystem.Error" && text.error.reason === "NotFound") {
@@ -95,7 +95,7 @@ function at(root: string): FileSystem {
  * @example
  * ```ts
  * import { FileSystem } from "@d4ario0/stdx";
- * import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+ * import { NodeFileSystem } from "@d4ario0/stdx/node";
  *
  * const data = FileSystem.open("file:///var/app", { File: ({ path }) => NodeFileSystem.at(path) });
  * ```

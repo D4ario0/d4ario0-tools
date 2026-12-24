@@ -22,7 +22,7 @@
  *
  * @example
  * ```ts
- * import { HttpClient } from "@d4ario0/stdx/Http";
+ * import { HttpClient } from "@d4ario0/stdx/http";
  * import { z } from "zod";
  *
  * const Todo = z.object({
@@ -49,8 +49,8 @@
  * Other formats are built where the call is made and read by an `output` callback:
  *
  * ```ts
- * import { FormData, HttpBody, HttpStatus, MediaType } from "@d4ario0/stdx/Http";
- * import { Xml } from "@d4ario0/stdx/Encoding";
+ * import { FormData, HttpBody, HttpStatus, MediaType } from "@d4ario0/stdx/http";
+ * import { Xml } from "@d4ario0/stdx/encoding";
  * import { Result } from "@d4ario0/stdx";
  *
  * const Receipt = z.object({

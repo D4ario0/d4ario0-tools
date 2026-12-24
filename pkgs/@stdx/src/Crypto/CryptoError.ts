@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { Aead, isCryptoError } from "@d4ario0/stdx/Crypto";
+ * import { Aead, isCryptoError } from "@d4ario0/stdx/crypto";
  *
  * const key = await Aead.key(new Uint8Array(3));
  * if (!key.ok && isCryptoError(key.error)) console.warn(key.error.operation); // "Aead.key"

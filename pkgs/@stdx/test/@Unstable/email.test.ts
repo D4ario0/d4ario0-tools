@@ -17,8 +17,8 @@ import {
   type EmailClientArgs,
   type EmailMessage as EmailMessageType,
   type EmailMessageInput,
-} from "@d4ario0/stdx/Unstable";
-import { EmailAdapterWorkers } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+} from "@d4ario0/stdx/unstable";
+import { EmailAdapterWorkers } from "@d4ario0/stdx/unstable/cloudflare";
 
 const base: EmailMessageInput = {
   from: "hi@example.com",

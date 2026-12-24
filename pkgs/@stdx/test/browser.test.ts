@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { isPanic, type Result } from "@d4ario0/stdx";
-import { Camera, Clipboard, Geolocation, Permissions, Print } from "@d4ario0/stdx/Runtime/Browser";
+import { Camera, Clipboard, Geolocation, Permissions, Print } from "@d4ario0/stdx/browser";
 
 afterEach(() => vi.unstubAllGlobals());
 

@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { EmailMessage } from "@d4ario0/stdx/Unstable";
+ * import { EmailMessage } from "@d4ario0/stdx/unstable";
  *
  * const message = EmailMessage.parse({
  *   from: "Tickets <tickets@example.com>",

@@ -4,8 +4,8 @@
  *
  * @example
  * ```ts
- * import { BlobStorage } from "@d4ario0/stdx/Unstable";
- * import { BlobAdapterR2 } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+ * import { BlobStorage } from "@d4ario0/stdx/unstable";
+ * import { BlobAdapterR2 } from "@d4ario0/stdx/unstable/cloudflare";
  *
  * export default {
  *   async fetch(request: Request, env: { AVATARS: R2Bucket }) {

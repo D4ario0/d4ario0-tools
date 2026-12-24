@@ -1,8 +1,8 @@
-import { assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertError, unwrapError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
 import { Random } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Random";
+import * as direct from "@d4ario0/stdx/random";
 
 test("random generators replay independently with string and numeric seeds", () => {
   assert.equal(direct.withSeed, Random.withSeed);

@@ -12,8 +12,8 @@
  *
  * @example
  * ```ts
- * import { KeyValueStore } from "@d4ario0/stdx/Unstable";
- * import { KeyValueAdapterLocalStorage } from "@d4ario0/stdx/Unstable/Runtime/Browser";
+ * import { KeyValueStore } from "@d4ario0/stdx/unstable";
+ * import { KeyValueAdapterLocalStorage } from "@d4ario0/stdx/unstable/browser";
  *
  * const drafts = KeyValueStore.make("Drafts", KeyValueAdapterLocalStorage("drafts:"));
  * await drafts.set("post:1", "Hello", 24 * 60 * 60);

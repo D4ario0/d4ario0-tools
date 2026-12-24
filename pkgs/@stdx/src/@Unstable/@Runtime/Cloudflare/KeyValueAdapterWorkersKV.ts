@@ -11,8 +11,8 @@
  *
  * @example
  * ```ts
- * import { KeyValueStore } from "@d4ario0/stdx/Unstable";
- * import { KeyValueAdapterWorkersKV } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+ * import { KeyValueStore } from "@d4ario0/stdx/unstable";
+ * import { KeyValueAdapterWorkersKV } from "@d4ario0/stdx/unstable/cloudflare";
  *
  * export default {
  *   async fetch(request: Request, env: { CACHE: KVNamespace }) {

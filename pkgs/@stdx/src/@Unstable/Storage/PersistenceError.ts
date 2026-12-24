@@ -13,7 +13,7 @@
  *
  * @example
  * ```ts
- * import { cacheAside, KeyValueStore, MemoryAdapter, isPersistenceError } from "@d4ario0/stdx/Unstable";
+ * import { cacheAside, KeyValueStore, MemoryAdapter, isPersistenceError } from "@d4ario0/stdx/unstable";
  *
  * const store = KeyValueStore.make("Greetings", MemoryAdapter());
  * const result = await cacheAside(store, "greeting", async () => "hi");

@@ -1,6 +1,6 @@
 /**
- * Cloudflare Workers adapters for @d4ario0/stdx/Unstable ports, over bindings passed in from `env`.
- * Import from `@d4ario0/stdx/Unstable/Runtime/Cloudflare`; never re-exported from the root.
+ * Cloudflare Workers adapters for @d4ario0/stdx/unstable ports, over bindings passed in from `env`.
+ * Import from `@d4ario0/stdx/unstable/cloudflare`; never re-exported from the root.
  * @module
  */
 export { BlobAdapterR2, type BlobAdapterR2Args } from "./BlobAdapterR2.ts";

@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, it } from "vite-plus/test";
 import { compatibilityDate } from "./support/compat.ts";
-import { Clock } from "@d4ario0/stdx/Async";
+import { Clock } from "@d4ario0/stdx/async";
 import assert from "node:assert/strict";
 import { AwsClient } from "aws4fetch";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { BlobStorage, InvalidTtlError, MemoryBlobAdapter, NotPresentError, type BlobStorageArgs } from "@d4ario0/stdx/Unstable";
+import { BlobStorage, InvalidTtlError, MemoryBlobAdapter, NotPresentError, type BlobStorageArgs } from "@d4ario0/stdx/unstable";
 import type { R2Bucket } from "@cloudflare/workers-types";
-import { BlobAdapterR2 } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
-import { BlobAdapterFs } from "@d4ario0/stdx/Unstable/Runtime/Node";
+import { BlobAdapterR2 } from "@d4ario0/stdx/unstable/cloudflare";
+import { BlobAdapterFs } from "@d4ario0/stdx/unstable/node";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

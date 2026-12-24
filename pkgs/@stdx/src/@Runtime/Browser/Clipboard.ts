@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { Clipboard } from "@d4ario0/stdx/Runtime/Browser";
+ * import { Clipboard } from "@d4ario0/stdx/browser";
  *
  * function copyOnClick(button: HTMLButtonElement) {
  *   button.onclick = async () => {

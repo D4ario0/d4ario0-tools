@@ -13,7 +13,7 @@
  *
  * @example
  * ```ts
- * import { Fetch, HttpStatus } from "@d4ario0/stdx/Http";
+ * import { Fetch, HttpStatus } from "@d4ario0/stdx/http";
  *
  * const res = await Fetch("https://api.example.com/search", { query: { q: "tea" }, timeout: 5000 })
  *   .flatMap(HttpStatus.check);

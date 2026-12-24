@@ -1,5 +1,5 @@
 /**
- * Node.js adapters for `@d4ario0/stdx` ports. Import from `@d4ario0/stdx/Runtime/Node`; never re-exported from the root.
+ * Node.js adapters for `@d4ario0/stdx` ports. Import from `@d4ario0/stdx/node`; never re-exported from the root.
  * @module
  */
 export { NodeFileSystem } from "./FileSystem.ts";

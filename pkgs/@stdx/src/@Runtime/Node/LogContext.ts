@@ -9,7 +9,7 @@
  * @example
  * ```ts
  * import { Logger } from "@d4ario0/stdx";
- * import { NodeLogContext } from "@d4ario0/stdx/Runtime/Node";
+ * import { NodeLogContext } from "@d4ario0/stdx/node";
  *
  * Logger.configure({ format: "json", context: NodeLogContext.current });
  * await NodeLogContext.run({ requestId: "r1" }, async () => {

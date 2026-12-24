@@ -8,7 +8,7 @@
  *
  * @example
  * ```ts
- * import { MemoryRateLimitAdapter, RateLimiter } from "@d4ario0/stdx/Unstable";
+ * import { MemoryRateLimitAdapter, RateLimiter } from "@d4ario0/stdx/unstable";
  *
  * const limiter = RateLimiter.make("Api", MemoryRateLimitAdapter({ limit: 10, windowSeconds: 60 }));
  * const allowed = await limiter.allow("ip:203.0.113.7");
@@ -73,7 +73,7 @@ export type RateLimiter<Tag extends string = string> = {
  *
  * @example
  * ```ts
- * import { RateLimiter } from "@d4ario0/stdx/Unstable";
+ * import { RateLimiter } from "@d4ario0/stdx/unstable";
  *
  * type Binding = { limit(options: { key: string; delta?: number }): Promise<{ success: boolean }> };
  * const searchLimiter = (binding: Binding) => RateLimiter.make("Search", {

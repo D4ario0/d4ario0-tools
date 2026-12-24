@@ -1,12 +1,12 @@
-import { assertOk, assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertOk, assertError, unwrapError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test, vi, onTestFinished } from "vite-plus/test";
 import { Base64, Hex } from "@d4ario0/stdx";
-import * as group from "@d4ario0/stdx/Crypto";
-import * as secure from "@d4ario0/stdx/Crypto/SecureRandom";
-import { CryptoError, SecureRandom } from "@d4ario0/stdx/Crypto";
-import * as Web from "@d4ario0/stdx/Crypto";
+import * as group from "@d4ario0/stdx/crypto";
+import * as secure from "@d4ario0/stdx/crypto/secure-random";
+import { CryptoError, SecureRandom } from "@d4ario0/stdx/crypto";
+import * as Web from "@d4ario0/stdx/crypto";
 import { uniformInt } from "../src/_internal/uniformInt.ts";
 
 test("public exports and SHA-256 known answers", async () => {

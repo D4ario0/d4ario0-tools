@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/Unstable";
+ * import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/unstable";
  *
  * const winners = KeyValueStore.make("LotteryWinnersKV", MemoryAdapter());
  * await winners.set("ticket:1", "ada", 60);
@@ -100,7 +100,7 @@ export type KeyValueStore<
  *
  * @example
  * ```ts
- * import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/Unstable";
+ * import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/unstable";
  *
  * const winners = KeyValueStore.make("LotteryWinnersKV", MemoryAdapter());
  * await winners.get("ticket:1"); // Err(NotPresentError) until set

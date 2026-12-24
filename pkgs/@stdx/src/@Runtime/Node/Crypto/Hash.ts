@@ -7,7 +7,7 @@
  * @example
  * ```ts
  * import { Hex } from "@d4ario0/stdx";
- * import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+ * import { NodeCrypto } from "@d4ario0/stdx/node";
  *
  * const hex = NodeCrypto.Hash.digest("SHA-256", "abc").map(Hex.encode);
  * ```

@@ -1,6 +1,6 @@
 /**
  * The d4ario0 standard library. Every module is available here and from its subpath.
- * Folder subpaths (`@d4ario0/stdx/Async`, `/Data`, `/Encoding`, `/Crypto`, `/Http`, `/Logging`, `/Math`, `/Net`, `/Stream`) group
+ * Folder subpaths (`@d4ario0/stdx/async`, `/data`, `/encoding`, `/crypto`, `/http`, `/logging`, `/math`, `/net`, `/stream`) group
  * related modules; they never expose anything missing from this root.
  *
  * @packageDocumentation
@@ -17,8 +17,13 @@ export * as Crypto from "./Crypto/index.ts";
 export * from "./Http/index.ts";
 export * from "./Net/index.ts";
 export * from "./Stream/index.ts";
-/** Create structured log records, filter by severity or category and route formatted output to sinks. */
+/**
+ * Same as `Logging`.
+ * @deprecated Use `Logging`.
+ */
 export * as Log from "./Logging/index.ts";
+/** Create structured log records, filter by severity or category and route formatted output to sinks. */
+export * as Logging from "./Logging/index.ts";
 /** Log messages, configure the default logger or create independent loggers. */
 export * as Logger from "./Logging/Logger.ts";
 
@@ -42,7 +47,7 @@ export * as Console from "./Console.ts";
 export * as Equals from "./Equals.ts";
 /** Immutable directed or undirected graphs with traversal and shortest paths. */
 export * as Graph from "./Graph.ts";
-/** The file system port, helpers over any adapter and an in-memory adapter. Runtime adapters live in `@d4ario0/stdx/Runtime/*`. */
+/** The file system port, helpers over any adapter and an in-memory adapter. Runtime adapters live in `@d4ario0/stdx/node` and `/browser`. */
 export * as FileSystem from "./FileSystem.ts";
 /** Hash values within a process or define custom hashes for domain objects. */
 export * as Hash from "./Hash.ts";

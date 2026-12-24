@@ -1,5 +1,5 @@
 import { test } from "vite-plus/test";
-import { Clock } from "@d4ario0/stdx/Async";
+import { Clock } from "@d4ario0/stdx/async";
 import { DateTime, Temporal } from "@d4ario0/stdx";
 import * as v from "valibot";
 import assert from "node:assert/strict";
@@ -27,7 +27,7 @@ import {
   parseKey,
   serializeKey,
   type KeySpec,
-} from "@d4ario0/stdx/Unstable";
+} from "@d4ario0/stdx/unstable";
 
 const memory = () => KeyValueStore.make("Memory", MemoryAdapter());
 const manualAt = (ms: number) => Clock.manual(Temporal.Instant.fromEpochMilliseconds(ms));

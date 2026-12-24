@@ -1,11 +1,11 @@
-import { assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertError, unwrapError } from "@d4ario0/stdx/testing";
 import { test, describe } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Result, Iter, AsyncIter, TextStream, Panic, isPanic } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Stream";
-import * as sync from "@d4ario0/stdx/Stream/Iter";
-import * as asyncIter from "@d4ario0/stdx/Stream/AsyncIter";
-import * as text from "@d4ario0/stdx/Stream/TextStream";
+import * as direct from "@d4ario0/stdx/stream";
+import * as sync from "@d4ario0/stdx/iter";
+import * as asyncIter from "@d4ario0/stdx/async-iter";
+import * as text from "@d4ario0/stdx/text-stream";
 
 test("stream helpers share implementations across public exports", () => {
   assert.equal(Iter.collectResult, sync.collectResult);

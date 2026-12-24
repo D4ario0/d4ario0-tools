@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import { Password } from "@d4ario0/stdx/Crypto";
+ * import { Password } from "@d4ario0/stdx/crypto";
  *
  * const record = await Password.hash("example passphrase");
  * if (record.ok) {

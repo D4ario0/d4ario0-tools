@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vite-plus/test";
 import { Console as root, Result, isPanic } from "@d4ario0/stdx";
-import * as Console from "@d4ario0/stdx/Console";
+import * as Console from "@d4ario0/stdx/console";
 
 test("console scopes preserve receivers, nesting, results and cleanup on defects", async () => {
   const calls: string[] = [];

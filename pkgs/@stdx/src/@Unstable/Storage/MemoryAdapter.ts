@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/Unstable";
+ * import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/unstable";
  *
  * const store = KeyValueStore.make("Sessions", MemoryAdapter());
  * await store.set("a", "1", 10);

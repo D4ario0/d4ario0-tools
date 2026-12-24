@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { TimeoutError, HttpStatus, isHttpError, type HttpError } from "@d4ario0/stdx";
-import * as Errors from "@d4ario0/stdx/Http/HttpError";
-import { JsonError } from "@d4ario0/stdx/Encoding/Json";
+import * as Errors from "@d4ario0/stdx/http-error";
+import { JsonError } from "@d4ario0/stdx/json";
 
 test("shared HTTP errors preserve constructors, status tags and unread responses", () => {
   assert.equal(Errors.JsonError, JsonError);

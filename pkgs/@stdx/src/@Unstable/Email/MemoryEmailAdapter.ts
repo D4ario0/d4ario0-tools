@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { EmailClient, EmailUnavailableError, MemoryEmailAdapter } from "@d4ario0/stdx/Unstable";
+ * import { EmailClient, EmailUnavailableError, MemoryEmailAdapter } from "@d4ario0/stdx/unstable";
  *
  * const outbox = MemoryEmailAdapter({
  *   fail: (_message, attempt) => (attempt === 0 ? new EmailUnavailableError({ message: "down" }) : undefined),

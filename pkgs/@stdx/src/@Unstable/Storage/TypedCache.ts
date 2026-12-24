@@ -6,7 +6,7 @@
  * @example
  * ```ts
  * import { Temporal } from "@d4ario0/stdx";
- * import { KeyValueStore, MemoryAdapter, TupleKeyring, TypedCache, type KeySpec } from "@d4ario0/stdx/Unstable";
+ * import { KeyValueStore, MemoryAdapter, TupleKeyring, TypedCache, type KeySpec } from "@d4ario0/stdx/unstable";
  *
  * type Specs = KeySpec<["user", "seen", userId: string], Temporal.Instant>;
  * const cache = new TypedCache<Specs>({

@@ -9,7 +9,7 @@
  *
  * @example
  * ```ts
- * import { EmailAddress } from "@d4ario0/stdx/Unstable";
+ * import { EmailAddress } from "@d4ario0/stdx/unstable";
  *
  * const ada = EmailAddress.parse("Ada Lovelace <ada@Example.COM>"); // Ok({ email: "ada@example.com", name: "Ada Lovelace" })
  * ada.map(EmailAddress.format); // Ok("Ada Lovelace <ada@example.com>")

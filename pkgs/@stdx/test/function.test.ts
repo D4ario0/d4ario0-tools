@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Arr, Num, flow, pipe, isPanic } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Function";
+import * as direct from "@d4ario0/stdx/function";
 
 test("pipe passes each result directly to the next step", () => {
   assert.equal(pipe, direct.pipe);

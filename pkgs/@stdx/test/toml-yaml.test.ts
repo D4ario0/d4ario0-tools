@@ -1,4 +1,4 @@
-import { assertError, unwrap, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertError, unwrap, unwrapError } from "@d4ario0/stdx/testing";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Toml } from "@d4ario0/stdx";
@@ -37,7 +37,7 @@ test("toml errors carry position", () => {
   assertError(Toml.parse("n = 9007199254740993"));
 });
 
-import * as Yaml from "@d4ario0/stdx/Encoding/Yaml";
+import * as Yaml from "@d4ario0/stdx/yaml";
 
 test("yaml", () => {
   assert.deepEqual(Yaml.parse("a: 1\nb: [x, y]").getOrThrow(), { a: 1, b: ["x", "y"] });
@@ -72,8 +72,8 @@ test("Yaml.decode validates parsed YAML with any Standard Schema", async () => {
   assert.equal(unwrapError(second)._tag, "SchemaError");
 });
 
-import * as JsonDecode from "@d4ario0/stdx/Encoding/Json";
-import * as TomlDecode from "@d4ario0/stdx/Encoding/Toml";
+import * as JsonDecode from "@d4ario0/stdx/json";
+import * as TomlDecode from "@d4ario0/stdx/toml";
 
 test("Json.decode and Toml.decode validate with any Standard Schema", async () => {
   const Z = zYaml.object({ port: zYaml.number() });

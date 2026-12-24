@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { Thunk } from "@d4ario0/stdx";
-import * as Direct from "@d4ario0/stdx/Thunk";
+import * as Direct from "@d4ario0/stdx/thunk";
 
 it("initializes lazily and shares values per instance, even with the same id", () => {
   const init = vi.fn(() => ({ count: 0 }));

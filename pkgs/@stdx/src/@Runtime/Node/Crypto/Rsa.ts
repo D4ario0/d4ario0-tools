@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+ * import { NodeCrypto } from "@d4ario0/stdx/node";
  *
  * function signPayload(pkcs8Der: Uint8Array, payload: string) {
  *   return NodeCrypto.Rsa.importPrivateKey(pkcs8Der).flatMap(key => NodeCrypto.Rsa.sign("SHA-256", key, payload));

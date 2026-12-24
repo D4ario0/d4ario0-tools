@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, it } from "vite-plus/test";
 import { compatibilityDate } from "./support/compat.ts";
-import { Clock } from "@d4ario0/stdx/Async";
+import { Clock } from "@d4ario0/stdx/async";
 import assert from "node:assert/strict";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import type { KVNamespace } from "@cloudflare/workers-types";
 import { isPanic } from "@d4ario0/stdx";
-import { KeyValueStore, MemoryAdapter, NotPresentError, type KeyValueStoreArgs } from "@d4ario0/stdx/Unstable";
-import { KeyValueAdapterLocalStorage } from "@d4ario0/stdx/Unstable/Runtime/Browser";
-import { KeyValueAdapterWorkersKV } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+import { KeyValueStore, MemoryAdapter, NotPresentError, type KeyValueStoreArgs } from "@d4ario0/stdx/unstable";
+import { KeyValueAdapterLocalStorage } from "@d4ario0/stdx/unstable/browser";
+import { KeyValueAdapterWorkersKV } from "@d4ario0/stdx/unstable/cloudflare";
 import { MemoryStorage } from "./support/web-storage.ts";
 
 type Setup = () => Promise<{ args: KeyValueStoreArgs; dispose?: () => Promise<void> }>;

@@ -9,7 +9,7 @@
  *
  * @example
  * ```ts
- * import { Geolocation, Permissions } from "@d4ario0/stdx/Runtime/Browser";
+ * import { Geolocation, Permissions } from "@d4ario0/stdx/browser";
  *
  * const geo = Permissions.watch("geolocation"); // Svelte: {#if $geo?.ok && $geo.value === "prompt"}
  * const stop = geo.subscribe(r => {

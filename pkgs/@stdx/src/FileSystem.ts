@@ -3,7 +3,7 @@
  * {@link FileSystemError}, helpers that work over any adapter, and an in-memory adapter.
  *
  * Paths are `/`-separated strings. Adapters decide how relative paths resolve: the Node adapter
- * (`@d4ario0/stdx/Runtime/Node`) uses the working directory, {@link memory} uses its root.
+ * (`@d4ario0/stdx/node`) uses the working directory, {@link memory} uses its root.
  * Text is UTF-8. Every operation resolves to a `Result`; expected I/O failures are
  * `FileSystemError` values with a portable `reason` and the host's raw `code`.
  *
@@ -20,7 +20,7 @@
  * await fs.appendFile("/logs/app.log", "ready\n"); // Err: NotFound, /logs does not exist
  *
  * // Pick the backend from config: "memory://", "file:///var/app" or "./data".
- * // import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+ * // import { NodeFileSystem } from "@d4ario0/stdx/node";
  * const open = (dataDir: string) => FileSystem.open(dataDir, {
  *   Memory: () => FileSystem.memory(),
  *   // File: ({ path }) => NodeFileSystem.at(path),

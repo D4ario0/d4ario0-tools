@@ -10,7 +10,7 @@
  * @example
  * ```ts
  * import { DateTime, Temporal } from "@d4ario0/stdx";
- * import { schemaCodec } from "@d4ario0/stdx/Unstable";
+ * import { schemaCodec } from "@d4ario0/stdx/unstable";
  * import * as v from "valibot";
  *
  * const Seen = v.object({ at: v.pipe(v.string(), v.transform(iso => DateTime.parseInstant(iso).getOrThrow())) });

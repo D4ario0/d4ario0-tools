@@ -13,7 +13,7 @@
  * @example
  * ```ts
  * import { Result } from "@d4ario0/stdx";
- * import { Aead } from "@d4ario0/stdx/Crypto";
+ * import { Aead } from "@d4ario0/stdx/crypto";
  *
  * const result = await Result.gen(async function* () {
  *   const key = yield* Aead.generateKey();

@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { Fetch } from "@d4ario0/stdx/Http";
+ * import { Fetch } from "@d4ario0/stdx/http";
  *
  * const controller = new AbortController();
  * const res = await Fetch("https://api.example.com/users/{id}", {

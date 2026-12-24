@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { Result } from "@d4ario0/stdx/Result";
+import { Result } from "@d4ario0/stdx/result";
 import { AddressResolver, Dns, Host, Ip, IpInterface } from "@d4ario0/stdx";
 
 test("domain names normalize and reject bad labels", () => {

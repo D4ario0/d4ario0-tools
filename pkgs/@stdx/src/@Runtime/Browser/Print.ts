@@ -8,7 +8,7 @@
  *
  * @example
  * ```ts
- * import { Print } from "@d4ario0/stdx/Runtime/Browser";
+ * import { Print } from "@d4ario0/stdx/browser";
  *
  * function printOnClick(button: HTMLButtonElement, invoice: Element) {
  *   button.onclick = () => Print.printElement(invoice);

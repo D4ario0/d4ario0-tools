@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { inflateSync } from "node:zlib";
 import type { AsyncResult, Result } from "@d4ario0/stdx";
 import { Png } from "@d4ario0/stdx";
-import * as PngPath from "@d4ario0/stdx/Encoding/Png";
+import * as PngPath from "@d4ario0/stdx/png";
 
 interface Decoded {
   width: number;

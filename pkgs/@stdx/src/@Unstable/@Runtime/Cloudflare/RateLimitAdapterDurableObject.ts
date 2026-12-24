@@ -17,9 +17,9 @@
  *
  * @example
  * ```ts
- * import { RateLimiter } from "@d4ario0/stdx/Unstable";
- * import { RateLimitAdapterDurableObject } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
- * export { RateLimitDurableObject } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+ * import { RateLimiter } from "@d4ario0/stdx/unstable";
+ * import { RateLimitAdapterDurableObject } from "@d4ario0/stdx/unstable/cloudflare";
+ * export { RateLimitDurableObject } from "@d4ario0/stdx/unstable/cloudflare";
  *
  * export default {
  *   async fetch(request: Request, env: { RATE_LIMITS: DurableObjectNamespace }) {

@@ -10,7 +10,7 @@
  * @example
  * ```ts
  * import { Result } from "@d4ario0/stdx";
- * import { KeyFormat, Signature } from "@d4ario0/stdx/Crypto";
+ * import { KeyFormat, Signature } from "@d4ario0/stdx/crypto";
  *
  * const result = await Result.gen(async function* () {
  *   const keys = yield* Signature.generateKey();

@@ -1,8 +1,8 @@
 // Worker entry that imports the Node adapters, as a Worker with nodejs_compat may. Bundled by bundle-worker.ts.
-import { Log, Logger } from "@d4ario0/stdx";
-import { NodeLogContext } from "@d4ario0/stdx/Runtime/Node";
+import { Logging, Logger } from "@d4ario0/stdx";
+import { NodeLogContext } from "@d4ario0/stdx/node";
 
-const sink = Log.Sink.memory();
+const sink = Logging.Sink.memory();
 const log = Logger.make({ sink, context: NodeLogContext.current });
 
 export default {

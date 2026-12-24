@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { runInNewContext } from "node:vm";
 import { isError, Panic, TaggedError } from "@d4ario0/stdx";
-import * as TaggedErrors from "@d4ario0/stdx/Data/TaggedErrors";
+import * as TaggedErrors from "@d4ario0/stdx/tagged-errors";
 
 class Boom extends TaggedError("Boom")<{ message: string }> {}
 

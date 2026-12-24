@@ -6,7 +6,7 @@
  * @example
  * ```ts
  * import { Base64 } from "@d4ario0/stdx";
- * import { SecureRandom } from "@d4ario0/stdx/Crypto";
+ * import { SecureRandom } from "@d4ario0/stdx/crypto";
  * const token = SecureRandom.randomBytes(32).map(Base64.encodeUrl).getOrThrow();
  * ```
  * @module

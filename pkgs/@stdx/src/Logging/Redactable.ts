@@ -11,7 +11,7 @@
  *
  * @example
  * ```ts
- * import { Log, Redactable } from "@d4ario0/stdx";
+ * import { Logging, Redactable } from "@d4ario0/stdx";
  *
  * class User implements Redactable.Redactable {
  *   id = "u1";
@@ -22,8 +22,8 @@
  *   }
  * }
  *
- * const record = Log.LogRecord.make({ message: "signed in", logLevel: "info", fields: { user: new User() } });
- * Log.Formatter.json(record);
+ * const record = Logging.LogRecord.make({ message: "signed in", logLevel: "info", fields: { user: new User() } });
+ * Logging.Formatter.json(record);
  * // {"timestamp":"2026-…","level":"INFO","message":"signed in","user":{"id":"u1"}}
  * ```
  * @module

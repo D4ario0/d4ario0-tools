@@ -11,8 +11,8 @@
  *
  * @example
  * ```ts
- * import { RateLimiter } from "@d4ario0/stdx/Unstable";
- * import { RateLimitAdapterWorkers } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+ * import { RateLimiter } from "@d4ario0/stdx/unstable";
+ * import { RateLimitAdapterWorkers } from "@d4ario0/stdx/unstable/cloudflare";
  *
  * // wrangler.jsonc: "ratelimits": [{ "name": "SEARCH", "namespace_id": "1001", "simple": { "limit": 100, "period": 60 } }]
  * export default {

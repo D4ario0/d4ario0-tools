@@ -1,8 +1,8 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { HttpClient, MediaType, isHttpError } from "@d4ario0/stdx";
-import * as Mime from "@d4ario0/stdx/Http/MediaType";
+import * as Mime from "@d4ario0/stdx/media-type";
 import * as z from "zod";
 
 test("Content-Type parsing preserves quoted parameters and normalizes names", () => {

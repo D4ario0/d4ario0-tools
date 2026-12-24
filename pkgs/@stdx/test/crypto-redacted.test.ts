@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Redacted } from "@d4ario0/stdx";
-import * as Web from "@d4ario0/stdx/Crypto";
+import * as Web from "@d4ario0/stdx/crypto";
 
 const salt = new Uint8Array(16).fill(7);
 

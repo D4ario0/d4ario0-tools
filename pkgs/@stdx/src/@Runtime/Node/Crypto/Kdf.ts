@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+ * import { NodeCrypto } from "@d4ario0/stdx/node";
  *
  * const { Kdf } = NodeCrypto;
  * const key = Kdf.scrypt("correct horse", { salt: "per-user salt", length: 32 }).getOrThrow();

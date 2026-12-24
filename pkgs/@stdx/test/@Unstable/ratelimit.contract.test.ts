@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, it } from "vite-plus/test";
 import { compatibilityDate } from "./support/compat.ts";
-import { Clock } from "@d4ario0/stdx/Async";
+import { Clock } from "@d4ario0/stdx/async";
 import assert from "node:assert/strict";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import type { DurableObjectNamespace, DurableObjectState, RateLimit } from "@cloudflare/workers-types";
-import { MemoryRateLimitAdapter, RateLimiter, type RateLimiterArgs } from "@d4ario0/stdx/Unstable";
-import { RateLimitAdapterDurableObject, RateLimitAdapterWorkers, RateLimitDurableObject } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+import { MemoryRateLimitAdapter, RateLimiter, type RateLimiterArgs } from "@d4ario0/stdx/unstable";
+import { RateLimitAdapterDurableObject, RateLimitAdapterWorkers, RateLimitDurableObject } from "@d4ario0/stdx/unstable/cloudflare";
 import { bundleWorker } from "./support/bundle-worker.ts";
 
 type Setup = () => Promise<{ args: RateLimiterArgs; dispose?: () => Promise<void> }>;

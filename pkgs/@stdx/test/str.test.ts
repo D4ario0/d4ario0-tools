@@ -1,8 +1,8 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Panic, Str } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Str";
+import * as direct from "@d4ario0/stdx/str";
 
 test("package exports and plain composition", () => {
   assert.equal(direct.trim, Str.trim);

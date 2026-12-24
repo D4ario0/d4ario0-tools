@@ -8,7 +8,7 @@
  *
  * @example
  * ```ts
- * import { cacheAside, defineKey, KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/Unstable";
+ * import { cacheAside, defineKey, KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/unstable";
  *
  * const store = KeyValueStore.make("Profiles", MemoryAdapter());
  * const profile = defineKey<[id: string], { name: string }>({ namespace: "user", name: "profile", ttlSeconds: 60 });

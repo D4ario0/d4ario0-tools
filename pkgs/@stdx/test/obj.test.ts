@@ -1,8 +1,8 @@
-import { unwrapError } from "@d4ario0/stdx/Testing";
+import { unwrapError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Obj, isPanic } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Obj";
+import * as direct from "@d4ario0/stdx/obj";
 
 test("object predicates distinguish records, instances and null", () => {
   assert.equal(direct.get, Obj.get);

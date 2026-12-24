@@ -1,9 +1,9 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Cookies } from "@d4ario0/stdx";
 import * as http from "@d4ario0/stdx";
-import * as cookies from "@d4ario0/stdx/Http/Cookies";
+import * as cookies from "@d4ario0/stdx/cookies";
 
 const { CookieJar } = Cookies;
 

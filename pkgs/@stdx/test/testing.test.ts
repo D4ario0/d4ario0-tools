@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, it } from "vite-plus/test";
-import { AsyncResult, Result } from "@d4ario0/stdx/Result";
-import { assertError, assertOk, unwrap, unwrapError } from "@d4ario0/stdx/Testing";
+import { AsyncResult, Result } from "@d4ario0/stdx/result";
+import { assertError, assertOk, unwrap, unwrapError } from "@d4ario0/stdx/testing";
 
 const lookup = (found: boolean): Result<{ id: number }, "missing"> =>
   found ? Result.ok({ id: 1 }) : Result.error("missing");

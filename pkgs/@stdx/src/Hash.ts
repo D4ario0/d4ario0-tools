@@ -23,7 +23,7 @@ import { keys, structural } from "./_internal/fields.ts";
  *
  * @category protocols
  */
-export const symbol: unique symbol = /* @__PURE__ */ Symbol.for("@d4ario0/stdx/Hash");
+export const symbol: unique symbol = /* @__PURE__ */ Symbol.for("@d4ario0/stdx/hash");
 
 /**
  * Implement alongside value equality. Equal instances must produce equal hashes.

@@ -14,8 +14,8 @@
  * ```ts
  * import type { SendEmail } from "@cloudflare/workers-types";
  * import { Schedule } from "@d4ario0/stdx";
- * import { EmailClient, isTransientEmailError } from "@d4ario0/stdx/Unstable";
- * import { EmailAdapterWorkers } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+ * import { EmailClient, isTransientEmailError } from "@d4ario0/stdx/unstable";
+ * import { EmailAdapterWorkers } from "@d4ario0/stdx/unstable/cloudflare";
  *
  * declare const env: { EMAIL: SendEmail };
  *

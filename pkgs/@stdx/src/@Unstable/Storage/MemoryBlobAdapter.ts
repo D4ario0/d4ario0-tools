@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/Unstable";
+ * import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/unstable";
  *
  * const blobs = BlobStorage.make("Files", MemoryBlobAdapter());
  * await blobs.put("a.txt", new Uint8Array([1]), { contentType: "text/plain" });

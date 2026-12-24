@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, it } from "vite-plus/test";
 import { DateTime, Temporal, type Result } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/DateTime";
-import { Temporal as api } from "@d4ario0/stdx/Temporal";
+import * as direct from "@d4ario0/stdx/date-time";
+import { Temporal as api } from "@d4ario0/stdx/temporal";
 
 it("returns standard Temporal values from both entry points", () => {
   expect(api).toBe(Temporal);

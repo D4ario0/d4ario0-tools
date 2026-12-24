@@ -1,4 +1,4 @@
-import { assertOk, assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertOk, assertError, unwrapError } from "@d4ario0/stdx/testing";
 import { test, describe } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

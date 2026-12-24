@@ -2,9 +2,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vite-plus/test";
-import { FileSystem, Log, Logger, Url, Utf8 } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/FileSystem";
-import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+import { FileSystem, Logging, Logger, Url, Utf8 } from "@d4ario0/stdx";
+import * as direct from "@d4ario0/stdx/file-system";
+import { NodeFileSystem } from "@d4ario0/stdx/node";
 
 const scratch = await mkdtemp(join(tmpdir(), "std-fs-"));
 afterAll(() => rm(scratch, { recursive: true, force: true }));
@@ -92,9 +92,9 @@ describe.each(adapters)("%s adapter", (_, fs, base) => {
     expect(result.errorOrNull()).toBeInstanceOf(Utf8.DecodeError);
   });
 
-  test("Log.Sink.file appends JSON Lines in batches", async () => {
+  test("Logging.Sink.file appends JSON Lines in batches", async () => {
     await fs.makeDirectory(p("logs"));
-    const sink = Log.Sink.file(fs, p("logs", "app.jsonl"), { window: 0 }).getOrThrow();
+    const sink = Logging.Sink.file(fs, p("logs", "app.jsonl"), { window: 0 }).getOrThrow();
     const logger = Logger.make({ sink });
     logger.info("one");
     logger.warn("two");
@@ -103,8 +103,8 @@ describe.each(adapters)("%s adapter", (_, fs, base) => {
     expect(lines.map(line => JSON.parse(line).message)).toEqual(["one", "two"]);
   });
 
-  test("Log.Sink.file reports append failures on close", async () => {
-    const sink = Log.Sink.file(fs, p("no-such-dir", "app.log"), { formatter: r => String(r.message) }).getOrThrow();
+  test("Logging.Sink.file reports append failures on close", async () => {
+    const sink = Logging.Sink.file(fs, p("no-such-dir", "app.log"), { formatter: r => String(r.message) }).getOrThrow();
     Logger.make({ sink }).info("lost");
     const closed = await sink.close();
     expect(closed.errorOrNull()?.reason).toBe("NotFound");

@@ -1,8 +1,8 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import { test, describe, vi } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Bytes, Utf8 } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Bytes";
+import * as direct from "@d4ario0/stdx/bytes";
 
 const u = (...n: number[]) => new Uint8Array(n);
 

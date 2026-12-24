@@ -1,6 +1,6 @@
 // Worker entry for miniflare tests. Bundled with esbuild, since workerd runs JavaScript only.
-import { FileSystem, Log, Logger, Redactable, Redacted, Temporal, Utf8 } from "@d4ario0/stdx";
-export { RateLimitDurableObject, SemaphoreDurableObject } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+import { FileSystem, Logging, Logger, Redactable, Redacted, Temporal, Utf8 } from "@d4ario0/stdx";
+export { RateLimitDurableObject, SemaphoreDurableObject } from "@d4ario0/stdx/unstable/cloudflare";
 
 class Account implements Redactable.Redactable {
   id = "u1";
@@ -14,7 +14,7 @@ async function logging() {
   const originals = { info: console.info, warn: console.warn, error: console.error, debug: console.debug };
   for (const method of ["info", "warn", "error", "debug"] as const) console[method] = (line: unknown) => { lines.push(String(line)); };
   try {
-    const sink = Log.Sink.memory();
+    const sink = Logging.Sink.memory();
     const log = Logger.make({ level: "debug", sink, redact: ["password", /token$/i] });
     log.debug("Saved {rows} rows", { rows: 4, password: "p1", nested: { accessToken: "t1" }, account: new Account() });
 
@@ -28,7 +28,7 @@ async function logging() {
     Logger.reset();
 
     const fs = FileSystem.memory();
-    const file = Log.Sink.file(fs, "/app.jsonl", { window: 0 }).getOrThrow();
+    const file = Logging.Sink.file(fs, "/app.jsonl", { window: 0 }).getOrThrow();
     Logger.make({ sink: file }).info("ready", { key: Redacted.make("sk-1", { label: "api" }) });
     const closed = await file.close();
     const written = Utf8.decode((await fs.readFile("/app.jsonl")).getOrThrow()).getOrThrow();
@@ -54,7 +54,7 @@ function consoleOutput() {
   const error = new Error("disk full");
   Logger.configure({ format: "json" });
   Logger.warn("as json", { ms: 3 });
-  Logger.configure({ sink: Log.Sink.console({ formatter: Log.Formatter.structured }) });
+  Logger.configure({ sink: Logging.Sink.console({ formatter: Logging.Formatter.structured }) });
   Logger.warn("as object", { ms: 3, error });
   Logger.error("failed", { error });
   Logger.reset();
