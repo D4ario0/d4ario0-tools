@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import { Popover, PopoverContent, PopoverTrigger } from 'fumadocs-ui/components/ui/popover';
-import { packages } from '../../../shared/packages';
+import { packages, repository } from '../../../shared/packages';
 import { appName, withBase } from './shared';
 
 // Same mark as public/favicon.svg: an operation (gray) branching into its Result, Ok (blue) or Err (red).
@@ -68,6 +68,7 @@ function PackagePicker({ className }: ComponentProps<'a'>) {
 
 export function baseOptions(): BaseLayoutProps {
   return {
+    githubUrl: repository,
     nav: {
       title: PackagePicker,
       url: withBase('/docs'),

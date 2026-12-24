@@ -3,7 +3,10 @@
 // .github/workflows/docs.yml), so the picker links between sites. Add a package here when it is
 // first released; barcode is still an experiment.
 //
-// Data only, no imports: both apps import this file from outside their own folder.
+// Data only, no imports: every app imports this file from outside its own folder.
+
+/** The repository of every package, behind the GitHub icon of every site. */
+export const repository = "https://github.com/D4ario0/d4ario0-tools";
 
 export interface DocsPackage {
   /** npm name, also the docs app's `appName`. */
