@@ -9,7 +9,7 @@
     "vendor:noble": "node scripts/vendor-noble.mjs",
     "changeset": "changeset",
     "build": "pnpm --filter \"./pkgs/*\" run build",
-    "check:packages": "node scripts/check-packages.mjs pkgs/@stdx pkgs/@pki",
+    "check:packages": "node scripts/check-packages.mjs pkgs/@stdx pkgs/@pki pkgs/@barcode",
     "release": "pnpm run build && pnpm run check:packages && changeset publish"
   },
   "devDependencies": {

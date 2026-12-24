@@ -1,9 +1,24 @@
 {
   "name": "@d4ario0/barcode",
-  "version": "0.1.0",
+  "version": "0.0.0",
+  "description": "QR codes and barcodes: write, draw, read from images and scan with a camera. No UI, no third-party dependencies.",
+  "keywords": [
+    "qr",
+    "qrcode",
+    "qr-code",
+    "barcode",
+    "ean-13",
+    "ean-8",
+    "upc-a",
+    "code-128",
+    "scanner",
+    "camera",
+    "barcode-scanner",
+    "webassembly"
+  ],
   "license": "Apache-2.0",
   "author": "D4ario0",
-  "homepage": "https://github.com/D4ario0/d4ario0-tools/tree/main/pkgs/@barcode#readme",
+  "homepage": "https://d4ario0.github.io/d4ario0-barcode/",
   "bugs": {
     "url": "https://github.com/D4ario0/d4ario0-tools/issues"
   },
@@ -31,13 +46,29 @@
     "./base45": "./src/Base45.ts",
     "./lazy": "./src/Lazy.ts",
     "./browser": "./src/@Runtime/Browser/index.ts",
-    "./qr.wasm": "./src/_internal/wasm/qr-reader/module.wasm",
-    "./code-128.wasm": "./src/_internal/wasm/code128-reader/module.wasm",
-    "./ean-13.wasm": "./src/_internal/wasm/ean-reader/module.wasm",
-    "./ean-8.wasm": "./src/_internal/wasm/ean-reader/module.wasm",
-    "./upc-a.wasm": "./src/_internal/wasm/ean-reader/module.wasm"
+    "./qr.wasm": {
+      "types": "./src/_internal/wasm/module.d.ts",
+      "default": "./src/_internal/wasm/qr-reader/module.wasm"
+    },
+    "./code-128.wasm": {
+      "types": "./src/_internal/wasm/module.d.ts",
+      "default": "./src/_internal/wasm/code128-reader/module.wasm"
+    },
+    "./ean-13.wasm": {
+      "types": "./src/_internal/wasm/module.d.ts",
+      "default": "./src/_internal/wasm/ean-reader/module.wasm"
+    },
+    "./ean-8.wasm": {
+      "types": "./src/_internal/wasm/module.d.ts",
+      "default": "./src/_internal/wasm/ean-reader/module.wasm"
+    },
+    "./upc-a.wasm": {
+      "types": "./src/_internal/wasm/module.d.ts",
+      "default": "./src/_internal/wasm/ean-reader/module.wasm"
+    }
   },
   "scripts": {
+    "build": "vp pack",
     "test": "vp test run",
     "typecheck": "tsc -p .",
     "check:runtime": "sh ../../scripts/check-runtime.sh"
@@ -95,15 +126,29 @@
         "types": "./dist/@Runtime/Browser/index.d.ts",
         "default": "./dist/@Runtime/Browser/index.js"
       },
-      "./qr.wasm": "./dist/_internal/wasm/qr-reader/module.wasm",
-      "./code-128.wasm": "./dist/_internal/wasm/code128-reader/module.wasm",
-      "./ean-13.wasm": "./dist/_internal/wasm/ean-reader/module.wasm",
-      "./ean-8.wasm": "./dist/_internal/wasm/ean-reader/module.wasm",
-      "./upc-a.wasm": "./dist/_internal/wasm/ean-reader/module.wasm"
+      "./qr.wasm": {
+        "types": "./dist/_internal/wasm/module.d.ts",
+        "default": "./dist/_internal/wasm/qr-reader/module.wasm"
+      },
+      "./code-128.wasm": {
+        "types": "./dist/_internal/wasm/module.d.ts",
+        "default": "./dist/_internal/wasm/code128-reader/module.wasm"
+      },
+      "./ean-13.wasm": {
+        "types": "./dist/_internal/wasm/module.d.ts",
+        "default": "./dist/_internal/wasm/ean-reader/module.wasm"
+      },
+      "./ean-8.wasm": {
+        "types": "./dist/_internal/wasm/module.d.ts",
+        "default": "./dist/_internal/wasm/ean-reader/module.wasm"
+      },
+      "./upc-a.wasm": {
+        "types": "./dist/_internal/wasm/module.d.ts",
+        "default": "./dist/_internal/wasm/ean-reader/module.wasm"
+      }
     }
   },
   "engines": {
     "node": ">=22"
-  },
-  "private": true
+  }
 }

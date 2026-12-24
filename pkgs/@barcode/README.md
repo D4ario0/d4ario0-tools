@@ -2,6 +2,12 @@
 
 QR codes and barcodes, one entrypoint per format: write them, draw them as SVG, PNG or terminal text, read them from pixels, and scan them with a camera in the browser. Depends on `@d4ario0/stdx` only.
 
+```sh
+pnpm add @d4ario0/barcode @d4ario0/stdx
+```
+
+Guides, a live camera demo and the API reference: [d4ario0.github.io/d4ario0-barcode](https://d4ario0.github.io/d4ario0-barcode/).
+
 | Import | Writer | Reader | Format |
 |---|---|---|---|
 | `/qr` | `Qr` | `qrReader` | QR code |

@@ -4,7 +4,7 @@
 src/_internal/qr (QR encoder) and src/_internal/wasm/qr-reader (QR reader, compiled from
 pkgs/_wasm-helpers/qr in the repository): ported from paulmillr/qr at commit
 0ba1015452f42f9640c70c9fc171940b07902f6b (dual MIT OR Apache-2.0; used under MIT, see
-src/_internal/qr/LICENSE). Copyright (c) 2023 Paul Miller. Contains code inspired by ZXing
+_internal/qr/LICENSE, under src/ or dist/). Copyright (c) 2023 Paul Miller. Contains code inspired by ZXing
 (Apache-2.0), Copyright (c) 2019 ZXing authors. https://github.com/paulmillr/qr
 
 The QR reader also contains the cube root of FreeBSD's s_cbrt.c: Copyright (C) 1993 by Sun

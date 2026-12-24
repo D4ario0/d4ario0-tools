@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import { Popover, PopoverContent, PopoverTrigger } from 'fumadocs-ui/components/ui/popover';
-import { type DocsPackage, packages, repository } from '../../../shared/packages';
+import { packages, repository } from '../../../shared/packages';
 import { appName, withBase } from './shared';
 
 // Same mark as public/favicon.svg: an operation (gray) branching into its Result, Ok (blue) or Err (red).
@@ -24,12 +24,6 @@ function Icon({ d, className }: { d: string; className?: string }) {
   );
 }
 
-// The picker lists released packages (apps/shared/packages.ts). Until this one is, only its own site
-// shows it.
-const listed: readonly DocsPackage[] = packages.some((pkg) => pkg.name === appName)
-  ? packages
-  : [...packages, { name: appName, description: 'QR codes and barcodes: write, draw, read, scan', site: withBase('/') }];
-
 const upDown = 'M7 15l5 5 5-5M7 9l5-5 5 5';
 const check = 'M20 6L9 17l-5-5';
 
@@ -50,7 +44,7 @@ function PackagePicker({ className }: ComponentProps<'a'>) {
         <Icon d={upDown} className="size-3.5 shrink-0 text-fd-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent align="start" className="flex w-72 flex-col gap-1 p-1">
-        {listed.map((pkg) => {
+        {packages.map((pkg) => {
           const current = pkg.name === appName;
           return (
             <a

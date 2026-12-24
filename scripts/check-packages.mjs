@@ -1,7 +1,8 @@
 // Checks the packages as npm users get them: packs each one (dist/ must be built), installs the
 // tarballs into a scratch project outside the workspace, and imports every export under plain
-// Node. Wildcard exports ("./*") are expanded from the files in the tarball.
-// Usage: node scripts/check-packages.mjs pkgs/@stdx pkgs/@pki
+// Node. Wildcard exports ("./*") are expanded from the files in the tarball. WebAssembly exports are
+// compiled instead of imported.
+// Usage: node scripts/check-packages.mjs pkgs/@stdx pkgs/@pki pkgs/@barcode
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,6 +39,14 @@ try {
         if (!existsSync(join(root, target.types))) {
           console.error(`${name}: export "${key}" types file ${target.types} is missing`);
           failures++;
+        }
+        if (target.default.endsWith(".wasm")) {
+          const file = join(root, target.default);
+          if (!existsSync(file) || !WebAssembly.validate(readFileSync(file))) {
+            console.error(`${name}: export "${key}" is not a WebAssembly module: ${target.default}`);
+            failures++;
+          }
+          continue;
         }
         specifiers.push(name + key.slice(1));
         continue;

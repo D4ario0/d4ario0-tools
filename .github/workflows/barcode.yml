@@ -1,0 +1,119 @@
+name: barcode
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - pkgs/@barcode/**
+      # barcode builds on stdx through the workspace, so a stdx change can break it.
+      - pkgs/@stdx/src/**
+      - pkgs/_internal/**
+      - pkgs/_wasm-helpers/**
+      - scripts/build-wasm.mjs
+      - scripts/check-runtime.sh
+      - scripts/check-packages.mjs
+      - scripts/fetch-qr-vectors.mjs
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/actions/setup/**
+      - .github/workflows/barcode.yml
+  pull_request:
+    paths:
+      - pkgs/@barcode/**
+      - pkgs/@stdx/src/**
+      - pkgs/_internal/**
+      - pkgs/_wasm-helpers/**
+      - scripts/build-wasm.mjs
+      - scripts/check-runtime.sh
+      - scripts/check-packages.mjs
+      - scripts/fetch-qr-vectors.mjs
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/actions/setup/**
+      - .github/workflows/barcode.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: barcode-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck and runtime imports
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @d4ario0/barcode run typecheck
+      - run: pnpm --filter @d4ario0/barcode exec tsc -p tsconfig.test.json
+      - run: pnpm --filter @d4ario0/barcode run check:runtime
+
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24", "26"]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
+      # The QR photos and encodings (210 MB) run once; the tests that need them skip elsewhere.
+      - if: matrix.node == '26'
+        uses: actions/cache@v6.1.0
+        with:
+          path: pkgs/@barcode/test/vectors
+          key: qr-vectors-${{ hashFiles('scripts/fetch-qr-vectors.mjs') }}
+      - if: matrix.node == '26'
+        run: pnpm vectors:qr
+      - run: pnpm --filter @d4ario0/barcode test
+
+  wasm:
+    name: Vendored WebAssembly matches its source
+    runs-on: ubuntu-latest
+    env:
+      # Must match the toolchain line in pkgs/@barcode/src/_internal/wasm/*/VERSION;
+      # build-wasm.mjs --check compares it along with the module bytes.
+      BINARYEN: version_133
+      BINARYEN_SHA256: 2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+
+      - name: Rust toolchain from pkgs/_wasm-helpers/rust-toolchain.toml
+        working-directory: pkgs/_wasm-helpers
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal --target wasm32-unknown-unknown
+          rustc --version
+
+      - name: binaryen (wasm-opt)
+        run: |
+          archive="binaryen-$BINARYEN-x86_64-linux.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/$archive"
+          echo "$BINARYEN_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/binaryen-$BINARYEN/bin" >> "$GITHUB_PATH"
+
+      - run: pnpm wasm:build qr pkgs/@barcode --check
+      - run: pnpm wasm:build ean pkgs/@barcode --check
+      - run: pnpm wasm:build code128 pkgs/@barcode --check
+
+  package:
+    name: Published package works under Node 22
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          node-version: "22" # the engines.node floor
+      - run: pnpm --filter @d4ario0/stdx run build
+      - run: pnpm --filter @d4ario0/barcode run build
+      # Packs, installs the tarballs outside the workspace and imports every export.
+      - run: node scripts/check-packages.mjs pkgs/@stdx pkgs/@barcode
