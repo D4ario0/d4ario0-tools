@@ -23,6 +23,9 @@ that includes them.
 
 ## Barcode readers
 
+A bundler cannot remove unused parts of a WebAssembly file, so there is one crate per format (EAN and
+UPC share one) and a page downloads only what it reads. Do not merge them.
+
 Each reader is a whole algorithm instead of one step, so it may be over 4 KB. It loads
 asynchronously, has no TypeScript fallback, and fails to load with a typed error where the runtime
 does not compile WebAssembly. `binary = true` under `[package.metadata.vendor]` in `Cargo.toml` also

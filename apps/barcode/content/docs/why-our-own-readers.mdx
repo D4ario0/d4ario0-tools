@@ -1,0 +1,51 @@
+---
+title: Why Our Own Readers
+description: What you gain and what you give up compared with a WebAssembly build of ZXing.
+---
+
+The usual way to read barcodes in a browser is ZXing, a large C++ library, compiled to WebAssembly. It is good, and it reads far more formats than this package. We wrote small readers in Rust instead, for one reason: you should download only the format you scan.
+
+## A bundler cannot shake WebAssembly
+
+Tree shaking works on JavaScript imports. A `.wasm` file is a single block to a bundler, so it ships whole or not at all. If one module reads twenty formats, a page that scans QR codes downloads the other nineteen as well.
+
+So we split where a bundler can see it: each format has its own import, and each reader its own module.
+
+```ts twoslash
+import { qrReader } from "@d4ario0/barcode/qr"; // the QR module
+import { ean13Reader } from "@d4ario0/barcode/ean-13"; // the EAN module, shared with EAN-8 and UPC-A
+```
+
+Import one and the other is not in your bundle. Import only `Qr` to draw codes and there is no WebAssembly at all. With [`/lazy`](/docs/bundle-size-and-runtimes#lazy-readers), a browser that can read the format itself downloads no reader either.
+
+The crates have no dependencies and import nothing from JavaScript. A small loader, shared by all of them, copies the pixels in and the text out. The module is part of the JavaScript, so there is no `.wasm` file to host.
+
+## In numbers
+
+Compared with `zxing-wasm` 3.1.9, its reader-only build, on one desktop with Node 26:
+
+| | `zxing-wasm/reader` | `qrReader` | `ean13Reader` |
+| --- | --- | --- | --- |
+| Download, JavaScript and WebAssembly, gzip | 428 KB | 22 KB | 8 KB |
+| WebAssembly alone, uncompressed | 959 KB | 24 KB | 5 KB |
+| 1280x720 frame with a QR code | 3.5 ms | 1.3 ms | |
+| 536 difficult QR photos: codes read | 396 | 326 | |
+
+Both ran with their most thorough settings on the photos. For the frame, each ran with its defaults. The photo counts are codes that passed error correction; the texts ZXing returned were not checked one by one.
+
+## What you give up
+
+- **Hard photos.** ZXing read 70 more of the difficult photos, which are blurred, bent, damaged or full of glare. With a camera the next frame is another chance. For single uploads of poor quality, ZXing is the better choice.
+- **Formats.** We read QR, Code 128, EAN-13, EAN-8 and UPC-A. ZXing also reads Data Matrix, PDF417, Aztec, ITF, Code 39 and more.
+- **Sideways barcodes.** Ours read a barcode upside down or tilted, but not turned by 90 degrees.
+- **Years of use.** ZXing has been tested by many more people on many more devices.
+
+## Why Rust and not TypeScript
+
+Not for size. The QR reader was TypeScript first, and that version was 4 KB smaller after gzip. The Rust one gives the same result on every test photo, takes about two thirds of the time per frame, and keeps the pixel work out of the TypeScript code.
+
+## Which one to use
+
+Use this package for a camera scanner in a web app, for one or a few of these formats, where the page should stay light. Use [`zxing-wasm`](https://github.com/Sec-ant/zxing-wasm) if you need another format or have to read poor photos on the first try.
+
+Both fit together: `Reader` takes any [detector](/docs/camera-scanning#the-parts), so you can wrap ZXing in one and keep the camera handling.

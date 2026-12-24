@@ -247,6 +247,12 @@ Measured with esbuild 0.28.2, minified, platform neutral, `@d4ario0/stdx` bundle
 
 Most of a linear reader is `@d4ario0/stdx`, which an app shares between imports; its WebAssembly module is 5.1 KB. The QR module is 24.4 KB. `node test/support/bundle-sizes.ts` prints this table, and `test/bundle.test.ts` fails if a writer ships a reader or a reader ships more than its own module. Import renderers from `/renderer`: through the root's `Renderer` namespace esbuild keeps every member. Rollup and Rolldown are not measured.
 
+## Why not ZXing
+
+A bundler cannot remove unused parts of a WebAssembly file, so a build of ZXing ships every format it reads. Here each format is its own import with its own small module: `qrReader` is 22 KB gzipped and `ean13Reader` 8 KB, against 428 KB for `zxing-wasm/reader` 3.1.9.
+
+ZXing reads more formats and more poor photos: 396 of our 536 difficult QR photos, against 326. Use it for those. [The comparison](https://d4ario0.github.io/d4ario0-barcode/docs/why-our-own-readers) has the rest.
+
 ## Where the code comes from
 
 The linear writers and readers are ours, written from ISO/IEC 15417 (Code 128) and 15420 (EAN/UPC). All readers are Rust crates in `pkgs/_wasm-helpers`; `pnpm wasm:build <crate> pkgs/@barcode` (`ean`, `code128` or `qr`) at the repository root rebuilds a module, and `--check` verifies it. The QR encoder and reader are ported from [paulmillr/qr](https://github.com/paulmillr/qr) (commit in `NOTICE`): see `src/_internal/qr/README.md` for the layout, what differs from upstream, and how it is tested.
