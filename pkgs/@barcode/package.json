@@ -1,6 +1,6 @@
 {
   "name": "@d4ario0/barcode",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "QR codes and barcodes: write, draw, read from images and scan with a camera. No UI, no third-party dependencies.",
   "keywords": [
     "qr",
