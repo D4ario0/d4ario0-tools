@@ -13,7 +13,7 @@
  * ```
  * @module
  */
-import * as Clock from "./Async/Clock.ts";
+import type * as Clock from "./Async/Clock.ts";
 import * as Num from "./Num.ts";
 import { guard, guardAsync } from "./_internal/guard.ts";
 import { AsyncResult, Result } from "./Result.ts";
@@ -71,7 +71,8 @@ export class Cache<K, V, E = never> {
   private constructor(options: Options) {
     this.capacity = options.capacity;
     this.ttl = options.ttl;
-    const clock = options.clock ?? Clock.system;
+    // Not `Clock.system`: that would put the Temporal polyfill in every bundle with a cache.
+    const clock = options.clock ?? (() => performance.now());
     this.#clock = typeof clock === "function" ? clock : () => clock.monotonic();
   }
 
