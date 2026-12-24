@@ -8,7 +8,7 @@
  * import { Cron } from "@d4ario0/stdx";
  *
  * const daily = Cron.parse("0 9 * * *");
- * if (daily.ok) Cron.format(daily.value); // "0 9 * * *"
+ * if (daily.ok) daily.value.format(); // "0 9 * * *"
  * ```
  * @module
  */
@@ -50,8 +50,18 @@ export class CronParseError extends /* @__PURE__ */ TaggedError("Cron.ParseError
 
 const names = ["seconds", "minutes", "hours", "days", "months", "weekdays"] as const;
 type Fields = Partial<Record<(typeof names)[number], Iterable<number>>>;
+type List = readonly number[];
+type ConstructorArgs = [zone: string, overlap: DstOverlapPolicy, and: boolean, seconds: List, minutes: List, hours: List, days: List, months: List, weekdays: List];
 
-class Calendar {
+const construct = /* @__PURE__ */ Symbol("Cron.construct");
+
+/**
+ * A validated schedule with calendar fields and time zone rules. Create one with `Cron.parse` or
+ * `Cron.make`. The methods and the module functions do the same.
+ *
+ * @category types
+ */
+export class Cron {
   readonly timeZone: string;
   readonly onDstOverlap: DstOverlapPolicy;
   readonly and: boolean;
@@ -61,7 +71,7 @@ class Calendar {
   readonly days: readonly number[];
   readonly months: readonly number[];
   readonly weekdays: readonly number[];
-  constructor(
+  private constructor(
     timeZone: string,
     onDstOverlap: DstOverlapPolicy,
     and: boolean,
@@ -83,6 +93,44 @@ class Calendar {
     this.weekdays = weekdays;
     Object.freeze(this);
   }
+  /** @hidden */
+  static [construct](...args: ConstructorArgs): Cron {
+    return new Cron(...args);
+  }
+
+  /** Parse five or six cron fields. See {@link parse}. */
+  static parse(input: string, options?: Options): Result<Cron, CronParseError> {
+    return parse(input, options);
+  }
+  /** Build a schedule from lists of field values. See {@link make}. */
+  static make(values: Fields & Options): Result<Cron, CronParseError> {
+    return make(values);
+  }
+
+  /** Serialize the fields only. Preserve time zone and matching options separately. */
+  format(options?: { includeSeconds?: boolean }): string {
+    return format(this, options);
+  }
+  /** Compare calendar fields, time zones and matching options. */
+  equals(other: Cron): boolean {
+    return equals(this, other);
+  }
+  /** Match at one-second resolution. */
+  match(at: Temporal.Instant): boolean {
+    return match(this, at);
+  }
+  /** First occurrence strictly after the instant, which defaults to now. See {@link next}. */
+  next(at?: Temporal.Instant): Result<Temporal.Instant, CronSearchError> {
+    return next(this, at);
+  }
+  /** Last occurrence strictly before the instant, which defaults to now. See {@link prev}. */
+  prev(at?: Temporal.Instant): Result<Temporal.Instant, CronSearchError> {
+    return prev(this, at);
+  }
+  /** Iterate upcoming occurrences, stopping after the first search failure. See {@link sequence}. */
+  sequence(at?: Temporal.Instant): IterableIterator<Result<Temporal.Instant, CronSearchError>> {
+    return sequence(this, at);
+  }
 
   [Equal.symbol](other: unknown) {
     return isCron(other) && equals(this, other);
@@ -93,18 +141,14 @@ class Calendar {
   }
 }
 
+const create = /* @__PURE__ */ (() => Cron[construct])();
+
 /**
- * A validated schedule with calendar fields and time zone rules.
- *
- * @category types
- */
-export type Cron = Calendar;
-/**
- * Check whether a value is a calendar created by this module.
+ * Check whether a value is a schedule.
  *
  * @category inspection
  */
-export const isCron = (value: unknown): value is Cron => value instanceof Calendar;
+export const isCron = (value: unknown): value is Cron => value instanceof Cron;
 /**
  * Check whether a value is a schedule validation error.
  *
@@ -151,7 +195,7 @@ export const parse: (input: string, options?: Options) => Result<Cron, CronParse
     )
   )
     return yield* invalid("No matching calendar date");
-  return new Calendar(zone, overlap, and, seconds, minutes, hours, days, months, weekdays);
+  return create(zone, overlap, and, seconds, minutes, hours, days, months, weekdays);
 });
 
 /**
@@ -346,7 +390,7 @@ const occurrence = /* @__PURE__ */ Result.fn(function* occurrence(
  *
  * @category search
  */
-export const next = (c: Cron, at = Clock.now()) => occurrence(c, at, 1);
+export const next = (c: Cron, at = Clock.now()): Result<Temporal.Instant, CronSearchError> => occurrence(c, at, 1);
 /**
  * Last occurrence strictly before the supplied instant.
  *
@@ -354,7 +398,7 @@ export const next = (c: Cron, at = Clock.now()) => occurrence(c, at, 1);
  *
  * @category search
  */
-export const prev = (c: Cron, at = Clock.now()) => occurrence(c, at, -1);
+export const prev = (c: Cron, at = Clock.now()): Result<Temporal.Instant, CronSearchError> => occurrence(c, at, -1);
 
 /**
  * Stop after yielding the first search failure.

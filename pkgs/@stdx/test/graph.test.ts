@@ -1,15 +1,15 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import * as G from "@d4ario0/stdx/Graph";
+import * as G from "@d4ario0/stdx/graph";
 
-test("fromIterable keeps vertices in first-seen order without adding edges", () => {
-  const graph = G.fromIterable(["b", "a", "b"].values());
+test("from keeps vertices in first-seen order without adding edges", () => {
+  const graph = G.from(["b", "a", "b"].values());
   assert.deepEqual([...graph], ["b", "a"]);
   assert.deepEqual([...graph.neighbors("b")], []);
   assert.equal(graph.directed, true);
-  assert.equal(G.fromIterable([], false).directed, false);
-  assert.equal(G.from, G.fromIterable);
+  assert.equal(G.from([], false).directed, false);
+  assert.equal(G.fromIterable, G.from);
 });
 
 test("weighted directed graphs traverse and find shortest paths", () => {

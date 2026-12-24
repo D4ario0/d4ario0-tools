@@ -1,8 +1,8 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import * as Schedule from "@d4ario0/stdx/Async/Schedule";
-import * as Cache from "@d4ario0/stdx/Cache";
+import * as Schedule from "@d4ario0/stdx/schedule";
+import * as Cache from "@d4ario0/stdx/cache";
 import { AsyncResult, Clock, Result, isPanic } from "@d4ario0/stdx";
 
 test("retry observes bounded exponential backoff and preserves final errors", async () => {

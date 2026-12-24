@@ -1,7 +1,8 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import { expect, test } from "vite-plus/test";
-import { Cron, Equals, Hash, Temporal } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Async/Cron";
+import { Equals, Hash, Temporal } from "@d4ario0/stdx";
+import * as Cron from "@d4ario0/stdx/cron";
+import * as direct from "@d4ario0/stdx/cron";
 
 const instant = (s: string) => Temporal.Instant.from(s);
 const from = instant("2024-01-01T00:00:00Z");

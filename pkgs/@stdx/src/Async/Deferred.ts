@@ -7,9 +7,9 @@
  * ```ts
  * import { Deferred } from "@d4ario0/stdx";
  *
- * const ready = Deferred.make<string>();
- * Deferred.succeed(ready, "ready");
- * const result = await Deferred.await(ready); // Ok("ready")
+ * const ready = new Deferred<string>();
+ * ready.succeed("ready");
+ * const result = await ready.await(); // Ok("ready")
  * ```
  * @module
  */
@@ -18,31 +18,67 @@ import { AsyncResult, Result } from "../Result.ts";
 const brand = /* @__PURE__ */ Symbol("Deferred");
 
 /**
- * A one-shot result that can be completed exactly once.
+ * A one-shot result that can be completed exactly once. The methods and the module functions do the same.
+ *
+ * @example
+ * ```ts
+ * import { Deferred } from "@d4ario0/stdx/deferred";
+ *
+ * const ready = new Deferred<string>();
+ * ready.succeed("ready");
+ * const result = await ready.await(); // Ok("ready")
+ * ```
  *
  * @category types
  */
-export interface Deferred<A, E = never> {
-  readonly [brand]: (value: A, error: E) => [A, E];
-}
-
-class State<A, E> implements Deferred<A, E> {
+export class Deferred<A, E = never> {
   declare readonly [brand]: (value: A, error: E) => [A, E];
-  result?: Result<A, E>;
-  resolve!: (result: Result<A, E>) => void;
-  readonly completion = new AsyncResult<A, E>(resolve => {
-    this.resolve = resolve;
+  #result?: Result<A, E>;
+  #resolve!: (result: Result<A, E>) => void;
+  readonly #completion = new AsyncResult<A, E>(resolve => {
+    this.#resolve = resolve;
   });
-}
 
-const state = <A, E>(v: Deferred<A, E>) => v as State<A, E>;
+  /** Check whether completion has occurred. */
+  isDone(): boolean {
+    return this.#result !== undefined;
+  }
+
+  /** Complete with a result, returning false if already completed. */
+  complete(result: Result<A, E>): boolean {
+    if (this.#result !== undefined) return false;
+    this.#result = result;
+    this.#resolve(result);
+    return true;
+  }
+
+  /** Complete successfully, returning false if already completed. */
+  succeed(value: A): boolean {
+    return this.complete(Result.ok(value) as Result<A, E>);
+  }
+
+  /** Complete with an error, returning false if already completed. */
+  fail(error: E): boolean {
+    return this.complete(Result.error(error) as Result<A, E>);
+  }
+
+  /** Return the completed result, or undefined if still pending. */
+  poll(): Result<A, E> | undefined {
+    return this.#result;
+  }
+
+  /** Wait for the shared result, or receive it immediately if already completed. */
+  await(): AsyncResult<A, E> {
+    return this.#completion;
+  }
+}
 
 /**
  * Create an incomplete deferred value.
  *
  * @category construction
  */
-export const make = <A, E = never>(): Deferred<A, E> => new State<A, E>();
+export const make = <A, E = never>(): Deferred<A, E> => new Deferred<A, E>();
 
 /**
  * Test whether a value is a deferred.
@@ -52,7 +88,7 @@ export const make = <A, E = never>(): Deferred<A, E> => new State<A, E>();
 export function isDeferred<A, E>(v: Deferred<A, E>): v is Deferred<A, E>;
 export function isDeferred(v: unknown): v is Deferred<unknown, unknown>;
 export function isDeferred(v: unknown): boolean {
-  return v instanceof State;
+  return v instanceof Deferred;
 }
 
 /**
@@ -61,11 +97,7 @@ export function isDeferred(v: unknown): boolean {
  * @category updates
  */
 export function complete<A, E>(v: Deferred<A, E>, result: NoInfer<Result<A, E>>): boolean {
-  const s = state(v);
-  if (s.result !== undefined) return false;
-  s.result = result;
-  s.resolve(result);
-  return true;
+  return v.complete(result);
 }
 
 /**
@@ -74,7 +106,7 @@ export function complete<A, E>(v: Deferred<A, E>, result: NoInfer<Result<A, E>>)
  * @category updates
  */
 export const succeed = <A, E>(v: Deferred<A, E>, value: NoInfer<A>) =>
-  complete(v, Result.ok(value) as Result<A, E>);
+  v.succeed(value);
 
 /**
  * Complete with an error, returning false if already completed.
@@ -82,22 +114,22 @@ export const succeed = <A, E>(v: Deferred<A, E>, value: NoInfer<A>) =>
  * @category updates
  */
 export const fail = <A, E>(v: Deferred<A, E>, error: NoInfer<E>) =>
-  complete(v, Result.error(error) as Result<A, E>);
+  v.fail(error);
 
 /**
  * Return the completed result, or undefined if still pending.
  *
  * @category inspection
  */
-export const poll = <A, E>(v: Deferred<A, E>): Result<A, E> | undefined => state(v).result;
+export const poll = <A, E>(v: Deferred<A, E>): Result<A, E> | undefined => v.poll();
 
 /**
  * Check whether completion has occurred.
  *
  * @category inspection
  */
-export const isDone = <A, E>(v: Deferred<A, E>) => state(v).result !== undefined;
-const awaitResult = <A, E>(v: Deferred<A, E>): AsyncResult<A, E> => state(v).completion;
+export const isDone = <A, E>(v: Deferred<A, E>) => v.isDone();
+const awaitResult = <A, E>(v: Deferred<A, E>): AsyncResult<A, E> => v.await();
 
 /**
  * Wait for the shared result, or receive it immediately if already completed.

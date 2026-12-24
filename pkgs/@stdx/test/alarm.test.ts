@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { Alarm, AsyncResult, Clock, Cron, Result, Temporal } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Async/Alarm";
+import { Alarm, AsyncResult, Clock, Result, Temporal } from "@d4ario0/stdx";
+import * as Cron from "@d4ario0/stdx/cron";
+import * as direct from "@d4ario0/stdx/alarm";
 
 afterEach(() => {
   vi.useRealTimers();

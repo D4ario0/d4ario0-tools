@@ -1,9 +1,9 @@
-import { assertOk, assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertOk, assertError, unwrapError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { Queue } from "@d4ario0/stdx";
-import { Result } from "@d4ario0/stdx/Result";
-import * as direct from "@d4ario0/stdx/Async/Queue";
+import * as Queue from "@d4ario0/stdx/queue";
+import { Result } from "@d4ario0/stdx/result";
+import * as direct from "@d4ario0/stdx/queue";
 
 test("bounded queues resume producers in order and drain on end", async () => {
   const q = direct.bounded<number>(2).getOrThrow();

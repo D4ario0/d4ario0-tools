@@ -80,43 +80,80 @@ export class DeliveryError extends /* @__PURE__ */ TaggedError("Alarm.DeliveryEr
 }> {}
 
 /**
- * An in-process alarm with a record of the latest delivery failure.
+ * Settings for an in-process alarm.
  *
- * @category types
+ * @category configuration
  */
-export interface LocalAlarm extends Alarm {
-  /** Most recent delivery failure, retained until another failure replaces it. */
-  lastError(): DeliveryError | undefined;
+export interface LocalOptions {
+  /** Defaults to `Clock.system`. */
+  readonly clock?: Clock.Clock;
+  /** Called with the cause of each delivery failure. */
+  readonly onError?: (cause: unknown) => void;
 }
 
 /**
- * Create an in-process alarm. The slot is cleared before delivery so the handler can reschedule.
+ * An in-process alarm with a record of the latest delivery failure. The slot is cleared before
+ * delivery so the handler can reschedule. Its members are bound, so they can be passed around on
+ * their own.
  *
- * @returns A local alarm. Wait or handler failures appear in `lastError()` as `DeliveryError`, not in the result of `set()`.
+ * @example
+ * ```ts
+ * import { LocalAlarm } from "@d4ario0/stdx/alarm";
  *
- * @category construction
+ * const alarm = new LocalAlarm(at => { console.log(at); });
+ * await alarm.get(); // Ok(undefined)
+ * ```
+ *
+ * @category types
  */
-export function make(
-  handler: (at: Instant) => void | Promise<void>,
-  options: { clock?: Clock.Clock; onError?: (cause: unknown) => void } = {},
-): LocalAlarm {
-  const clock = options.clock ?? Clock.system;
-  let failure: DeliveryError | undefined;
-  let pending: Instant | undefined;
-  let controller: AbortController | undefined;
+export class LocalAlarm implements Alarm {
+  readonly #handler: (at: Instant) => void | Promise<void>;
+  readonly #clock: Clock.Clock;
+  readonly #onError?: (cause: unknown) => void;
+  #failure?: DeliveryError;
+  #pending?: Instant;
+  #controller?: AbortController;
 
-  function cancel() {
-    controller?.abort();
-    controller = undefined;
-    pending = undefined;
+  constructor(handler: (at: Instant) => void | Promise<void>, options: LocalOptions = {}) {
+    this.#handler = handler;
+    this.#clock = options.clock ?? Clock.system;
+    this.#onError = options.onError && (cause => options.onError?.(cause));
   }
 
-  function report(at: Instant, phase: "wait" | "handler", cause: unknown) {
-    failure = new DeliveryError({ at, phase, cause });
-    options.onError?.(cause);
+  /** Most recent delivery failure, retained until another failure replaces it. */
+  readonly lastError = (): DeliveryError | undefined => this.#failure;
+
+  /** Read the pending deadline, or `undefined` if none is set. */
+  readonly get = (): AsyncResult<Instant | undefined, never> => AsyncResult.ok(this.#pending);
+
+  /** Replace the pending deadline. Success confirms scheduling, not delivery. */
+  readonly set = (at: Instant): AsyncResult<void, never> => {
+    this.#cancel();
+    this.#pending = at;
+    this.#controller = new AbortController();
+    void this.#deliver(at, this.#controller.signal);
+    return AsyncResult.ok(undefined);
+  };
+
+  /** Cancel the pending deadline. */
+  readonly delete = (): AsyncResult<void, never> => {
+    this.#cancel();
+    return AsyncResult.ok(undefined);
+  };
+
+  #cancel() {
+    this.#controller?.abort();
+    this.#controller = undefined;
+    this.#pending = undefined;
   }
 
-  async function deliver(at: Instant, signal: AbortSignal) {
+  #report(at: Instant, phase: "wait" | "handler", cause: unknown) {
+    this.#failure = new DeliveryError({ at, phase, cause });
+    this.#onError?.(cause);
+  }
+
+  async #deliver(at: Instant, signal: AbortSignal) {
+    const clock = this.#clock;
     try {
       do {
         const ns = at.epochNanoseconds - clock.now().epochNanoseconds;
@@ -124,39 +161,34 @@ export function make(
         const wait = await clock.sleep(delay, signal);
         if (signal.aborted) return;
         if (!wait.ok) {
-          cancel();
-          report(at, "wait", wait.error);
+          this.#cancel();
+          this.#report(at, "wait", wait.error);
           return;
         }
       } while (Temporal.Instant.compare(clock.now(), at) < 0);
     } catch (cause) {
       // A cancelled wait can reject after a replacement has been armed.
       if (signal.aborted) return;
-      cancel();
-      report(at, "wait", cause);
+      this.#cancel();
+      this.#report(at, "wait", cause);
       return;
     }
-    cancel();
+    this.#cancel();
+    const handler = this.#handler;
     try {
       await handler(at);
     } catch (cause) {
-      report(at, "handler", cause);
+      this.#report(at, "handler", cause);
     }
   }
-
-  return {
-    lastError: () => failure,
-    get: () => AsyncResult.ok(pending),
-    set(at) {
-      cancel();
-      pending = at;
-      controller = new AbortController();
-      void deliver(at, controller.signal);
-      return AsyncResult.ok(undefined);
-    },
-    delete() {
-      cancel();
-      return AsyncResult.ok(undefined);
-    },
-  };
 }
+
+/**
+ * Create a {@link LocalAlarm}.
+ *
+ * @returns A local alarm. Wait or handler failures appear in `lastError()` as `DeliveryError`, not in the result of `set()`.
+ *
+ * @category construction
+ */
+export const make = (handler: (at: Instant) => void | Promise<void>, options?: LocalOptions): LocalAlarm =>
+  new LocalAlarm(handler, options);

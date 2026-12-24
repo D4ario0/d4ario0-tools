@@ -1,8 +1,8 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
-import * as Semaphore from "@d4ario0/stdx/Async/Semaphore";
-import { isPanic, Result, Semaphore as root } from "@d4ario0/stdx";
+import * as Semaphore from "@d4ario0/stdx/semaphore";
+import { isPanic, Result, Semaphore as Root } from "@d4ario0/stdx";
 test("semaphore grants weighted requests in FIFO order and releases only once", async () => {
   const s = Semaphore.make(3).getOrThrow();
   const first = (await Semaphore.acquire(s, 2)).getOrThrow();
@@ -56,9 +56,9 @@ test("withPermits releases after callback rejection and guards defects", async (
 });
 
 test("local grants reserve permits synchronously and reject invalid weights", async () => {
-  const s = root.make(2).getOrThrow();
+  const s = Root.make(2).getOrThrow();
   assert.ok(Semaphore.isSemaphore(s));
-  assertError(root.make(0));
+  assertError(Root.make(0));
   assertError(s.tryAcquire(1.5));
   const pending = s.acquire(2);
   assert.equal(s.available(), 0);
@@ -91,7 +91,7 @@ test("custom backends receive capacity, weight and signal and control release", 
       });
     },
   };
-  const s = root
+  const s = Root
     .make(3, {
       backend(capacity) {
         assert.equal(capacity, 3);
@@ -134,7 +134,7 @@ test("backend failures propagate from acquisition and release", async () => {
       return Result.error("offline");
     },
   };
-  const s = root.make(1, { backend: () => backend }).getOrThrow();
+  const s = Root.make(1, { backend: () => backend }).getOrThrow();
   let ran = false;
   const run = () =>
     s.withPermits(1, () => {
@@ -156,14 +156,14 @@ test("invalid requests leave local state and custom backend untouched", async ()
   const backend = () => {
     throw Error("invalid capacity reached backend");
   };
-  assert.ok(root.make(0, { backend }).errorOrNull() instanceof root.InvalidCapacity);
-  const local = root.make(2).getOrThrow();
-  assert.ok(local.tryAcquire(0).errorOrNull() instanceof root.InvalidWeight);
+  assert.ok(Root.make(0, { backend }).errorOrNull() instanceof Semaphore.InvalidCapacity);
+  const local = Root.make(2).getOrThrow();
+  assert.ok(local.tryAcquire(0).errorOrNull() instanceof Semaphore.InvalidWeight);
   assert.ok(
-    (await local.withPermits(3, () => assert.fail())).errorOrNull() instanceof root.InvalidWeight,
+    (await local.withPermits(3, () => assert.fail())).errorOrNull() instanceof Semaphore.InvalidWeight,
   );
   assert.equal(local.available(), 2);
-  const remote = root
+  const remote = Root
     .make(1, {
       backend: () => ({
         async available() {
@@ -178,6 +178,6 @@ test("invalid requests leave local state and custom backend untouched", async ()
       }),
     })
     .getOrThrow();
-  assert.ok((await remote.tryAcquire(2)).errorOrNull() instanceof root.InvalidWeight);
-  assert.ok((await remote.acquire(-1)).errorOrNull() instanceof root.InvalidWeight);
+  assert.ok((await remote.tryAcquire(2)).errorOrNull() instanceof Semaphore.InvalidWeight);
+  assert.ok((await remote.acquire(-1)).errorOrNull() instanceof Semaphore.InvalidWeight);
 });

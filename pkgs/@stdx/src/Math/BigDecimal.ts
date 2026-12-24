@@ -29,6 +29,37 @@ const MAX_EXPONENT = 100_000;
  * @category types
  */
 export class BigDecimal extends Data.Class<{ coefficient: bigint; scale: number }> {
+  /** The value `0`. */
+  static get zero(): BigDecimal {
+    return zero;
+  }
+  /** The value `1`. */
+  static get one(): BigDecimal {
+    return one;
+  }
+  /** Create `coefficient × 10^-scale`. See {@link make}. */
+  static make(coefficient: bigint, scale = 0): Result<BigDecimal, MathError> {
+    return make(coefficient, scale);
+  }
+  /** Parse decimal text exactly. See {@link parse}. */
+  static parse(text: string): Result<BigDecimal, MathError> {
+    return parse(text);
+  }
+  /** Convert an integer. A `bigint` always succeeds. See {@link fromInt}. */
+  static fromInt(value: bigint): BigDecimal;
+  static fromInt(value: number): Result<BigDecimal, MathError>;
+  static fromInt(value: bigint | number): BigDecimal | Result<BigDecimal, MathError> {
+    return typeof value === "bigint" ? fromInt(value) : fromInt(value);
+  }
+  /** Convert a finite number using its shortest spelling. See {@link fromNumber}. */
+  static fromNumber(value: number): Result<BigDecimal, MathError> {
+    return fromNumber(value);
+  }
+  /** Add values exactly. See {@link sum}. */
+  static sum(values: Iterable<BigDecimal>): BigDecimal {
+    return sum(values);
+  }
+
   /** Add without rounding. */
   add(other: BigDecimal): BigDecimal {
     const [a, b, scale] = align(this, other);

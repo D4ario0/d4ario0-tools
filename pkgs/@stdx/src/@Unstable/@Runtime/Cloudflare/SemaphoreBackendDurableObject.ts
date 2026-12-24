@@ -1,5 +1,5 @@
 /**
- * A `Semaphore.Backend` (from `@d4ario0/stdx/Async`) over a Durable Object namespace: weighted
+ * A `Semaphore.Backend` (from `@d4ario0/stdx/async`) over a Durable Object namespace: weighted
  * permits shared by every Worker and location, for limits like "at most 5 PDF renders at once".
  *
  * One object per semaphore `name` holds the leases and handles one call at a time, so grants
@@ -27,16 +27,16 @@
  * @example
  * ```ts
  * import { Temporal } from "@d4ario0/stdx";
- * import { Semaphore } from "@d4ario0/stdx/Async";
- * import { SemaphoreBackendDurableObject } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
- * export { SemaphoreDurableObject } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+ * import { Semaphore } from "@d4ario0/stdx/async";
+ * import { SemaphoreBackendDurableObject } from "@d4ario0/stdx/unstable/cloudflare";
+ * export { SemaphoreDurableObject } from "@d4ario0/stdx/unstable/cloudflare";
  *
  * export default {
  *   async fetch(request: Request, env: { SEMAPHORES: DurableObjectNamespace }) {
  *     const renders = Semaphore.make(5, {
  *       backend: SemaphoreBackendDurableObject(env.SEMAPHORES, { name: "pdf-render", ttl: Temporal.Duration.from({ seconds: 30 }) }),
  *     }).getOrThrow();
- *     const pdf = await Semaphore.withPermits(renders, 1, () => renderPdf(request), request.signal);
+ *     const pdf = await renders.withPermits(1, () => renderPdf(request), request.signal);
  *     return pdf.ok ? new Response(pdf.value) : new Response("busy", { status: 503 });
  *   },
  * };
@@ -44,7 +44,8 @@
  * @module
  */
 import type { DurableObjectNamespace, DurableObjectState } from "@cloudflare/workers-types";
-import { Clock, Schedule, Semaphore } from "../../../Async/index.ts";
+import { Clock, Schedule } from "../../../Async/index.ts";
+import * as Semaphore from "../../../Async/Semaphore.ts";
 import { SecureRandom } from "../../../Crypto/index.ts";
 import { Panic, TaggedError } from "../../../Data/TaggedErrors.ts";
 import { Json } from "../../../Encoding/index.ts";

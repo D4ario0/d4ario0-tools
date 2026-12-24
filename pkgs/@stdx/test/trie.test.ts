@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { isPanic, Result } from "@d4ario0/stdx";
-import * as Trie from "@d4ario0/stdx/Trie";
+import * as Trie from "@d4ario0/stdx/trie";
 
 test("persistent updates preserve shared prefixes and count distinct keys", () => {
-  const original = Trie.make(["apple", 1], ["app", 2], ["apply", 3], ["app", 4]);
+  const original = Trie.of(["apple", 1], ["app", 2], ["apply", 3], ["app", 4]);
   const changed = Trie.modify(original, "app", n => n + 1);
   const removed = Trie.removeMany(changed, ["app", "apple", "missing"]);
   assert.equal(Trie.size(original), 3);
@@ -21,7 +21,7 @@ test("persistent updates preserve shared prefixes and count distinct keys", () =
 });
 
 test("prefix queries distinguish an exact key, its descendants and its ancestors", () => {
-  const t = Trie.fromIterable(new Map([["bag", 3], ["bank", 1], ["ban", 0], ["banana", 2]]));
+  const t = Trie.from(new Map([["bag", 3], ["bank", 1], ["ban", 0], ["banana", 2]]));
   assert.deepEqual([...Trie.keysWithPrefix(t, "ban")], ["ban", "banana", "bank"]);
   assert.deepEqual([...Trie.valuesWithPrefix(t, "ban")], [0, 2, 1]);
   assert.deepEqual(Trie.toEntriesWithPrefix(t, "banana"), [["banana", 2]]);
@@ -45,7 +45,7 @@ test("empty keys and undefined values are distinguishable from absence", () => {
 });
 
 test("ordered transformations, narrowing, Result filtering and callback defects", () => {
-  const t = Trie.make(["c", 3], ["a", 1], ["b", "skip"]);
+  const t = Trie.of(["c", 3], ["a", 1], ["b", "skip"]);
   const numbers: Trie.Trie<number> = Trie.filter(t, value => typeof value === "number");
   assert.equal(Trie.reduce(numbers, "", (acc, value, key) => acc + key + value), "a1c3");
   const seen: string[] = [];

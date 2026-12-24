@@ -2,13 +2,13 @@
  * Build immutable weighted graphs for routes and dependencies. Traverse by hop count
  * with `bfs`, find the cheapest route with `shortestPath` or order tasks with `topologicalSort`.
  *
- * Graphs are directed by default. For two-way edges, pass `false` to {@link empty} or {@link fromIterable}.
+ * Graphs are directed by default. For two-way edges, pass `false` to {@link empty} or {@link from}.
  * Object vertices match by identity. Adding an edge creates missing vertices.
  * Inspect `GraphError.code` when an update, route or dependency ordering fails.
  *
  * @example
  * ```ts
- * import * as Graph from "@d4ario0/stdx/Graph";
+ * import * as Graph from "@d4ario0/stdx/graph";
  *
  * const routes = Graph.empty<string>(false)
  *   .addEdge("Port", "Park", 9)
@@ -31,10 +31,10 @@ import * as PriorityQueue from "./PriorityQueue.ts";
 
 const adjacency = /* @__PURE__ */ Symbol("Graph.adjacency");
 /**
- * An immutable graph. Create one with {@link make}, {@link fromIterable} or {@link empty}.
+ * An immutable graph. Create one with {@link of}, {@link from} or {@link empty}.
  *
- * Methods mirror the module functions of the same name, so `graph.addEdge("a", "b")` is
- * `Graph.addEdge(graph, "a", "b")`. Because {@link addEdge} returns a `Result`, chain several
+ * Methods mirror the functions of the same name in `@d4ario0/stdx/graph`, so
+ * `graph.addEdge("a", "b")` is `addEdge(graph, "a", "b")`. Because {@link addEdge} returns a `Result`, chain several
  * edges with `.flatMap`. Iterating a graph yields its vertices in insertion order.
  * @category types
  */
@@ -53,6 +53,25 @@ export class Graph<V> implements Iterable<V> {
   }
   static [adjacency]<V>(directed: boolean, map: ReadonlyMap<V, ReadonlyMap<V, number>>) {
     return new Graph(directed, map);
+  }
+  /** Create a directed graph with the given vertices and no edges. See {@link of}. */
+  static of<V = never>(...items: V[]): Graph<V> {
+    return of(...items);
+  }
+  /**
+   * Same as `Graph.of`.
+   * @deprecated Use `Graph.of`.
+   */
+  static make<V = never>(...items: V[]): Graph<V> {
+    return of(...items);
+  }
+  /** Create a graph with the vertices of an iterable and no edges. See {@link from}. */
+  static from<V>(items: Iterable<V>, directed = true): Graph<V> {
+    return from(items, directed);
+  }
+  /** Create a graph with no vertices. See {@link empty}. */
+  static empty<V = never>(directed = true): Graph<V> {
+    return empty(directed);
   }
   [Symbol.iterator]() {
     return vertices(this);
@@ -139,28 +158,29 @@ const create = /* @__PURE__ */ (() => Graph[adjacency])();
  *
  * @example
  * ```ts
- * const people = Graph.fromIterable(["ana", "bo", "cy"], false);
+ * const people = Graph.from(["ana", "bo", "cy"], false);
  * people.size;     // 3
  * people.directed; // false
  * ```
  * @category construction
  */
-export function fromIterable<V>(items: Iterable<V>, directed = true): Graph<V> {
+export function from<V>(items: Iterable<V>, directed = true): Graph<V> {
   const map = new Map<V, ReadonlyMap<V, number>>();
   for (const item of items) map.set(item, new Map());
   return create(directed, map);
 }
 /**
- * Alias for {@link fromIterable}.
+ * Same as {@link from}.
+ * @deprecated Use {@link from}.
  * @category construction
  */
-export const from = fromIterable;
+export const fromIterable = from;
 /**
  * Create a directed graph with the given vertices and no edges.
  *
  * @example
  * ```ts
- * const tasks = Graph.make("install", "build", "test")
+ * const tasks = Graph.of("install", "build", "test")
  *   .addEdge("install", "build")
  *   .flatMap(g => g.addEdge("build", "test"))
  *   .getOrThrow();
@@ -168,7 +188,7 @@ export const from = fromIterable;
  * ```
  * @category construction
  */
-export const make = <V = never>(...items: V[]) => fromIterable(items);
+export const of = <V = never>(...items: V[]) => from(items);
 /**
  * Create a graph with no vertices. It is directed unless you pass `false`. Give the vertex type,
  * since there are no vertices to infer it from.
@@ -203,7 +223,7 @@ export const vertices = <V>(graph: Graph<V>): IterableIterator<V> => graph[adjac
  *
  * @example
  * ```ts
- * const g = Graph.make("a").addEdge("a", "b", 2).flatMap(g => g.addEdge("a", "c", 5)).getOrThrow();
+ * const g = Graph.of("a").addEdge("a", "b", 2).flatMap(g => g.addEdge("a", "c", 5)).getOrThrow();
  * Array.from(g.neighbors("a")); // [["b", 2], ["c", 5]]
  * Array.from(g.neighbors("b")); // []: the graph is directed
  * ```
@@ -230,7 +250,7 @@ export function addVertex<V>(graph: Graph<V>, vertex: V): Graph<V> {
  * @returns The updated graph, or `GraphError` with code `InvalidWeight` for a negative or non-finite weight.
  * @example
  * ```ts
- * const g = Graph.make("a").addEdge("a", "b", 4).getOrThrow();
+ * const g = Graph.of("a").addEdge("a", "b", 4).getOrThrow();
  * Array.from(g.neighbors("a")); // [["b", 4]]
  * g.addEdge("a", "b", -1).ok; // false: InvalidWeight
  * ```
@@ -249,7 +269,7 @@ export function addEdge<V>(
   const map = new Map(graph[adjacency]);
   const connect = (a: V, b: V) => {
     const edges = map.get(a);
-    map.set(a, edges ? Maps.set(edges, b, weight) : Maps.make([b, weight]));
+    map.set(a, edges ? Maps.set(edges, b, weight) : Maps.of([b, weight]));
   };
   connect(from, to);
   if (!graph.directed) connect(to, from);
@@ -274,7 +294,7 @@ export function removeEdge<V>(graph: Graph<V>, from: V, to: V): Graph<V> {
  *
  * @example
  * ```ts
- * const g = Graph.make("a").addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).getOrThrow();
+ * const g = Graph.of("a").addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).getOrThrow();
  * const smaller = g.removeVertex("b");
  * Array.from(smaller.neighbors("a")); // [["c", 1]]
  * ```
@@ -296,7 +316,7 @@ export function removeVertex<V>(graph: Graph<V>, vertex: V): Graph<V> {
  *
  * @example
  * ```ts
- * const g = Graph.make("a")
+ * const g = Graph.of("a")
  *   .addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).flatMap(g => g.addEdge("b", "d"))
  *   .getOrThrow();
  * g.bfs("a"); // ["a", "b", "c", "d"]
@@ -324,7 +344,7 @@ export function bfs<V>(graph: Graph<V>, start: V): V[] {
  *
  * @example
  * ```ts
- * const g = Graph.make("a")
+ * const g = Graph.of("a")
  *   .addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).flatMap(g => g.addEdge("b", "d"))
  *   .getOrThrow();
  * g.dfs("a"); // ["a", "b", "d", "c"]
@@ -356,7 +376,7 @@ export function dfs<V>(graph: Graph<V>, start: V): V[] {
  *   endpoint, `Unreachable` for no route or `DistanceOverflow` for a non-finite distance.
  * @example
  * ```ts
- * const g = Graph.make("a")
+ * const g = Graph.of("a")
  *   .addEdge("a", "b", 1).flatMap(g => g.addEdge("b", "c", 1)).flatMap(g => g.addEdge("a", "c", 5))
  *   .getOrThrow();
  * g.shortestPath("a", "c").getOrThrow();    // { path: ["a", "b", "c"], distance: 2 }
@@ -418,7 +438,7 @@ export function shortestPath<V>(
  *   each other, or `"Undirected"` for an undirected graph.
  * @example
  * ```ts
- * const steps = Graph.make("migrate", "seed", "serve")
+ * const steps = Graph.of("migrate", "seed", "serve")
  *   .addEdge("migrate", "seed").flatMap(g => g.addEdge("seed", "serve"))
  *   .getOrThrow();
  * steps.topologicalSort().getOrThrow(); // ["migrate", "seed", "serve"]
@@ -451,3 +471,10 @@ export function topologicalSort<V>(graph: Graph<V>): Result<V[], GraphError> {
     ? Result.ok(result)
     : Result.error(new GraphError({ code: "Cycle", message: "Graph contains a cycle" }));
 }
+
+/**
+ * Same as {@link of}.
+ * @deprecated Use {@link of}.
+ * @category construction
+ */
+export const make = of;

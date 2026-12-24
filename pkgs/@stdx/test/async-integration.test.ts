@@ -1,11 +1,14 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
-import { AsyncResult, Cache, Deferred, Result, Schedule, Semaphore } from "@d4ario0/stdx";
-import * as directCache from "@d4ario0/stdx/Cache";
-import * as directDeferred from "@d4ario0/stdx/Async/Deferred";
-import * as directSchedule from "@d4ario0/stdx/Async/Schedule";
-import * as directSemaphore from "@d4ario0/stdx/Async/Semaphore";
+import { AsyncResult, Result, Schedule } from "@d4ario0/stdx";
+import * as Cache from "@d4ario0/stdx/cache";
+import * as Deferred from "@d4ario0/stdx/deferred";
+import * as Semaphore from "@d4ario0/stdx/semaphore";
+import * as directCache from "@d4ario0/stdx/cache";
+import * as directDeferred from "@d4ario0/stdx/deferred";
+import * as directSchedule from "@d4ario0/stdx/schedule";
+import * as directSemaphore from "@d4ario0/stdx/semaphore";
 
 test("concurrent callers share one retry sequence and release all permits", async () => {
   const cache = directCache

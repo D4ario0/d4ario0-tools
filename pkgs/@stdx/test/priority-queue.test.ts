@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { isPanic } from "@d4ario0/stdx";
-import * as Q from "@d4ario0/stdx/PriorityQueue";
+import * as Q from "@d4ario0/stdx/priority-queue";
 
 test("heap orders values stably and preserves previous queues", () => {
-  const q = Q.fromIterable(
+  const q = Q.from(
     [
       { n: 2, id: "a" },
       { n: 1, id: "b" },
@@ -27,7 +27,7 @@ test("heap orders values stably and preserves previous queues", () => {
   assert.equal(Q.pop(Q.empty<number>((a, b) => a - b)), undefined);
   assert.throws(
     () =>
-      Q.fromIterable([1, 2], () => {
+      Q.from([1, 2], () => {
         throw Error("bad");
       }),
     isPanic,

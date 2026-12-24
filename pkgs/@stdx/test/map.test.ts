@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Map as M } from "@d4ario0/stdx";
 import { Result, isPanic } from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Map";
+import * as direct from "@d4ario0/stdx/map";
 
 test("constructors preserve native key identity and insertion order", () => {
-  assert.equal(direct.make, M.make);
+  assert.equal(direct.of, M.of);
+  assert.equal(M.make, M.of);
   assert.ok(M.isEmpty(M.empty()));
   const key = {};
-  const v = M.make([key, 1], [NaN, 2], [key, 3]);
+  const v = M.of([key, 1], [NaN, 2], [key, 3]);
   assert.ok(v instanceof M.ImmutableMap);
   assert.ok(v.toMap() instanceof Map);
   assert.equal(M.size(v), 2);
@@ -16,7 +17,7 @@ test("constructors preserve native key identity and insertion order", () => {
   assert.equal(M.has(v, {}), false);
   assert.deepEqual([...M.keys(v)], [key, NaN]);
   assert.deepEqual([...M.values(v)], [3, 2]);
-  assert.deepEqual([...M.entries(M.fromIterable(v))], [...v]);
+  assert.deepEqual([...M.entries(M.from(v))], [...v]);
 });
 
 test("lookups and updates distinguish undefined from missing", () => {
@@ -59,12 +60,12 @@ test("record round trip handles symbols, numeric keys and __proto__ safely", () 
   assert.equal(copy[id], 1);
   assert.deepEqual(copy, record);
   assert.equal(Object.getPrototypeOf(copy), Object.prototype);
-  assert.deepEqual(M.toRecord(M.make([2, "two"])), { "2": "two" });
+  assert.deepEqual(M.toRecord(M.of([2, "two"])), { "2": "two" });
 });
 
 test("map operations preserve order and resolve collisions explicitly", () => {
-  const a = M.make(["a", 1], ["b", 2]);
-  const b = M.make(["b", 4], ["c", 3]);
+  const a = M.of(["a", 1], ["b", 2]);
+  const b = M.of(["b", 4], ["c", 3]);
   assert.deepEqual(
     [...M.union(a, b)],
     [
@@ -105,7 +106,7 @@ test("map operations preserve order and resolve collisions explicitly", () => {
 });
 
 test("map filters narrow values and skip typed failures", () => {
-  const a = M.make(["a", 1], ["b", "skip"], ["c", 2]);
+  const a = M.of(["a", 1], ["b", "skip"], ["c", 2]);
   const numbers: ReadonlyMap<string, number> = M.filter(a, (n) => typeof n === "number");
   assert.deepEqual(
     [...numbers],

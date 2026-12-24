@@ -1,8 +1,9 @@
-import { assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertError, unwrapError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { BigDecimal, Equals, Hash } from "@d4ario0/stdx";
-import { Rational } from "@d4ario0/stdx";
+import { Equals, Hash } from "@d4ario0/stdx";
+import * as BigDecimal from "@d4ario0/stdx/big-decimal";
+import * as Rational from "@d4ario0/stdx/rational";
 
 const r = (text: string) => Rational.parse(text).getOrThrow();
 

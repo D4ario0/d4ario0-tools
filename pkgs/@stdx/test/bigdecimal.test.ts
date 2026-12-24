@@ -1,7 +1,8 @@
-import { assertError, unwrapError } from "@d4ario0/stdx/Testing";
+import { assertError, unwrapError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { BigDecimal, Equals, Hash, MathError } from "@d4ario0/stdx";
+import { Equals, Hash, MathError } from "@d4ario0/stdx";
+import * as BigDecimal from "@d4ario0/stdx/big-decimal";
 
 const d = (text: string) => BigDecimal.parse(text).getOrThrow();
 

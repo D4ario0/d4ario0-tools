@@ -1,17 +1,10 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import {
-  Alarm,
-  Cache,
-  Clock,
-  Cron,
-  DateTime,
-  Deferred,
-  Result,
-  Schedule,
-  Temporal,
-} from "@d4ario0/stdx";
-import * as direct from "@d4ario0/stdx/Async/Clock";
+import { Alarm, Clock, DateTime, Result, Schedule, Temporal } from "@d4ario0/stdx";
+import * as Cache from "@d4ario0/stdx/cache";
+import * as Cron from "@d4ario0/stdx/cron";
+import * as Deferred from "@d4ario0/stdx/deferred";
+import * as direct from "@d4ario0/stdx/clock";
 
 afterEach(() => {
   vi.useRealTimers();

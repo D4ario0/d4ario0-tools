@@ -25,6 +25,29 @@ import { abs, divide, gcd, pow10, type Rounding } from "../BigInt.ts";
  * @category types
  */
 export class Rational extends Data.Class<{ numerator: bigint; denominator: bigint }> {
+  /** Create `numerator / denominator` in lowest terms. See {@link make}. */
+  static make(numerator: bigint, denominator = 1n): Result<Rational, MathError> {
+    return make(numerator, denominator);
+  }
+  /** Parse a fraction or a plain decimal. See {@link parse}. */
+  static parse(text: string): Result<Rational, MathError> {
+    return parse(text);
+  }
+  /** Convert an integer. A `bigint` always succeeds. See {@link fromInt}. */
+  static fromInt(value: bigint): Rational;
+  static fromInt(value: number): Result<Rational, MathError>;
+  static fromInt(value: bigint | number): Rational | Result<Rational, MathError> {
+    return typeof value === "bigint" ? fromInt(value) : fromInt(value);
+  }
+  /** Convert a decimal to an exact fraction. See {@link fromBigDecimal}. */
+  static fromBigDecimal(value: BigDecimal.BigDecimal): Rational {
+    return fromBigDecimal(value);
+  }
+  /** Add fractions exactly. See {@link sum}. */
+  static sum(values: Iterable<Rational>): Rational {
+    return sum(values);
+  }
+
   /** Add without rounding. */
   add(other: Rational): Rational {
     return build(

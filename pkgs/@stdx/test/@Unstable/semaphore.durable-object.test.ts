@@ -4,12 +4,13 @@ import assert from "node:assert/strict";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import type { DurableObjectNamespace, DurableObjectState } from "@cloudflare/workers-types";
 import { isPanic } from "@d4ario0/stdx";
-import { Clock, Semaphore } from "@d4ario0/stdx/Async";
+import { Clock } from "@d4ario0/stdx/async";
+import * as Semaphore from "@d4ario0/stdx/semaphore";
 import {
   SemaphoreBackendDurableObject,
   SemaphoreBackendError,
   SemaphoreDurableObject,
-} from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+} from "@d4ario0/stdx/unstable/cloudflare";
 import { bundleWorker } from "./support/bundle-worker.ts";
 
 let miniflare: Promise<Miniflare> | undefined;

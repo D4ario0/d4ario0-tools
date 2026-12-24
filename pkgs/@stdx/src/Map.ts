@@ -2,7 +2,7 @@
  * Look up, update, transform and combine maps without mutating the input.
  *
  * Use the functions on a native `Map`, or chain methods on an {@link ImmutableMap}
- * built with {@link make} or {@link from}. Updates that leave the map unchanged
+ * built with {@link of} or {@link from}. Updates that leave the map unchanged
  * return the original map.
  *
  * Keys use native `Map` equality (SameValueZero): objects match by identity and `NaN` matches
@@ -16,7 +16,7 @@
  * ```ts
  * import { Map } from "@d4ario0/stdx";
  *
- * const stock = Map.make(["pear", 2], ["lime", 1]);
+ * const stock = Map.of(["pear", 2], ["lime", 1]);
  * const restocked = stock
  *   .modify("pear", n => n + 10)
  *   .upsert("kiwi", 5, n => n + 5)
@@ -38,7 +38,7 @@ type Pair<K, V> = readonly [K, V];
 type RecordKey<K> = K extends number ? `${K}` : K;
 
 /**
- * A frozen, chainable map. Create one with {@link make}, {@link from}, {@link fromRecord} or
+ * A frozen, chainable map. Create one with {@link of}, {@link from}, {@link fromRecord} or
  * {@link empty}.
  *
  * Every method mirrors the module function of the same name, so `prices.set("tea", 3)` is
@@ -51,7 +51,7 @@ type RecordKey<K> = K extends number ? `${K}` : K;
  *
  * @example
  * ```ts
- * const prices = Map.make(["apple", 10], ["pear", 5]);
+ * const prices = Map.of(["apple", 10], ["pear", 5]);
  * const doubled = prices.set("banana", 20).map(price => price * 2);
  *
  * doubled.toRecord(); // { apple: 20, pear: 10, banana: 40 }
@@ -212,17 +212,17 @@ export const empty = <K = never, V = never>(): ImmutableMap<K, V> => ImmutableMa
  *
  * @example
  * ```ts
- * const sizes = Map.make(["s", 36], ["m", 40], ["s", 38]);
+ * const sizes = Map.of(["s", 36], ["m", 40], ["s", 38]);
  * sizes.toArray(); // [["s", 38], ["m", 40]]
  * ```
  * @category construction
  */
-export function make<K = never, V = never>(...items: Pair<K, V>[]): ImmutableMap<K, V>;
-export function make<T extends Pair<unknown, unknown>[]>(
+export function of<K = never, V = never>(...items: Pair<K, V>[]): ImmutableMap<K, V>;
+export function of<T extends Pair<unknown, unknown>[]>(
   ...items: T
 ): ImmutableMap<T[number][0], T[number][1]>;
-export function make(...items: Pair<unknown, unknown>[]): ImmutableMap<unknown, unknown> {
-  return fromIterable(items);
+export function of(...items: Pair<unknown, unknown>[]): ImmutableMap<unknown, unknown> {
+  return from(items);
 }
 
 /**
@@ -238,7 +238,7 @@ export function make(...items: Pair<unknown, unknown>[]): ImmutableMap<unknown, 
  * ```
  * @category construction
  */
-export const fromIterable = <K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V> =>
+export const from = <K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V> =>
   ImmutableMap.from(items);
 
 /**
@@ -253,13 +253,14 @@ export const fromIterable = <K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K,
  * @category construction
  */
 export const fromRecord = <T extends object>(v: T): ImmutableMap<RecordKey<keyof T>, T[keyof T]> =>
-  fromIterable(Obj.entries(v));
+  from(Obj.entries(v));
 
 /**
- * Alias for {@link fromIterable}.
+ * Same as {@link from}.
+ * @deprecated Use {@link from}.
  * @category construction
  */
-export const from = fromIterable;
+export const fromIterable = from;
 
 /**
  * Copy a map with string, number or symbol keys into a plain object. Number keys become strings.
@@ -308,7 +309,7 @@ export const isEmpty = <K, V>(v: ReadonlyMap<K, V>): boolean => v.size === 0;
  *
  * @example
  * ```ts
- * const settings = Map.make<string, string | undefined>(["theme", undefined]);
+ * const settings = Map.of<string, string | undefined>(["theme", undefined]);
  * Map.has(settings, "theme"); // true
  * Map.get(settings, "theme"); // undefined
  * ```
@@ -329,7 +330,7 @@ export const get = <K, V>(v: ReadonlyMap<K, V>, key: K): V | undefined => v.get(
  *
  * @example
  * ```ts
- * const cache = Map.make(["home", "<h1>Home</h1>"]);
+ * const cache = Map.of(["home", "<h1>Home</h1>"]);
  * Map.getOrElse(cache, "about", () => "<h1>Not found</h1>"); // "<h1>Not found</h1>"
  * ```
  * @category inspection
@@ -372,7 +373,7 @@ export function remove<K, V>(v: ReadonlyMap<K, V>, key: K): ReadonlyMap<K, V> {
  *
  * @example
  * ```ts
- * const cart = Map.make(["tea", 1]);
+ * const cart = Map.of(["tea", 1]);
  * cart.modify("tea", n => n + 1).get("tea");   // 2
  * cart.modify("cake", n => n + 1).has("cake"); // false
  * ```
@@ -413,7 +414,7 @@ export function upsert<K, V>(
  *
  * @example
  * ```ts
- * Map.make(["apple", 10], ["pear", 5]).map(price => price * 2).toRecord(); // { apple: 20, pear: 10 }
+ * Map.of(["apple", 10], ["pear", 5]).map(price => price * 2).toRecord(); // { apple: 20, pear: 10 }
  * ```
  * @category transformation
  */
@@ -431,7 +432,7 @@ export function map<K, V, B>(v: ReadonlyMap<K, V>, fn: (value: V, key: K) => B):
  *
  * @example
  * ```ts
- * const headers = Map.make(["Content-Type", "text/html"], ["content-type", "text/plain"]);
+ * const headers = Map.of(["Content-Type", "text/html"], ["content-type", "text/plain"]);
  * headers.mapKeys(name => name.toLowerCase()).toRecord(); // { "content-type": "text/plain" }
  * ```
  * @category transformation
@@ -450,7 +451,7 @@ export function mapKeys<K, V, B>(v: ReadonlyMap<K, V>, fn: (key: K, value: V) =>
  *
  * @example
  * ```ts
- * const scores = Map.make<string, number | null>(["ana", 9], ["bo", null]);
+ * const scores = Map.of<string, number | null>(["ana", 9], ["bo", null]);
  * scores.filter((score): score is number => score !== null).toRecord(); // { ana: 9 }
  * ```
  * @category transformation
@@ -477,7 +478,7 @@ export function filter<K, V>(v: ReadonlyMap<K, V>, fn: (value: V, key: K) => boo
  * import { Map } from "@d4ario0/stdx";
  * import { Num } from "@d4ario0/stdx";
  *
- * const form = Map.make(["age", "42"], ["height", "tall"]);
+ * const form = Map.of(["age", "42"], ["height", "tall"]);
  * form.filterMap(Num.parseInteger).toRecord(); // { age: 42 }
  * ```
  * @category transformation
@@ -494,7 +495,7 @@ export function filterMap<K, V, B, E>(
  *
  * @example
  * ```ts
- * const cart = Map.make(["tea", 3], ["cake", 2]);
+ * const cart = Map.of(["tea", 3], ["cake", 2]);
  * cart.reduce(0, (total, quantity) => total + quantity); // 5
  * ```
  * @category transformation
@@ -513,8 +514,8 @@ export function reduce<K, V, B>(v: ReadonlyMap<K, V>, initial: B, fn: (acc: B, v
  *
  * @example
  * ```ts
- * const defaults = Map.make(["theme", "light"], ["lang", "en"]);
- * defaults.union(Map.make(["theme", "dark"])).toRecord(); // { theme: "dark", lang: "en" }
+ * const defaults = Map.of(["theme", "light"], ["lang", "en"]);
+ * defaults.union(Map.of(["theme", "dark"])).toRecord(); // { theme: "dark", lang: "en" }
  * ```
  * @category combining
  */
@@ -529,8 +530,8 @@ export function union<K, V, L, W>(v: ReadonlyMap<K, V>, other: ReadonlyMap<L, W>
  *
  * @example
  * ```ts
- * const prices = Map.make(["tea", 3], ["cake", 4], ["jam", 2]);
- * prices.intersection(Map.make(["tea", 1], ["jam", 5])).toRecord(); // { tea: 3, jam: 2 }
+ * const prices = Map.of(["tea", 3], ["cake", 4], ["jam", 2]);
+ * prices.intersection(Map.of(["tea", 1], ["jam", 5])).toRecord(); // { tea: 3, jam: 2 }
  * ```
  * @category combining
  */
@@ -544,8 +545,8 @@ export const intersection = <K, V>(
  *
  * @example
  * ```ts
- * const all = Map.make(["a", 1], ["b", 2], ["c", 3]);
- * all.difference(Map.make(["b", 0])).toRecord(); // { a: 1, c: 3 }
+ * const all = Map.of(["a", 1], ["b", 2], ["c", 3]);
+ * all.difference(Map.of(["b", 0])).toRecord(); // { a: 1, c: 3 }
  * ```
  * @category combining
  */
@@ -560,8 +561,8 @@ export const difference = <K, V>(
  *
  * @example
  * ```ts
- * const monday = Map.make(["tea", 3], ["cake", 1]);
- * const tuesday = Map.make(["tea", 2], ["jam", 4]);
+ * const monday = Map.of(["tea", 3], ["cake", 1]);
+ * const tuesday = Map.of(["tea", 2], ["jam", 4]);
  * monday.mergeWith(tuesday, (a, b) => a + b).toRecord(); // { tea: 5, cake: 1, jam: 4 }
  * ```
  * @category combining
@@ -577,3 +578,10 @@ export function mergeWith<K, V>(
     return out;
   });
 }
+
+/**
+ * Same as {@link of}.
+ * @deprecated Use {@link of}.
+ * @category construction
+ */
+export const make = of;

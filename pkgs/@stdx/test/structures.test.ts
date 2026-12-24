@@ -1,9 +1,9 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import * as Graph from "@d4ario0/stdx/Graph";
-import * as Trie from "@d4ario0/stdx/Trie";
-import * as PriorityQueue from "@d4ario0/stdx/PriorityQueue";
+import * as Graph from "@d4ario0/stdx/graph";
+import * as Trie from "@d4ario0/stdx/trie";
+import * as PriorityQueue from "@d4ario0/stdx/priority-queue";
 
 test("trie chains retain earlier roots and prefix order", () => {
   const start = Trie.from(
@@ -24,7 +24,7 @@ test("trie chains retain earlier roots and prefix order", () => {
   assert.equal(start.get("apple"), undefined);
   assert.deepEqual(next.longestPrefixOf("apples"), ["apple", 6]);
   assert.deepEqual(
-    Trie.make(["a", 1], ["b", "x"])
+    Trie.of(["a", 1], ["b", "x"])
       .filter((n) => typeof n === "number")
       .map((n) => n + 1)
       .toArray(),
@@ -33,7 +33,7 @@ test("trie chains retain earlier roots and prefix order", () => {
 });
 
 test("graph chains keep Result errors and immutable snapshots", () => {
-  const start = Graph.make("A", "B").addVertex("C");
+  const start = Graph.of("A", "B").addVertex("C");
   const connected = start
     .addEdge("A", "B", 2)
     .flatMap((g) => g.addEdge("B", "C", 3))
@@ -46,7 +46,7 @@ test("graph chains keep Result errors and immutable snapshots", () => {
 });
 
 test("priority queue chains and iteration preserve the source heap", () => {
-  const start = PriorityQueue.make((a: number, b: number) => a - b, 3, 2);
+  const start = PriorityQueue.of((a: number, b: number) => a - b, 3, 2);
   const next = start.insert(1).insert(4);
   const [value, rest] = next.pop()!;
   assert.equal(value, 1);

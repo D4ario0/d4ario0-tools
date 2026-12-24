@@ -16,17 +16,17 @@
  * | Task | Operation | Time |
  * |---|---|---|
  * | Start an empty queue | {@link empty} | O(1) |
- * | Build from values or an iterable | {@link make}, {@link from} | O(n log n) |
+ * | Build from values or an iterable | {@link of}, {@link from} | O(n log n) |
  * | Check the next item or count | {@link peek}, `size`, {@link isEmpty} | O(1) |
  * | Add or remove one item | {@link insert}, {@link pop} | O(log n) |
  * | Read all items in priority order | `for...of`, {@link toArray} | O(n log n) |
  *
  * @example
  * ```ts
- * import * as PriorityQueue from "@d4ario0/stdx/PriorityQueue";
+ * import * as PriorityQueue from "@d4ario0/stdx/priority-queue";
  *
  * type Job = { name: string; priority: number };
- * const jobs = PriorityQueue.make<Job>(
+ * const jobs = PriorityQueue.of<Job>(
  *   (a, b) => b.priority - a.priority,
  *   { name: "archive", priority: 1 },
  *   { name: "build", priority: 2 },
@@ -57,10 +57,10 @@ const heap = /* @__PURE__ */ Symbol("PriorityQueue.heap");
 const comparator = /* @__PURE__ */ Symbol("PriorityQueue.comparator");
 const next = /* @__PURE__ */ Symbol("PriorityQueue.next");
 /**
- * An immutable priority queue. Create one with {@link make}, {@link from} or {@link empty}.
+ * An immutable priority queue. Create one with {@link of}, {@link from} or {@link empty}.
  *
- * Methods mirror the module functions of the same name, so `queue.insert(x)` is
- * `PriorityQueue.insert(queue, x)`. Iterating yields the values in removal order, without
+ * Methods mirror the functions of the same name in `@d4ario0/stdx/priority-queue`, so
+ * `queue.insert(x)` is `insert(queue, x)`. Iterating yields the values in removal order, without
  * changing the queue. Internally it is a leftist heap that shares structure between versions.
  * @category types
  */
@@ -87,6 +87,25 @@ export class PriorityQueue<T> implements Iterable<T> {
   }
   static [heap]<T>(root: Node<T> | undefined, compare: (a: T, b: T) => number, order: number, size: number) {
     return new PriorityQueue(root, compare, order, size);
+  }
+  /** Create a queue from a comparator and any number of starting values. See {@link of}. */
+  static of<T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]): PriorityQueue<T> {
+    return of(compare, ...items);
+  }
+  /**
+   * Same as `PriorityQueue.of`.
+   * @deprecated Use `PriorityQueue.of`.
+   */
+  static make<T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]): PriorityQueue<T> {
+    return of(compare, ...items);
+  }
+  /** Create a queue from any iterable. See {@link from}. */
+  static from<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T> {
+    return from(items, compare);
+  }
+  /** Create an empty queue ordered by `compare`. See {@link empty}. */
+  static empty<T>(compare: (a: T, b: T) => number): PriorityQueue<T> {
+    return empty(compare);
   }
   *[Symbol.iterator](): IterableIterator<T> {
     let queue: PriorityQueue<T> = this;
@@ -161,7 +180,7 @@ export function empty<T>(compare: (a: T, b: T) => number): PriorityQueue<T> {
  * ```
  * @category construction
  */
-export function fromIterable<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T> {
+export function from<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T> {
   let q = empty(compare);
   for (const item of items) q = insert(q, item);
   return q;
@@ -183,7 +202,7 @@ export const isEmpty = <T>(q: PriorityQueue<T>): boolean => q.size === 0;
  *
  * @example
  * ```ts
- * PriorityQueue.make((a: number, b: number) => a - b, 5, 2, 8).peek(); // 2
+ * PriorityQueue.of((a: number, b: number) => a - b, 5, 2, 8).peek(); // 2
  * ```
  * @category inspection
  */
@@ -195,7 +214,7 @@ export const peek = <T>(q: PriorityQueue<T>): T | undefined => q[heap]?.item.val
  * @example
  * ```ts
  * const empty = PriorityQueue.empty<number>((a, b) => a - b);
- * const one = PriorityQueue.insert(empty, 3);
+ * const one = empty.insert(3);
  * [empty.size, one.size]; // [0, 1]
  * ```
  * @category updates
@@ -211,7 +230,7 @@ export function insert<T>(q: PriorityQueue<T>, value: T): PriorityQueue<T> {
  *
  * @example
  * ```ts
- * let queue = PriorityQueue.make((a: number, b: number) => a - b, 3, 1, 2);
+ * let queue = PriorityQueue.of((a: number, b: number) => a - b, 3, 1, 2);
  * const taken: number[] = [];
  * for (let next = queue.pop(); next; next = queue.pop()) {
  *   taken.push(next[0]);
@@ -238,19 +257,27 @@ export function toArray<T>(q: PriorityQueue<T>): T[] {
 }
 
 /**
- * Alias for {@link fromIterable}.
+ * Same as {@link from}.
+ * @deprecated Use {@link from}.
  * @category construction
  */
-export const from = fromIterable;
+export const fromIterable = from;
 /**
  * Create a queue from a comparator and any number of starting values.
  *
  * @example
  * ```ts
- * const queue = PriorityQueue.make<string>((a, b) => a.localeCompare(b), "pear", "fig");
+ * const queue = PriorityQueue.of<string>((a, b) => a.localeCompare(b), "pear", "fig");
  * queue.toArray(); // ["fig", "pear"]
  * ```
  * @category construction
  */
-export const make = <T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]) =>
-  fromIterable(items, compare);
+export const of = <T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]) =>
+  from(items, compare);
+
+/**
+ * Same as {@link of}.
+ * @deprecated Use {@link of}.
+ * @category construction
+ */
+export const make = of;

@@ -168,40 +168,67 @@ export const system: Clock = /* @__PURE__ */ Object.freeze({ now, monotonic, sle
 
 /**
  * An isolated clock starting at the Unix epoch by default, with no real timers.
+ * Its members are bound, so they can be passed around on their own.
+ *
+ * @example
+ * ```ts
+ * import { ManualClock } from "@d4ario0/stdx/clock";
+ *
+ * const clock = new ManualClock();
+ * clock.advance(1_500);
+ * console.log(clock.monotonic()); // 1500
+ * ```
  *
  * @category construction
  */
-export function manual(start = Temporal.Instant.fromEpochMilliseconds(0)): Manual {
-  let instant = start;
-  let elapsed = 0n;
-  const pending = new Set<{ deadline: bigint; wake: () => void }>();
-  return {
-    now: () => instant,
-    monotonic: () => Number(elapsed) / 1e6,
-    sleep: sleeper((ns, wake) => {
-      const entry = { deadline: elapsed + ns, wake };
-      if (ns === 0n) wake();
-      else pending.add(entry);
-      return () => pending.delete(entry);
-    }),
-    advance(delay) {
-      const ns = nanos(delay);
-      if (!ns.ok) return ns;
-      const next = Result.try(
-        () => Temporal.Instant.fromEpochNanoseconds(instant.epochNanoseconds + ns.value),
-        () => new InvalidDuration({ message: "Advance exceeds the Temporal instant range" }),
-      );
-      if (!next.ok) return next;
-      instant = next.value;
-      elapsed += ns.value;
-      const due = [...pending]
-        .filter((entry) => entry.deadline <= elapsed)
-        .sort((a, b) => Number(a.deadline - b.deadline));
-      for (const entry of due) {
-        pending.delete(entry);
-        entry.wake();
-      }
-      return Result.ok();
-    },
+export class ManualClock implements Manual {
+  #instant: Temporal.Instant;
+  #elapsed = 0n;
+  readonly #pending = new Set<{ deadline: bigint; wake: () => void }>();
+
+  constructor(start: Temporal.Instant = Temporal.Instant.fromEpochMilliseconds(0)) {
+    this.#instant = start;
+  }
+
+  /** Read the clock's current instant. */
+  readonly now = (): Temporal.Instant => this.#instant;
+
+  /** Read the milliseconds advanced since construction. */
+  readonly monotonic = (): number => Number(this.#elapsed) / 1e6;
+
+  /** Wait until the clock has been advanced by the delay, or the signal aborts. */
+  readonly sleep: Clock["sleep"] = sleeper((ns, wake) => {
+    const entry = { deadline: this.#elapsed + ns, wake };
+    if (ns === 0n) wake();
+    else this.#pending.add(entry);
+    return () => this.#pending.delete(entry);
+  });
+
+  /** Advance both readings atomically, resolving due waits in deadline order. */
+  readonly advance = (delay: Delay): Result<void, InvalidDuration> => {
+    const ns = nanos(delay);
+    if (!ns.ok) return ns;
+    const next = Result.try(
+      () => Temporal.Instant.fromEpochNanoseconds(this.#instant.epochNanoseconds + ns.value),
+      () => new InvalidDuration({ message: "Advance exceeds the Temporal instant range" }),
+    );
+    if (!next.ok) return next;
+    this.#instant = next.value;
+    this.#elapsed += ns.value;
+    const due = [...this.#pending]
+      .filter((entry) => entry.deadline <= this.#elapsed)
+      .sort((a, b) => Number(a.deadline - b.deadline));
+    for (const entry of due) {
+      this.#pending.delete(entry);
+      entry.wake();
+    }
+    return Result.ok();
   };
 }
+
+/**
+ * Create a {@link ManualClock}.
+ *
+ * @category construction
+ */
+export const manual = (start?: Temporal.Instant): ManualClock => new ManualClock(start);

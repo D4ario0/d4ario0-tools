@@ -3,7 +3,7 @@
  * without mutating the input.
  *
  * Use the functions on a native `Set`, or chain methods on an {@link ImmutableSet}
- * built with {@link make} or {@link from}. {@link add}, {@link remove} and
+ * built with {@link of} or {@link from}. {@link add}, {@link remove} and
  * {@link toggle} preserve the input's kind.
  *
  * Membership uses native `Set` equality (SameValueZero): objects match by identity, not by
@@ -17,12 +17,12 @@
  * ```ts
  * import { Set } from "@d4ario0/stdx";
  *
- * const granted = Set.make("read", "write");
- * const effective = granted.add("admin").difference(Set.make("write"));
+ * const granted = Set.of("read", "write");
+ * const effective = granted.add("admin").difference(Set.of("write"));
  *
  * effective.toArray();          // ["read", "admin"]
  * effective.has("write");       // false
- * granted.isSubset(Set.make("read", "write", "admin")); // true
+ * granted.isSubset(Set.of("read", "write", "admin")); // true
  * ```
  * @module
  */
@@ -37,7 +37,7 @@ import * as Iter from "./Stream/Iter.ts";
 type Input<A> = Pick<ReadonlySet<A>, "size" | "has" | "values" | typeof Symbol.iterator>;
 
 /**
- * A frozen, chainable set. Create one with {@link make}, {@link from} or {@link empty}.
+ * A frozen, chainable set. Create one with {@link of}, {@link from} or {@link empty}.
  *
  * Every method mirrors the module function of the same name and returns an `ImmutableSet`, so
  * you can chain updates and algebra. It is iterable and has `size`, `has`, `keys`, `values`,
@@ -49,7 +49,7 @@ type Input<A> = Pick<ReadonlySet<A>, "size" | "has" | "values" | typeof Symbol.i
  *
  * @example
  * ```ts
- * const names = Set.make("Ada", "Lin")
+ * const names = Set.of("Ada", "Lin")
  *   .map(name => name.toUpperCase())
  *   .add("GRACE");
  *
@@ -204,14 +204,14 @@ export const empty = <A = never>(): ImmutableSet<A> => ImmutableSet.from<A>([]);
  *
  * @example
  * ```ts
- * Set.make("docs", "api", "docs").toArray(); // ["docs", "api"]
+ * Set.of("docs", "api", "docs").toArray(); // ["docs", "api"]
  * ```
  * @category construction
  */
-export function make<A = never>(...items: A[]): ImmutableSet<A>;
-export function make<T extends unknown[]>(...items: T): ImmutableSet<T[number]>;
-export function make(...items: unknown[]): ImmutableSet<unknown> {
-  return fromIterable(items);
+export function of<A = never>(...items: A[]): ImmutableSet<A>;
+export function of<T extends unknown[]>(...items: T): ImmutableSet<T[number]>;
+export function of(...items: unknown[]): ImmutableSet<unknown> {
+  return from(items);
 }
 
 /**
@@ -225,13 +225,14 @@ export function make(...items: unknown[]): ImmutableSet<unknown> {
  * ```
  * @category construction
  */
-export const fromIterable = <A>(items: Iterable<A>): ImmutableSet<A> => ImmutableSet.from(items);
+export const from = <A>(items: Iterable<A>): ImmutableSet<A> => ImmutableSet.from(items);
 
 /**
- * Alias for {@link fromIterable}.
+ * Same as {@link from}.
+ * @deprecated Use {@link from}.
  * @category construction
  */
-export const from = fromIterable;
+export const fromIterable = from;
 
 /**
  * Iterate members in insertion order.
@@ -263,7 +264,7 @@ export const isEmpty = <A>(v: Input<A>): boolean => v.size === 0;
  * @example
  * ```ts
  * const point = { x: 1 };
- * const points = Set.make(point);
+ * const points = Set.of(point);
  * Set.has(points, point);    // true
  * Set.has(points, { x: 1 }); // false: a different object
  * ```
@@ -312,7 +313,7 @@ export function remove<A>(v: ReadonlySet<A> | ImmutableSet<A>, value: A): Readon
  *
  * @example
  * ```ts
- * const selected = Set.make("row-1", "row-2");
+ * const selected = Set.of("row-1", "row-2");
  * selected.toggle("row-2").toggle("row-3").toArray(); // ["row-1", "row-3"]
  * ```
  * @category updates
@@ -329,7 +330,7 @@ export function toggle<A>(v: ReadonlySet<A> | ImmutableSet<A>, value: A): Readon
  *
  * @example
  * ```ts
- * Set.make(1, 2).union(Set.make(2, 3)).toArray(); // [1, 2, 3]
+ * Set.of(1, 2).union(Set.of(2, 3)).toArray(); // [1, 2, 3]
  * ```
  * @category algebra
  */
@@ -344,7 +345,7 @@ export function union<A, B>(v: Input<A>, other: Input<B>): ReadonlySet<A | B> {
  *
  * @example
  * ```ts
- * Set.make(3, 1, 2).intersection(Set.make(1, 3)).toArray(); // [3, 1]
+ * Set.of(3, 1, 2).intersection(Set.of(1, 3)).toArray(); // [3, 1]
  * ```
  * @category algebra
  */
@@ -356,7 +357,7 @@ export const intersection = <A>(v: Input<A>, other: Input<unknown>): ReadonlySet
  *
  * @example
  * ```ts
- * Set.make(1, 2, 3).difference(Set.make(2)).toArray(); // [1, 3]
+ * Set.of(1, 2, 3).difference(Set.of(2)).toArray(); // [1, 3]
  * ```
  * @category algebra
  */
@@ -369,7 +370,7 @@ export const difference = <A>(v: Input<A>, other: Input<unknown>): ReadonlySet<A
  *
  * @example
  * ```ts
- * Set.make(1, 2, 3).symmetricDifference(Set.make(3, 4)).toArray(); // [1, 2, 4]
+ * Set.of(1, 2, 3).symmetricDifference(Set.of(3, 4)).toArray(); // [1, 2, 4]
  * ```
  * @category algebra
  */
@@ -384,8 +385,8 @@ export function symmetricDifference<A, B>(v: Input<A>, other: Input<B>): Readonl
  *
  * @example
  * ```ts
- * const required = Set.make("read");
- * required.isSubset(Set.make("read", "write")); // true
+ * const required = Set.of("read");
+ * required.isSubset(Set.of("read", "write")); // true
  * ```
  * @category comparison
  */
@@ -400,8 +401,8 @@ export function isSubset(v: Input<unknown>, other: Input<unknown>): boolean {
  *
  * @example
  * ```ts
- * const granted = Set.make("read", "write", "admin");
- * granted.isSuperset(Set.make("read", "write")); // true
+ * const granted = Set.of("read", "write", "admin");
+ * granted.isSuperset(Set.of("read", "write")); // true
  * ```
  * @category comparison
  */
@@ -412,7 +413,7 @@ export const isSuperset = (v: Input<unknown>, other: Input<unknown>): boolean =>
  *
  * @example
  * ```ts
- * Set.make("a", "b").isDisjoint(Set.make("c")); // true
+ * Set.of("a", "b").isDisjoint(Set.of("c")); // true
  * ```
  * @category comparison
  */
@@ -427,7 +428,7 @@ export function isDisjoint(v: Input<unknown>, other: Input<unknown>): boolean {
  *
  * @example
  * ```ts
- * Set.make(1, 2).equals(Set.make(2, 1)); // true
+ * Set.of(1, 2).equals(Set.of(2, 1)); // true
  * ```
  * @category comparison
  */
@@ -440,7 +441,7 @@ export const equals = (v: Input<unknown>, other: Input<unknown>): boolean =>
  *
  * @example
  * ```ts
- * Set.make("Ada", "ada", "Lin").map(name => name.toLowerCase()).toArray(); // ["ada", "lin"]
+ * Set.of("Ada", "ada", "Lin").map(name => name.toLowerCase()).toArray(); // ["ada", "lin"]
  * ```
  * @category transformation
  */
@@ -457,7 +458,7 @@ export function map<A, B>(v: Input<A>, fn: (value: A) => B): ReadonlySet<B> {
  *
  * @example
  * ```ts
- * const roles = Set.make("editor", "viewer");
+ * const roles = Set.of("editor", "viewer");
  * const can: Record<string, string[]> = { editor: ["read", "write"], viewer: ["read"] };
  * roles.flatMap(role => can[role]).toArray(); // ["read", "write"]
  * ```
@@ -477,7 +478,7 @@ export function flatMap<A, B>(v: Input<A>, fn: (value: A) => Iterable<B>): Reado
  *
  * @example
  * ```ts
- * Set.make(1, 2, 3, 4).filter(n => n % 2 === 0).toArray(); // [2, 4]
+ * Set.of(1, 2, 3, 4).filter(n => n % 2 === 0).toArray(); // [2, 4]
  * ```
  * @category transformation
  */
@@ -500,7 +501,7 @@ export function filter<A>(v: Input<A>, fn: (value: A) => boolean): ReadonlySet<A
  * import { Set } from "@d4ario0/stdx";
  * import { Num } from "@d4ario0/stdx";
  *
- * Set.make("1", "x", "01", "2").filterMap(Num.parseInteger).toArray(); // [1, 2]
+ * Set.of("1", "x", "01", "2").filterMap(Num.parseInteger).toArray(); // [1, 2]
  * ```
  * @category transformation
  */
@@ -512,7 +513,7 @@ export const filterMap = <A, B, E>(v: Input<A>, fn: (value: A) => Result<B, E>):
  *
  * @example
  * ```ts
- * Set.make(1, 2, 3).reduce(0, (sum, n) => sum + n); // 6
+ * Set.of(1, 2, 3).reduce(0, (sum, n) => sum + n); // 6
  * ```
  * @category transformation
  */
@@ -523,3 +524,10 @@ export function reduce<A, B>(v: Input<A>, initial: B, fn: (acc: B, value: A) => 
     return acc;
   });
 }
+
+/**
+ * Same as {@link of}.
+ * @deprecated Use {@link of}.
+ * @category construction
+ */
+export const make = of;

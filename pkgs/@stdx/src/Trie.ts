@@ -12,9 +12,9 @@
  *
  * @example
  * ```ts
- * import * as Trie from "@d4ario0/stdx/Trie";
+ * import * as Trie from "@d4ario0/stdx/trie";
  *
- * const routes = Trie.make(["/", "home"], ["/users/", "users"], ["/users/me", "profile"]);
+ * const routes = Trie.of(["/", "home"], ["/users/", "users"], ["/users/me", "profile"]);
  *
  * routes.longestPrefixOf("/users/42"); // ["/users/", "users"]
  * routes.longestPrefixOf("/about");    // ["/", "home"]
@@ -36,10 +36,10 @@ const root = /* @__PURE__ */ Symbol("Trie.root");
 
 const construct = /* @__PURE__ */ Symbol("Trie.construct");
 /**
- * An immutable trie. Create one with {@link make}, {@link from} or {@link empty}.
+ * An immutable trie. Create one with {@link of}, {@link from} or {@link empty}.
  *
- * Methods mirror the module functions of the same name, so `trie.insert("k", v)` is
- * `Trie.insert(trie, "k", v)`. Iterating yields `[key, value]` pairs in ascending key order, and
+ * Methods mirror the functions of the same name in `@d4ario0/stdx/trie`, so `trie.insert("k", v)`
+ * is `insert(trie, "k", v)`. Iterating yields `[key, value]` pairs in ascending key order, and
  * `size` is the number of keys. Use `toMap()` for a native `Map`.
  * @category types
  */
@@ -54,6 +54,25 @@ export class Trie<V> implements Iterable<[string, V]> {
   }
   static [construct]<V>(node: Node<V>, size: number) {
     return new Trie(node, size);
+  }
+  /** Create a trie from `[key, value]` arguments. See {@link of}. */
+  static of<T extends Entry<unknown>[]>(...items: T): Trie<T[number][1]> {
+    return of(...items);
+  }
+  /**
+   * Same as `Trie.of`.
+   * @deprecated Use `Trie.of`.
+   */
+  static make<T extends Entry<unknown>[]>(...items: T): Trie<T[number][1]> {
+    return of(...items);
+  }
+  /** Create a trie from an iterable of `[key, value]` pairs. See {@link from}. */
+  static from<V>(items: Iterable<Entry<V>>): Trie<V> {
+    return from(items);
+  }
+  /** Create a trie with no keys. See {@link empty}. */
+  static empty<V = never>(): Trie<V> {
+    return empty();
   }
   [Symbol.iterator]() {
     return walk(this[root]);
@@ -188,20 +207,20 @@ export const empty = <V = never>(): Trie<V> => create<V>(vacant, 0);
  * ```
  * @category construction
  */
-export const fromIterable = <V>(items: Iterable<Entry<V>>): Trie<V> => insertMany(empty<V>(), items);
+export const from = <V>(items: Iterable<Entry<V>>): Trie<V> => insertMany(empty<V>(), items);
 
 /**
  * Create a trie from `[key, value]` arguments. When a key repeats, the last value wins.
  *
  * @example
  * ```ts
- * const t = Trie.make(["car", 1], ["cart", 2], ["cat", 3]);
+ * const t = Trie.of(["car", 1], ["cart", 2], ["cat", 3]);
  * t.size; // 3
  * ```
  * @category construction
  */
-export function make<T extends Entry<unknown>[]>(...items: T): Trie<T[number][1]> {
-  return fromIterable<T[number][1]>(items);
+export function of<T extends Entry<unknown>[]>(...items: T): Trie<T[number][1]> {
+  return from<T[number][1]>(items);
 }
 
 /**
@@ -232,7 +251,7 @@ function find<V>(v: Trie<V>, key: string): Node<V> | undefined {
  *
  * @example
  * ```ts
- * const t = Trie.make(["cart", 2]);
+ * const t = Trie.of(["cart", 2]);
  * t.get("cart"); // 2
  * t.get("car");  // undefined: only a prefix of "cart"
  * ```
@@ -253,7 +272,7 @@ export const has = <V>(v: Trie<V>, key: string): boolean => find(v, key)?.entry 
  *
  * @example
  * ```ts
- * const t = Trie.make(["", "fallback"], ["car", 1], ["cart", 2]);
+ * const t = Trie.of(["", "fallback"], ["car", 1], ["cart", 2]);
  * t.longestPrefixOf("cartoon"); // ["cart", 2]
  * t.longestPrefixOf("cargo");   // ["car", 1]
  * t.longestPrefixOf("dog");     // ["", "fallback"]
@@ -303,8 +322,8 @@ function update<V>(v: Trie<V>, key: string, entry?: Entry<V>): Trie<V> {
  *
  * @example
  * ```ts
- * const before = Trie.make(["a", 1]);
- * const after = Trie.insert(before, "ab", 2);
+ * const before = Trie.of(["a", 1]);
+ * const after = before.insert("ab", 2);
  * [before.size, after.size]; // [1, 2]
  * ```
  * @category updates
@@ -326,7 +345,7 @@ export function insertMany<V>(v: Trie<V>, items: Iterable<Entry<V>>): Trie<V> {
  *
  * @example
  * ```ts
- * const t = Trie.make(["car", 1], ["cart", 2]);
+ * const t = Trie.of(["car", 1], ["cart", 2]);
  * Array.from(t.remove("car").keys()); // ["cart"]
  * ```
  * @category updates
@@ -348,7 +367,7 @@ export function removeMany<V>(v: Trie<V>, keys: Iterable<string>): Trie<V> {
  *
  * @example
  * ```ts
- * const hits = Trie.make(["/home", 1]);
+ * const hits = Trie.of(["/home", 1]);
  * hits.modify("/home", n => n + 1).get("/home"); // 2
  * ```
  * @category updates
@@ -387,7 +406,7 @@ export const toEntries = <V>(v: Trie<V>) => Array.from(v);
  *
  * @example
  * ```ts
- * const t = Trie.make(["car", 1], ["cart", 2], ["cat", 3]);
+ * const t = Trie.of(["car", 1], ["cart", 2], ["cat", 3]);
  * Array.from(t.entriesWithPrefix("car")); // [["car", 1], ["cart", 2]]
  * ```
  * @category search
@@ -406,7 +425,7 @@ export const toEntriesWithPrefix = <V>(v: Trie<V>, prefix: string) => Array.from
  *
  * @example
  * ```ts
- * const words = Trie.make(["tea", 1], ["team", 2], ["tear", 3], ["ten", 4]);
+ * const words = Trie.of(["tea", 1], ["team", 2], ["tear", 3], ["ten", 4]);
  * Array.from(words.keysWithPrefix("tea")); // ["tea", "team", "tear"]
  * ```
  * @category search
@@ -450,7 +469,7 @@ export function forEach<V>(v: Trie<V>, fn: (value: V, key: string) => void): voi
  *
  * @example
  * ```ts
- * Trie.make(["a", 1], ["b", 2]).reduce(0, (sum, n) => sum + n); // 3
+ * Trie.of(["a", 1], ["b", 2]).reduce(0, (sum, n) => sum + n); // 3
  * ```
  * @category transformation
  */
@@ -465,7 +484,7 @@ export function reduce<V, A>(v: Trie<V>, initial: A, fn: (acc: A, value: V, key:
  *
  * @example
  * ```ts
- * Trie.make(["a", 1], ["b", 2]).map(n => n * 10).toEntries(); // [["a", 10], ["b", 20]]
+ * Trie.of(["a", 1], ["b", 2]).map(n => n * 10).toEntries(); // [["a", 10], ["b", 20]]
  * ```
  * @category transformation
  */
@@ -479,7 +498,7 @@ export function map<V, A>(v: Trie<V>, fn: (value: V, key: string) => A): Trie<A>
  *
  * @example
  * ```ts
- * const t = Trie.make(["draft/a", false], ["post/b", true]);
+ * const t = Trie.of(["draft/a", false], ["post/b", true]);
  * Array.from(t.filter(published => published).keys()); // ["post/b"]
  * ```
  * @category transformation
@@ -498,7 +517,7 @@ export function filter<V>(v: Trie<V>, fn: (value: V, key: string) => boolean): T
  * ```ts
  * import { Num } from "@d4ario0/stdx";
  *
- * const raw = Trie.make(["age", "42"], ["height", "tall"]);
+ * const raw = Trie.of(["age", "42"], ["height", "tall"]);
  * raw.filterMap(Num.parseInteger).toEntries(); // [["age", 42]]
  * ```
  * @category transformation
@@ -515,7 +534,7 @@ export function filterMap<V, A, E>(v: Trie<V>, fn: (value: V, key: string) => Re
  *
  * @example
  * ```ts
- * Trie.make(["a", undefined], ["b", null]).compact().toEntries(); // [["b", null]]
+ * Trie.of(["a", undefined], ["b", null]).compact().toEntries(); // [["b", null]]
  * ```
  * @category transformation
  */
@@ -523,7 +542,15 @@ export const compact = <V>(v: Trie<V>): Trie<Exclude<V, undefined>> =>
   filter(v, (value): value is Exclude<V, undefined> => value !== undefined);
 
 /**
- * Alias for {@link fromIterable}.
+ * Same as {@link from}.
+ * @deprecated Use {@link from}.
  * @category construction
  */
-export const from = fromIterable;
+export const fromIterable = from;
+
+/**
+ * Same as {@link of}.
+ * @deprecated Use {@link of}.
+ * @category construction
+ */
+export const make = of;

@@ -1,11 +1,11 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
 import { AsyncResult, Deferred as root, Result } from "@d4ario0/stdx";
-import * as Deferred from "@d4ario0/stdx/Async/Deferred";
+import * as Deferred from "@d4ario0/stdx/deferred";
 
 test("await supports chaining before and after completion", async () => {
-  assert.equal(root, Deferred);
+  assert.equal(root, Deferred.Deferred);
   const d = Deferred.make<number, "missing">();
   assert.ok(Deferred.isDeferred(d));
   assert.equal(Deferred.isDeferred({}), false);

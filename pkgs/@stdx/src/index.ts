@@ -1,7 +1,10 @@
 /**
  * The d4ario0 standard library. Every module is available here and from its subpath.
  * Folder subpaths (`@d4ario0/stdx/async`, `/data`, `/encoding`, `/crypto`, `/http`, `/logging`, `/math`, `/net`, `/stream`) group
- * related modules; they never expose anything missing from this root.
+ * related modules.
+ *
+ * Most modules are namespaces here (`Json.parse`). A module built around one class is that class
+ * (`Cache.make`, `new Deferred()`); its errors, types and function forms come from its subpath.
  *
  * @packageDocumentation
  */
@@ -36,7 +39,7 @@ export * from "./Math/index.ts";
 /** Generate, combine, slice, compare and search byte arrays, and read `Blob`s into bytes. */
 export * as Bytes from "./Bytes.ts";
 /** Store expiring entries, evict least recently used keys and share concurrent loads. */
-export * as Cache from "./Cache.ts";
+export { Cache } from "./Cache.ts";
 /** Non-cryptographic checksums such as CRC-32. */
 export * as Checksum from "./Checksum.ts";
 /** Compress and decompress gzip, zlib and raw DEFLATE with the platform streams. */
@@ -46,7 +49,7 @@ export * as Console from "./Console.ts";
 /** Compare arrays, records and data classes by value or implement custom equality. */
 export * as Equals from "./Equals.ts";
 /** Immutable directed or undirected graphs with traversal and shortest paths. */
-export * as Graph from "./Graph.ts";
+export { Graph } from "./Graph.ts";
 /** The file system port, helpers over any adapter and an in-memory adapter. Runtime adapters live in `@d4ario0/stdx/node` and `/browser`. */
 export * as FileSystem from "./FileSystem.ts";
 /** Hash values within a process or define custom hashes for domain objects. */
@@ -58,7 +61,7 @@ export * as Num from "./Num.ts";
 /** Inspect, select and update own properties without mutating the source record. */
 export * as Obj from "./Obj.ts";
 /** Immutable binary-heap priority queues with a custom comparator. */
-export * as PriorityQueue from "./PriorityQueue.ts";
+export { PriorityQueue } from "./PriorityQueue.ts";
 /** Sample numbers, choose items and shuffle collections with default or seeded generators. */
 export * as Random from "./Random.ts";
 /** Read, update and subscribe to mutable cells and derive read-only views. */
@@ -71,7 +74,7 @@ export * as Set from "./Set.ts";
 /** Search, split and transform strings, change casing and iterate over lines. */
 export * as Str from "./Str.ts";
 /** Immutable prefix trees keyed by string. */
-export * as Trie from "./Trie.ts";
+export { Trie } from "./Trie.ts";
 /** Parse dates, times, instants and durations into Temporal values with typed errors. */
 export * as DateTime from "./DateTime.ts";
 /** Parse URLs, edit query parameters, join paths and convert `file:` URLs to and from native paths. */

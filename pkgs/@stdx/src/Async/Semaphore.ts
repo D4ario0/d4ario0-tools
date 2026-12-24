@@ -3,7 +3,7 @@
  * weight of them (one by default; the weight must be an integer from one to the capacity). Local requests wait in
  * first-in, first-out order.
  *
- * `withPermits(semaphore, weight, fn)` acquires, runs the callback and releases when it settles, including when it
+ * `pool.withPermits(weight, fn)` acquires, runs the callback and releases when it settles, including when it
  * throws: use it unless you need manual control. `acquire` waits and `tryAcquire` does not queue (it returns
  * `Ok(undefined)` under contention). Cancelling a wait is an `Interrupted` error, and a cancel after the grant
  * has no effect. A local `release` works once. Pass a backend to `make` to delegate acquisition and release to your own coordination.
@@ -13,7 +13,7 @@
  * import { Semaphore } from "@d4ario0/stdx";
  *
  * const pool = Semaphore.make(2).getOrThrow();
- * await Semaphore.withPermits(pool, 1, () => 42); // Ok(42)
+ * await pool.withPermits(1, () => 42); // Ok(42)
  * ```
  *
  * @module
@@ -81,6 +81,8 @@ export class InvalidWeight extends /* @__PURE__ */ TaggedError("Semaphore.Invali
   capacity: number;
 }> {}
 
+const validCapacity = (capacity: number) => Num.isSafeInteger(capacity) && capacity >= 1;
+
 function validate(count: number, capacity: number) {
   if (!Num.isSafeInteger(count) || count < 1 || count > capacity)
     return new InvalidWeight({ count, capacity });
@@ -93,100 +95,135 @@ type Waiter = {
   abort?: () => void;
 };
 
-/** Local allocations and releases are synchronous. Waiting requests are strictly FIFO. */
-class Memory {
-  private free: number;
-  private readonly waiters = new Set<Waiter>();
+/**
+ * A local pool of weighted permits with a first-in, first-out queue. Create one with
+ * `Semaphore.make`. Allocations and releases are synchronous.
+ *
+ * @category types
+ */
+export class Semaphore {
+  #free: number;
+  readonly #waiters = new Set<Waiter>();
 
   readonly capacity: number;
-  constructor(capacity: number) {
+  private constructor(capacity: number) {
     this.capacity = capacity;
-    this.free = capacity;
+    this.#free = capacity;
   }
 
-  available() {
-    return this.free;
+  /** Create a local semaphore, or a {@link BackedSemaphore} when given a backend. See {@link make}. */
+  static make(capacity: number): Result<Semaphore, InvalidCapacity>;
+  static make<E>(
+    capacity: number,
+    options: { backend: (capacity: number) => Backend<E> },
+  ): Result<BackedSemaphore<E>, InvalidCapacity>;
+  static make<E>(capacity: number, options?: { backend: (capacity: number) => Backend<E> }) {
+    if (options) return BackedSemaphore.make(capacity, options.backend);
+    return validCapacity(capacity) ? Result.ok(new Semaphore(capacity)) : Result.error(new InvalidCapacity({ capacity }));
   }
 
-  private lease(count: number): Permit {
-    this.free -= count;
+  /** Snapshot of free permits. A queued request may still have priority. */
+  available(): number {
+    return this.#free;
+  }
+
+  #lease(count: number): Permit {
+    this.#free -= count;
     let released = false;
     return {
       release: () => {
         if (released) return;
         released = true;
-        this.free += count;
-        this.flush();
+        this.#free += count;
+        this.#flush();
       },
     };
   }
 
-  private flush() {
-    for (const waiter of this.waiters) {
-      if (waiter.count > this.free) break;
-      this.waiters.delete(waiter);
+  #flush() {
+    for (const waiter of this.#waiters) {
+      if (waiter.count > this.#free) break;
+      this.#waiters.delete(waiter);
       if (waiter.abort) waiter.signal!.removeEventListener("abort", waiter.abort);
-      Deferred.succeed(waiter.ready, this.lease(waiter.count));
+      Deferred.succeed(waiter.ready, this.#lease(waiter.count));
     }
   }
 
+  /** Try once without joining the queue. `Ok(undefined)` means the permits are taken. */
   tryAcquire(count = 1): Result<Permit | undefined, InvalidWeight> {
     const error = validate(count, this.capacity);
     if (error) return Result.error(error);
-    return Result.ok(!this.waiters.size && this.free >= count ? this.lease(count) : undefined);
+    return Result.ok(!this.#waiters.size && this.#free >= count ? this.#lease(count) : undefined);
   }
 
+  /** Wait for permits. Cancellation applies only until the request is granted. */
   acquire(count = 1, signal?: AbortSignal): AsyncResult<Permit, Interrupted | InvalidWeight> {
     const error = validate(count, this.capacity);
     if (error) return AsyncResult.error(error);
     if (signal?.aborted) return AsyncResult.error(new Interrupted());
-    if (!this.waiters.size && this.free >= count) return AsyncResult.ok(this.lease(count));
+    if (!this.#waiters.size && this.#free >= count) return AsyncResult.ok(this.#lease(count));
 
     const ready = Deferred.make<Permit, Interrupted>();
     const waiter: Waiter = { count, ready, signal };
     if (signal) {
       waiter.abort = () => {
-        if (!this.waiters.delete(waiter)) return;
+        if (!this.#waiters.delete(waiter)) return;
         Deferred.fail(ready, new Interrupted());
-        this.flush();
+        this.#flush();
       };
       signal.addEventListener("abort", waiter.abort, { once: true });
     }
-    this.waiters.add(waiter);
+    this.#waiters.add(waiter);
     return Deferred.await(ready);
   }
 
-  withPermits<A>(count: number, fn: () => A | Promise<A>, signal?: AbortSignal) {
+  /** Hold permits until the callback settles, including when it throws. */
+  withPermits<A>(count: number, fn: () => A | Promise<A>, signal?: AbortSignal): AsyncResult<A, Interrupted | InvalidWeight> {
     return use<A, never>(this.acquire(count, signal), fn);
   }
 }
 
-class Custom<E> {
+/**
+ * A pool whose backend manages acquisition, release and availability. Create one with
+ * `Semaphore.make(capacity, { backend })`.
+ *
+ * @category types
+ */
+export class BackedSemaphore<E> {
   readonly capacity: number;
-  private readonly backend: Backend<E>;
-  constructor(capacity: number, backend: Backend<E>) {
+  readonly #backend: Backend<E>;
+  private constructor(capacity: number, backend: Backend<E>) {
     this.capacity = capacity;
-    this.backend = backend;
+    this.#backend = backend;
   }
 
+  /** Bind a backend for the given capacity. */
+  static make<E>(capacity: number, backend: (capacity: number) => Backend<E>): Result<BackedSemaphore<E>, InvalidCapacity> {
+    return validCapacity(capacity) ? Result.ok(new BackedSemaphore(capacity, backend(capacity))) : Result.error(new InvalidCapacity({ capacity }));
+  }
+
+  /** Ask the backend for the number of free permits. */
   available(): AsyncResult<number, E> {
-    return wrap(this.backend.available());
+    return wrap(this.#backend.available());
   }
 
+  /** Try once without waiting. `Ok(undefined)` means the permits are taken. */
   tryAcquire(count = 1): AsyncResult<Lease<E> | undefined, E | InvalidWeight> {
     const error = validate(count, this.capacity);
     if (error) return AsyncResult.error(error);
-    return wrap(this.backend.tryAcquire(count));
+    return wrap(this.#backend.tryAcquire(count));
   }
 
+  /** Wait for permits. Cancellation applies only until the request is granted. */
   acquire(count = 1, signal?: AbortSignal): AsyncResult<Lease<E>, E | Interrupted | InvalidWeight> {
     const error = validate(count, this.capacity);
     if (error) return AsyncResult.error(error);
     if (signal?.aborted) return AsyncResult.error(new Interrupted());
-    return wrap(this.backend.acquire(count, signal));
+    return wrap(this.#backend.acquire(count, signal));
   }
 
-  withPermits<A>(count: number, fn: () => A | Promise<A>, signal?: AbortSignal) {
+  /** Hold permits until the callback settles, including when it throws. */
+  withPermits<A>(count: number, fn: () => A | Promise<A>, signal?: AbortSignal): AsyncResult<A, E | Interrupted | InvalidWeight> {
     return use<A, E>(this.acquire(count, signal), fn);
   }
 }
@@ -216,19 +253,6 @@ function use<A, E>(
 }
 
 /**
- * A local pool of weighted permits with a first-in, first-out queue.
- *
- * @category types
- */
-export type Semaphore = Memory;
-/**
- * A pool whose backend manages acquisition, release and availability.
- *
- * @category types
- */
-export type BackedSemaphore<E> = Custom<E>;
-
-/**
  * Create a local semaphore or bind a custom backend once at construction.
  *
  * @returns `InvalidCapacity` unless capacity is a positive safe integer.
@@ -241,11 +265,7 @@ export function make<E>(
   options: { backend: (capacity: number) => Backend<E> },
 ): Result<BackedSemaphore<E>, InvalidCapacity>;
 export function make<E>(capacity: number, options?: { backend: (capacity: number) => Backend<E> }) {
-  if (!Num.isSafeInteger(capacity) || capacity < 1)
-    return Result.error(new InvalidCapacity({ capacity }));
-  return Result.ok(
-    options ? new Custom(capacity, options.backend(capacity)) : new Memory(capacity),
-  );
+  return options ? Semaphore.make(capacity, options) : Semaphore.make(capacity);
 }
 
 /**
@@ -254,7 +274,7 @@ export function make<E>(capacity: number, options?: { backend: (capacity: number
  * @category inspection
  */
 export const isSemaphore = (v: unknown): v is Semaphore | BackedSemaphore<unknown> =>
-  v instanceof Memory || v instanceof Custom;
+  v instanceof Semaphore || v instanceof BackedSemaphore;
 
 /**
  * Snapshot of free permits. A queued request may still have priority.
