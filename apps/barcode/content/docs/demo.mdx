@@ -1,0 +1,33 @@
+---
+title: Live Demo
+description: Scan QR codes and barcodes with your camera, on this page.
+---
+
+import { Preview } from '@/components/preview';
+import { ScannerDemo } from '@/components/scanner-demo';
+
+Point the camera at a QR code, or at the barcode on a product. The images stay in your browser: nothing is uploaded or stored.
+
+<ScannerDemo client:load />
+
+It reads QR, Code 128, EAN-13 and EAN-8. UPC-A codes show up as EAN-13 with a leading zero.
+
+With **Always use our readers** off, the demo uses the browser's own `BarcodeDetector` if it supports all of these formats. Turn it on to compare the two on the same phone. Our readers look only at the square in the middle.
+
+## Codes to try
+
+Open this page on your phone and scan these:
+
+<Preview format="Qr" text="https://example.com" caption="QR code" moduleSize={6} />
+<Preview format="Ean13" text="400638133393" caption="EAN-13" moduleSize={3} />
+<Preview format="Code128" text="ORDER-20417" caption="Code 128" moduleSize={3} />
+
+## If it does not work
+
+- **Permission denied**: allow the camera for this site in the browser's settings, then start again.
+- **Nothing is read**: move closer until the code fills about half of the square, and hold still. A barcode has to be horizontal.
+- **A shiny screen or label**: tilt it a little, so that the reflection moves off the code.
+
+## Build your own
+
+[Camera scanning](/docs/camera-scanning) shows how, with your own layout. The source of this demo is [`scanner-demo.tsx`](https://github.com/D4ario0/d4ario0-tools/blob/main/apps/barcode/src/components/scanner-demo.tsx).

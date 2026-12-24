@@ -5,7 +5,6 @@ import * as Twoslash from 'fumadocs-twoslash/ui';
 import type { ComponentProps } from 'react';
 import { withBase } from '@/lib/shared';
 import { TypeTable } from 'fumadocs-ui/components/type-table';
-import { Preview } from '@/components/preview';
 
 const DefaultLink = defaultMdxComponents.a;
 const DefaultCard = defaultMdxComponents.Card;
@@ -26,7 +25,6 @@ export function getMDXComponents(components?: MDXComponents) {
     a: Link,
     Card,
     TypeTable,
-    Preview,
     ...Twoslash,
     ...components,
   } satisfies MDXComponents;

@@ -9,7 +9,10 @@ export interface PreviewProps extends SvgOptions {
   caption?: string;
 }
 
-/** A code drawn by the package while the site builds. A code that cannot be made fails the build. */
+/**
+ * A code drawn by the package while the site builds. A code that cannot be made fails the build. Import it in
+ * the page: components in mdx.tsx are hydrated, which would ship the package to every page.
+ */
 export function Preview({ format, text, caption, ...options }: PreviewProps) {
   const renderer = svg({ title: caption ?? text, ...options });
   const image = format === 'Qr'

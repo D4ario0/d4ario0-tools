@@ -3,6 +3,8 @@ title: Get Started
 description: Make, draw, read and scan QR codes and barcodes with @d4ario0/barcode.
 ---
 
+import { Preview } from '@/components/preview';
+
 `@d4ario0/barcode` writes QR codes, Code 128, EAN-13, EAN-8 and UPC-A, reads them from pixels, and scans them with a camera in the browser. It depends on `@d4ario0/stdx` only.
 
 <Callout type="warn" title="Not on npm yet">
@@ -45,7 +47,7 @@ const scanner = Reader.create(video, {
 await scanner.start();
 ```
 
-It uses the browser's own `BarcodeDetector` if it can read the format, and downloads our reader if not.
+It uses the browser's own `BarcodeDetector` if it can read the format, and downloads our reader if not. Try it in the [live demo](/docs/demo).
 
 ## Which import has what
 

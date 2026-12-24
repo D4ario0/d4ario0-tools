@@ -3,6 +3,8 @@ title: Making Codes
 description: Encode text as QR, Code 128, EAN-13, EAN-8 and UPC-A, with typed errors for digits that are wrong.
 ---
 
+import { Preview } from '@/components/preview';
+
 Each format is a class with a static `make`. `Qr.make` returns the code. The barcode formats return a `Result`, because their digits can be wrong.
 
 ## QR codes
