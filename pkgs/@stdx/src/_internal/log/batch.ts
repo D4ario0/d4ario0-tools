@@ -1,7 +1,8 @@
 import { Result } from "../../Result.ts";
 import { TaggedError } from "../../Data/TaggedErrors.ts";
 import type { BatchOptions } from "../../Logging/Sink.ts";
-import { guard, guardAsync } from "./guard.ts";
+import { guardAsync } from "./guard.ts";
+import { report } from "./report.ts";
 
 /**
  * A batch window was not an integer from 0 to 2,147,483,647 milliseconds.
@@ -26,22 +27,32 @@ export function batch<Input, O, E>(
     if (!pending.length) return chain;
     const batch = pending;
     pending = [];
-    chain = chain.then(async previous => {
-      if (!previous.ok) return previous;
-      const result = await guardAsync("Sink.batched flush", () => options.flush(batch));
-      return result ?? Result.ok(undefined);
-    });
+    chain = deliver(chain, batch);
     return chain;
   }
 
-  const destination = (entry: Input) => guard("Sink.batched", () => {
-    if (closed) throw new Error("Cannot write to a closed logger");
-    pending.push(format(entry));
+  // Deliver after the previous batch whatever its outcome, then settle with the first failure so far.
+  async function deliver(previous: typeof chain, batch: O[]): typeof chain {
+    const [before] = await Promise.allSettled([previous]);
+    const [now] = await Promise.allSettled([guardAsync("Sink.batched flush", () => options.flush(batch))]);
+    if (before.status === "rejected") throw before.reason;
+    if (!before.value.ok) return before.value;
+    if (now.status === "rejected") throw now.reason;
+    return now.value ?? Result.ok(undefined);
+  }
+
+  const destination = (entry: Input) => {
+    if (closed) return report(destination, "Writing to a closed sink", new Error("The sink was closed; the record was dropped"));
+    try {
+      pending.push(format(entry));
+    } catch (cause) {
+      return report(destination, "Formatting a record", cause);
+    }
     if (timer === undefined) {
       // Keep the original rejected promise available to flush/close without an unhandled rejection.
       timer = setTimeout(() => { void flush().catch(() => {}); }, window);
     }
-  });
+  };
   return Result.ok(Object.assign(destination, {
     flush,
     close() { closed = true; return flush(); },

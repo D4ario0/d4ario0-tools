@@ -8,14 +8,15 @@
  *   failure. Use it when the destination is written asynchronously.
  *
  * `filter(sink, accept)` wraps a sink so it only sees accepted records, and `combine(...sinks)` delivers each
- * record to several sinks in order. A sink that throws is a defect and raises a `Panic`.
+ * record to several sinks in order. A logger never rethrows what a sink throws: it writes the failure to
+ * `console.error`, once per sink, and carries on with the other sinks.
  *
  * @example
  * ```ts
- * import { Log } from "@d4ario0/stdx";
+ * import { Logging } from "@d4ario0/stdx";
  *
- * const sink = Log.Sink.memory();
- * sink(Log.LogRecord.make({ message: "Ready", logLevel: "info" }));
+ * const sink = Logging.Sink.memory();
+ * sink(Logging.LogRecord.make({ message: "Ready", logLevel: "info" }));
  * sink.records[0]?.message; // "Ready"
  * ```
  *
@@ -25,6 +26,7 @@ import type { LogRecord } from "./LogRecord.ts";
 import type { Formatter } from "./Formatter.ts";
 import { batch, InvalidWindow, type BatchedSink } from "../_internal/log/batch.ts";
 export { InvalidWindow, type BatchedSink };
+import { deliver } from "../_internal/log/report.ts";
 import { writeConsole } from "../_internal/log/console.ts";
 import { pretty, browserArgs, json } from "./Formatter.ts";
 import type { Result } from "../Result.ts";
@@ -55,12 +57,13 @@ export const filter = (sink: Sink, accept: (record: LogRecord) => boolean): Sink
 };
 
 /**
- * Deliver to each destination in order.
+ * Deliver to each destination in order. One that throws is reported on `console.error` and does not
+ * stop the others.
  *
  * @category composition
  */
 export const combine = (...sinks: Sink[]): Sink => record => {
-  for (const sink of sinks) sink(record);
+  for (const sink of sinks) deliver(sink, record);
 };
 
 /**
@@ -120,11 +123,13 @@ export interface BatchOptions<O, E = never> {
 
 /**
  * Queue formatted output for serialized delivery. Await `close()` to drain pending records.
+ * A failed batch is not retried, and later batches are still delivered.
  *
  * @returns A sink whose `flush()` and `close()` retain the first delivery failure, or
  * `InvalidWindow` unless `window` is an integer from 0 to 2,147,483,647 ms. A thrown or rejected
  * flush callback rejects `flush()` and `close()` with `Panic`.
- * @throws The returned sink throws `Panic` if called after closing or if formatting throws.
+ * The sink itself never throws: a record written after closing, or one that cannot be formatted, is
+ * dropped and reported once on `console.error`.
  *
  * @category construction
  */
@@ -154,10 +159,10 @@ export interface FileOptions {
  *
  * @example
  * ```ts
- * import { FileSystem, Log, Logger } from "@d4ario0/stdx";
+ * import { FileSystem, Logging, Logger } from "@d4ario0/stdx";
  *
  * const fs = FileSystem.memory();
- * const sink = Log.Sink.file(fs, "/app.jsonl").getOrThrow();
+ * const sink = Logging.Sink.file(fs, "/app.jsonl").getOrThrow();
  * Logger.make({ sink }).info("ready");
  * const closed = await sink.close(); // Err(FileSystemError) if an append failed
  * // /app.jsonl now holds one line:

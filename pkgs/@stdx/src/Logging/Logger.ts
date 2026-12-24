@@ -8,6 +8,9 @@
  * field: formatters keep its name, message, payload, stack and cause chain. Log a failed `Result`
  * without unwrapping it with `result.tapError(log.failure("Lookup failed"))`.
  *
+ * Logging never throws. If a sink or `context` throws, the failure is written to `console.error`,
+ * once per source, and the message still goes to the other sinks.
+ *
  * @example
  * ```ts
  * import { Logger } from "@d4ario0/stdx";
@@ -17,11 +20,11 @@
  * ```
  * @module
  */
-import { guard } from "../_internal/log/guard.ts";
 import { interpolate } from "../_internal/log/interpolate.ts";
 import { isEnabled as passes, type LogLevel, type Severity } from "../_internal/log/level.ts";
+import { deliver, report } from "../_internal/log/report.ts";
 import { rewrite } from "../_internal/log/rewrite.ts";
-import { make as makeRecord, type Fields } from "./LogRecord.ts";
+import { make as makeRecord, type Fields, type LogRecord } from "./LogRecord.ts";
 import { console as consoleSink, type Sink } from "./Sink.ts";
 import { json, logFmt } from "./Formatter.ts";
 
@@ -65,7 +68,7 @@ export interface Settings {
   readonly fields?: Fields;
   /**
    * Fields for the code that is running now, read on every message, such as a request id kept in
-   * `AsyncLocalStorage`. `NodeLogContext.current` from `@d4ario0/stdx/Runtime/Node` provides one.
+   * `AsyncLocalStorage`. `NodeLogContext.current` from `@d4ario0/stdx/node` provides one.
    * They override `fields` and are overridden by `with` and the message's own fields.
    */
   readonly context?: () => Fields | undefined;
@@ -93,6 +96,15 @@ function resolve(settings: Settings): Resolved {
   return { level: settings.level ?? "info", sinks, redact, fields: { ...settings.fields }, context: settings.context };
 }
 
+function contextOf(c: Resolved): Fields | undefined {
+  try {
+    return c.context?.();
+  } catch (cause) {
+    report(c, "The context callback", cause);
+    return undefined;
+  }
+}
+
 // One implementation for every logger. `config` is read on every call, which is what lets a
 // logger from `get` follow a later `configure`. `undefined` means silent.
 function build(config: () => Resolved | undefined, category: readonly string[], bound: Fields): Logger {
@@ -103,12 +115,17 @@ function build(config: () => Resolved | undefined, category: readonly string[], 
   function log(logLevel: Severity, message: unknown, fields?: Fields) {
     const c = config();
     if (!c || !c.sinks.length || !passes(logLevel, c.level)) return;
-    guard("Logger", () => {
-      const merged = rewrite({ ...c.fields, ...c.context?.(), ...bound, ...fields }, { redactables: true, key: c.redact }) as Fields;
+    let record: LogRecord;
+    try {
+      const merged = rewrite({ ...c.fields, ...contextOf(c), ...bound, ...fields }, { redactables: true, key: c.redact }) as Fields;
       const text = typeof message === "string" ? interpolate(message, merged) : rewrite(message, { redactables: true, key: c.redact });
-      const record = makeRecord({ category, logLevel, message: text, fields: merged });
-      for (const sink of c.sinks) sink(record);
-    });
+      record = makeRecord({ category, logLevel, message: text, fields: merged });
+    } catch (cause) {
+      report(c, "Reading the message or its fields", cause);
+      // The values could not be masked, so none of them are written.
+      record = makeRecord({ category, logLevel, message: typeof message === "string" ? message : "[unprintable]" });
+    }
+    for (const sink of c.sinks) deliver(sink, record);
   }
   const at = (level: Severity) => (message: unknown, fields?: Fields) => log(level, message, fields);
   return {
@@ -126,7 +143,7 @@ function build(config: () => Resolved | undefined, category: readonly string[], 
  *
  * @example
  * ```ts
- * const sink = Log.Sink.memory();
+ * const sink = Logging.Sink.memory();
  * const log = Logger.make({ level: "debug", sink });
  * log.debug("Cache miss for {key}", { key: "user:1" });
  * sink.records[0]?.message; // "Cache miss for user:1"

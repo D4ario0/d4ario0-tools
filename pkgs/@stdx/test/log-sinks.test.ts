@@ -1,11 +1,11 @@
-import { assertError } from "@d4ario0/stdx/Testing";
+import { assertError } from "@d4ario0/stdx/testing";
 import assert from "node:assert/strict";
 import { test, vi } from "vite-plus/test";
 import { Result, isPanic } from "@d4ario0/stdx";
-import { Logger, Formatter, LogRecord, Sink } from "@d4ario0/stdx/Logging";
-import * as formatters from "@d4ario0/stdx/Logging/Formatter";
-import * as records from "@d4ario0/stdx/Logging/LogRecord";
-import * as sinks from "@d4ario0/stdx/Logging/Sink";
+import { Logger, Formatter, LogRecord, Sink } from "@d4ario0/stdx/logging";
+import * as formatters from "@d4ario0/stdx/formatter";
+import * as records from "@d4ario0/stdx/log-record";
+import * as sinks from "@d4ario0/stdx/sink";
 
 test("public modules and standalone record formatting", () => {
   assert.equal(Formatter, formatters);
@@ -72,15 +72,13 @@ test("console routing preserves the receiver and filtering skips rendering", () 
   assert.equal(renders, 2);
 });
 
-test("empty sinks disable output and callback defects become Panics", () => {
+test("empty sinks disable output", () => {
   const info = vi.spyOn(console, "info").mockImplementation(() => {});
   Logger.make({ sink: [] }).info("silent");
   assert.equal(info.mock.calls.length, 0);
   Logger.make().info("default");
   assert.equal(info.mock.calls.length, 1);
   info.mockRestore();
-  const fail = () => { throw Error("bug"); };
-  assert.throws(() => Logger.make({ sink: fail }).warn("test"), isPanic);
 });
 
 test("batched sinks deliver formatted values and preserve write errors through close", async () => {
@@ -98,7 +96,50 @@ test("batched sinks deliver formatted values and preserve write errors through c
   const result = await sink.close();
   assertError(result, "disk");
   assert.deepEqual(lines.map(line => JSON.parse(line).message), ["one", "two"]);
-  assert.throws(() => app.info("closed"), isPanic);
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  app.info("closed");
+  app.info("closed again");
+  assert.equal(error.mock.calls.length, 1);
+  error.mockRestore();
+});
+
+test("a failed batch does not stop later ones and the first failure is kept", async () => {
+  const lines: unknown[] = [];
+  let calls = 0;
+  const sink = Sink.batched<unknown, string>(record => record.message, {
+    flush(values) {
+      calls++;
+      if (calls === 1) return Result.error("disk full");
+      if (calls === 2) throw new Error("bug");
+      lines.push(...values);
+      return Result.ok();
+    },
+  }).getOrThrow();
+  const app = Logger.make({ sink });
+  for (const message of ["one", "two", "three"]) {
+    app.info(message);
+    assertError(await sink.flush(), "disk full");
+  }
+  assert.deepEqual(lines, ["three"]);
+  assertError(await sink.close(), "disk full");
+});
+
+test("a flush callback that throws rejects with Panic and later batches are still written", async () => {
+  const lines: unknown[] = [];
+  let broken = true;
+  const sink = Sink.batched(record => record.message, {
+    flush(values) {
+      if (broken) throw new Error("bug");
+      lines.push(...values);
+    },
+  }).getOrThrow();
+  const app = Logger.make({ sink });
+  app.info("one");
+  await assert.rejects(sink.flush(), isPanic);
+  broken = false;
+  app.info("two");
+  await assert.rejects(sink.close(), isPanic);
+  assert.deepEqual(lines, ["two"]);
 });
 
 test("pretty prints errors below the line and colors levels on a terminal", () => {

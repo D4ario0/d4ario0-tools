@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, expectTypeOf, test, vi } from "vite-plus/test";
-import { Log, Logger as rootLogger, Redactable, Redacted, Result, TaggedError, isError, isPanic } from "@d4ario0/stdx";
-import { Logger, LogRecord, Formatter, Sink } from "@d4ario0/stdx/Logging";
-import * as logger from "@d4ario0/stdx/Logging/Logger";
-import * as redactable from "@d4ario0/stdx/Logging/Redactable";
-import { NodeLogContext } from "@d4ario0/stdx/Runtime/Node";
+import { Logging, Logger as rootLogger, Redactable, Redacted, Result, TaggedError, isError } from "@d4ario0/stdx";
+import { Logger, LogRecord, Formatter, Sink } from "@d4ario0/stdx/logging";
+import * as logger from "@d4ario0/stdx/logger";
+import * as redactable from "@d4ario0/stdx/redactable";
+import { NodeLogContext } from "@d4ario0/stdx/node";
 
 afterEach(() => Logger.reset());
 
@@ -17,9 +17,9 @@ class Account implements Redactable.Redactable {
 test("one Logger module from every import path", () => {
   assert.equal(Logger, logger);
   assert.equal(rootLogger, logger);
-  assert.equal(Log.Logger, logger);
-  assert.equal(Log.Redactable, redactable);
-  for (const gone of ["Filter", "Transform", "LogLevel"]) assert.equal((Log as Record<string, unknown>)[gone], undefined);
+  assert.equal(Logging.Logger, logger);
+  assert.equal(Logging.Redactable, redactable);
+  for (const gone of ["Filter", "Transform", "LogLevel"]) assert.equal((Logging as Record<string, unknown>)[gone], undefined);
   for (const gone of ["create", "child", "Logger"]) assert.equal((Logger as Record<string, unknown>)[gone], undefined);
 });
 
@@ -189,8 +189,33 @@ test("json and logfmt formats", () => {
   assert.match(lines[1]!, /level=WARN message=Slow ms=5$/);
 });
 
-test("a sink that throws is a Panic", () => {
-  assert.throws(() => Logger.make({ sink: () => { throw new Error("no"); } }).warn("x"), isPanic);
+test("logging never throws and reports each broken source once", async () => {
+  const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const memory = Logging.Sink.memory();
+    const broken = () => { throw Object.assign(new Error("no"), { password: "p1" }); };
+    const log = Logger.make({ sink: [broken, Logging.Sink.combine(broken, memory)] });
+    log.warn("x");
+    log.warn("y");
+    assert.deepEqual(memory.records.map(r => r.message), ["x", "y"]);
+    assert.equal(spy.mock.calls.length, 1);
+    assert.match(String(spy.mock.calls[0]), /A sink failed[^]*no/);
+    assert.doesNotMatch(String(spy.mock.calls[0]), /p1/);
+
+    Logger.make({ sink: async () => { throw new Error("async"); } }).info("x");
+    await new Promise(resolve => setTimeout(resolve));
+    assert.equal(spy.mock.calls.length, 2);
+
+    Logger.make({ sink: memory, context: () => { throw new Error("ctx"); } }).info("kept", { id: 1 });
+    assert.deepEqual(memory.records.at(-1)?.fields, { id: 1 });
+
+    const hostile = new Proxy({}, { ownKeys() { throw new Error("trap"); } });
+    Logger.make({ sink: memory, redact: ["password"] }).info("in {password}", { hostile, password: "p1" });
+    assert.equal(memory.records.at(-1)?.message, "in {password}");
+    assert.deepEqual(memory.records.at(-1)?.fields, {});
+  } finally {
+    spy.mockRestore();
+  }
 });
 
 test("Redactable values are replaced in every formatter and fail closed", () => {
@@ -215,7 +240,7 @@ test("Redactable values are replaced in every formatter and fail closed", () => 
 });
 
 test("NodeLogContext scopes fields to a call and everything it awaits", async () => {
-  const sink = Log.Sink.memory();
+  const sink = Logging.Sink.memory();
   const log = Logger.make({ sink, fields: { service: "api", requestId: "none" }, context: NodeLogContext.current });
   const handle = (id: string, wait: number) => NodeLogContext.run({ requestId: id }, async () => {
     await new Promise(resolve => setTimeout(resolve, wait));

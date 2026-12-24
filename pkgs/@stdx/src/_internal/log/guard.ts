@@ -14,15 +14,6 @@ const rethrow = (cause: unknown, what: string): never => {
   throw new Panic(`${what} threw`, cause);
 };
 
-/** Run `fn`; a throw becomes a `Panic`. */
-export const guard = <T>(what: string, fn: () => T): T => {
-  try {
-    return fn();
-  } catch (cause) {
-    return rethrow(cause, what);
-  }
-};
-
 /** Run `fn` and await it; a throw or rejection becomes a `Panic`. */
 export const guardAsync = async <T>(what: string, fn: () => T | Promise<T>): Promise<T> => {
   try {
