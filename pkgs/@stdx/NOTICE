@@ -1,15 +1,19 @@
-src/_internal/shims/result-typescript: Result, AsyncResult, the matcher and helpers are adapted
-from typescript-result 3.5.2 by Erik Verweij (MIT, see src/_internal/shims/result-typescript/LICENSE.md).
+Paths starting with _internal/ are under dist/ in the npm package. In the repository they are under
+pkgs/_internal/, or src/_internal/ for result-typescript. Each folder holds its license.
+
+------------------------------------------------------------------------
+_internal/shims/result-typescript: Result, AsyncResult, the matcher and helpers are adapted
+from typescript-result 3.5.2 by Erik Verweij (MIT, see LICENSE.md there).
 https://github.com/everweij/typescript-result/tree/26e86ac5cf36176b3f5f23e4f7cccc937149a739/src
 
 ------------------------------------------------------------------------
-pkgs/_internal/standard-schema: StandardSchemaV1 / StandardTypedV1 type definitions
-from the Standard Schema spec (MIT). https://github.com/standard-schema/standard-schema
+_internal/standard-schema: StandardSchemaV1 / StandardTypedV1 type definitions
+from the Standard Schema spec (MIT, Copyright (c) 2024 Colin McDonnell). https://github.com/standard-schema/standard-schema
 
 ------------------------------------------------------------------------
-pkgs/_internal/temporal-polyfill: vendored from temporal-polyfill, temporal-utils
+_internal/temporal-polyfill: vendored from temporal-polyfill, temporal-utils
 (MIT, Copyright (c) 2026 Adam Shaw) and temporal-spec (Apache-2.0).
-Versions and licenses are in pkgs/_internal/temporal-polyfill.
+Versions are in the repository, in pkgs/_internal/temporal-polyfill/README.md.
 https://github.com/fullcalendar/temporal-polyfill
 
 ------------------------------------------------------------------------
@@ -42,3 +46,21 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+------------------------------------------------------------------------
+src/Encoding/Yaml.ts: its behavior is based on `yaml` 2.9.0 (ISC License)
+https://github.com/eemeli/yaml
+
+Copyright Eemeli Aro <eemeli@gmail.com>
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY
+SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
+OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
+CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.

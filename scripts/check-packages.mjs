@@ -1,6 +1,6 @@
 // Checks the packages as npm users get them: packs each one (dist/ must be built), installs the
 // tarballs into a scratch project outside the workspace, and imports every export under plain
-// Node. Wildcard exports ("./*") are expanded from the files in the tarball. WebAssembly exports are
+// Node. Also checks that the licenses of included third-party code are packed. Wildcard exports ("./*") are expanded from the files in the tarball. WebAssembly exports are
 // compiled instead of imported.
 // Usage: node scripts/check-packages.mjs pkgs/@stdx pkgs/@pki pkgs/@barcode
 import { execFileSync } from "node:child_process";
@@ -10,6 +10,10 @@ import { join, resolve } from "node:path";
 
 const dirs = process.argv.slice(2).map(dir => resolve(dir));
 if (dirs.length === 0) throw new Error("usage: node scripts/check-packages.mjs <package dir>...");
+
+// License files of the third-party code a package may include, relative to `_internal/`.
+const licenses = dir => [resolve("pkgs/_internal"), join(dir, "src/_internal")].flatMap(base =>
+  existsSync(base) ? readdirSync(base, { recursive: true }).map(String).filter(file => /(^|\/)LICENSE[^/]*$/.test(file)) : []);
 
 const scratch = mkdtempSync(join(tmpdir(), "check-packages-"));
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: ["ignore", "pipe", "inherit"] }).toString();
@@ -27,6 +31,13 @@ try {
     const { name } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     const root = join(scratch, "node_modules", name);
     const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    for (const license of licenses(dir)) {
+      // Only third-party code that this package ships needs its license here.
+      const [top, ...rest] = license.split("/");
+      if (!existsSync(join(root, "dist/_internal", top, top === "shims" ? rest[0] : "")) || existsSync(join(root, "dist/_internal", license))) continue;
+      console.error(`${name}: dist/_internal/${license} is missing; add it to pack.copy in vite.config.ts`);
+      failures++;
+    }
     const specifiers = [];
     for (const [key, target] of Object.entries(manifest.exports ?? {})) {
       if (target === null) continue;

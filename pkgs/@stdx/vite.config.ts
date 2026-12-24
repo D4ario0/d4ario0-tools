@@ -15,5 +15,12 @@ export default defineConfig({
     target: "es2024",
     tsconfig: "tsconfig.build.json",
     deps: { neverBundle: [/^node:/, /^cloudflare:/] },
+    // Licenses of third-party code, next to that code. `pnpm check:packages` fails if one is missing.
+    copy: [
+      { from: "src/_internal/shims/result-typescript/LICENSE.md", to: "dist/_internal/shims/result-typescript" },
+      { from: "../_internal/standard-schema/LICENSE", to: "dist/_internal/standard-schema" },
+      ...["temporal-polyfill", "temporal-spec", "temporal-utils"].map(name => (
+        { from: `../_internal/temporal-polyfill/${name}/LICENSE`, to: `dist/_internal/temporal-polyfill/${name}` })),
+    ],
   },
 });

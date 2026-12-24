@@ -17,5 +17,8 @@ export default defineConfig({
     target: "es2024",
     tsconfig: "tsconfig.build.json",
     deps: { neverBundle: [/^node:/, /^cloudflare:/] },
+    // Licenses of third-party code, next to that code. `pnpm check:packages` fails if one is missing.
+    copy: ["hashes", "curves", "ciphers"].map(name => (
+      { from: `../_internal/noble/${name}/LICENSE`, to: `dist/_internal/noble/${name}` })),
   },
 });
