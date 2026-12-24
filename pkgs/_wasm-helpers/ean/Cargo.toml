@@ -1,0 +1,20 @@
+[package]
+name = "ean-reader"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "EAN-13, UPC-A and EAN-8 reader for @d4ario0/barcode: pixels in, digits out. No dependencies."
+
+# Also vendor module.wasm, for runtimes that only take precompiled modules (Cloudflare Workers).
+[package.metadata.vendor]
+binary = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

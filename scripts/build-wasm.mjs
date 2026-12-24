@@ -3,8 +3,9 @@
 // Usage: pnpm wasm:build <crate dir> <package dir> [--check]
 //   pnpm wasm:build pkcs12 pkgs/@pki
 // Writes <package>/src/_internal/wasm/<crate name>/module.ts (the module, base64) and VERSION
-// (hashes of the sources and the module, and the toolchain). --check rebuilds and fails if the
-// committed files differ, so a module can never drift from its source.
+// (hashes of the sources and the module, and the toolchain), plus module.wasm if Cargo.toml sets
+// `binary = true` under [package.metadata.vendor]. --check rebuilds and fails if the
+// committed files differ, so a module can never drift from its source, files shared between crates included.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -37,8 +38,12 @@ const sources = (dir) => readdirSync(dir).sort().flatMap(entry => {
   const path = join(dir, entry);
   return statSync(path).isDirectory() ? sources(path) : [path];
 });
+// Sources outside the crate (`#[path = "../../shared/..."] mod x;`), from cargo's dep-info file.
+const depInfo = readFileSync(built.replace(/\.wasm$/, ".d"), "utf8");
+const shared = depInfo.slice(depInfo.indexOf(": ") + 2).trim().split(/(?<!\\) /)
+  .map(p => relative(crate, p.replaceAll("\\ ", " ")).replaceAll("\\", "/")).filter(p => p.startsWith("../")).sort();
 const sourceHash = createHash("sha256");
-for (const file of ["Cargo.toml", "Cargo.lock", ...sources(join(crate, "src")).map(p => relative(crate, p))]) {
+for (const file of ["Cargo.toml", "Cargo.lock", ...sources(join(crate, "src")).map(p => relative(crate, p)), ...shared]) {
   const path = join(crate, file);
   if (existsSync(path)) sourceHash.update(file + "\0").update(readFileSync(path)).update("\0");
 }
@@ -58,10 +63,12 @@ const files = {
     `toolchain ${run("rustc", ["--version"])}; ${run("wasm-opt", ["--version"])}`,
     "",
   ].join("\n"),
+  // Opt-in, for packages whose users may have to pass a precompiled module.
+  ...(/^\[package\.metadata\.vendor\]\s*^binary\s*=\s*true/m.test(manifest) && { "module.wasm": wasm }),
 };
 
 if (flag === "--check") {
-  const stale = Object.entries(files).filter(([file, text]) => !existsSync(join(out, file)) || readFileSync(join(out, file), "utf8") !== text);
+  const stale = Object.entries(files).filter(([file, text]) => !existsSync(join(out, file)) || !readFileSync(join(out, file)).equals(Buffer.from(text)));
   if (stale.length) {
     console.error(`${relative(root, out)} is stale (${stale.map(([f]) => f).join(", ")}); run pnpm wasm:build ${crateArg} ${packageArg}`);
     process.exit(1);
