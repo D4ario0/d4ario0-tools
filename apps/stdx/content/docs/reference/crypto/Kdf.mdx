@@ -19,13 +19,13 @@ length.
 ```ts
 import { Crypto } from "@d4ario0/stdx"; // used as Crypto.Kdf
 // or from the folder subpath
-import { Kdf } from "@d4ario0/stdx/Crypto";
+import { Kdf } from "@d4ario0/stdx/crypto";
 ```
 
 ## Example
 
 ```ts twoslash
-import { Kdf } from "@d4ario0/stdx/Crypto";
+import { Kdf } from "@d4ario0/stdx/crypto";
 const secret = crypto.getRandomValues(new Uint8Array(32));
 const salt = crypto.getRandomValues(new Uint8Array(16));
 const bytes = await Kdf.hkdf(secret, { salt, info: "app/v1" });

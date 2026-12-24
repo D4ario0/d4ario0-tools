@@ -14,14 +14,14 @@ SHA-1: import it with `KeyFormat.decode(…, { algorithm: { name: "RSASSA-PKCS1-
 ```ts
 import { Crypto } from "@d4ario0/stdx"; // used as Crypto.Signature
 // or from the folder subpath
-import { Signature } from "@d4ario0/stdx/Crypto";
+import { Signature } from "@d4ario0/stdx/crypto";
 ```
 
 ## Example
 
 ```ts twoslash
 import { Result } from "@d4ario0/stdx";
-import { Signature } from "@d4ario0/stdx/Crypto";
+import { Signature } from "@d4ario0/stdx/crypto";
 
 const result = await Result.gen(async function* () {
   const keys = yield* Signature.generateKey();

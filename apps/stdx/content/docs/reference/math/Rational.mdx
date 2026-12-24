@@ -12,8 +12,8 @@ only when you need a fixed number of fractional digits.
 
 ```ts
 import { Rational } from "@d4ario0/stdx";
-// or from the subpath
-import * as Rational from "@d4ario0/stdx/Math/Rational";
+// or the class with its functions, errors and types
+import * as Rational from "@d4ario0/stdx/rational";
 ```
 
 ## Example
@@ -123,6 +123,11 @@ new (props: { numerator: bigint; denominator: bigint; })
 
 | Member | Type | Description |
 | --- | --- | --- |
+| `make` | `(numerator: bigint, denominator?: bigint): Result<Rational, MathError>` | Create `numerator / denominator` in lowest terms. See `make`. |
+| `parse` | `(text: string): Result<Rational, MathError>` | Parse a fraction or a plain decimal. See `parse`. |
+| `fromInt` | `(value: bigint): Rational; (value: number): Result<Rational, MathError>` | Convert an integer. A `bigint` always succeeds. See `fromInt`. |
+| `fromBigDecimal` | `(value: BigDecimal.BigDecimal): Rational` | Convert a decimal to an exact fraction. See `fromBigDecimal`. |
+| `sum` | `(values: Iterable<Rational>): Rational` | Add fractions exactly. See `sum`. |
 | `is` | `<T extends Value>(this: abstract new (...args: never[]) => T, value: unknown): value is T` |  |
 
 An immutable fraction. Build one with `make`, `parse` or `fromInt`.

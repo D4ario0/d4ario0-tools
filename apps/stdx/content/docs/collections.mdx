@@ -59,7 +59,7 @@ A callback that throws is a bug, not a failure: it raises a `Panic`.
 ```ts twoslash
 import { Map, Set } from "@d4ario0/stdx";
 
-const stock = Map.make(["pear", 2], ["lime", 1]);
+const stock = Map.of(["pear", 2], ["lime", 1]);
 const restocked = stock
   .modify("pear", n => n + 10) // changes an existing key
   .upsert("kiwi", 5, n => n + 5); // inserts, or updates when present
@@ -67,8 +67,8 @@ const restocked = stock
 [...stock.entries()]; // [["pear", 2], ["lime", 1]]: the original is unchanged
 [...restocked.entries()]; // [["pear", 12], ["lime", 1], ["kiwi", 5]]
 
-const granted = Set.make("read", "write");
-const effective = granted.add("admin").difference(Set.make("write"));
+const granted = Set.of("read", "write");
+const effective = granted.add("admin").difference(Set.of("write"));
 [...effective.values()]; // ["read", "admin"]
 ```
 

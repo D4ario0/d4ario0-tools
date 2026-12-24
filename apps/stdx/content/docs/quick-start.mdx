@@ -7,7 +7,7 @@ description: "Install @d4ario0/stdx and meet the Result type through three style
 npm i @d4ario0/stdx
 ```
 
-`@d4ario0/stdx` ships TypeScript source, so run it with a bundler or a runtime that loads TypeScript, such as a recent Node with type stripping. Everything else builds on one idea: a function that can fail for an expected reason returns a `Result` instead of throwing.
+`@d4ario0/stdx` ships compiled ES modules with type declarations, and needs Node 22 or later on the server. Everything else builds on one idea: a function that can fail for an expected reason returns a `Result` instead of throwing.
 
 ## The Result type
 
@@ -82,7 +82,7 @@ The error type is the union of every step that can fail, and every error has a `
 
 ## Import less
 
-Every module is also a subpath, such as `import * as Str from "@d4ario0/stdx/Str"`. See [Imports and subpaths](/docs/imports).
+Every module is also a subpath, such as `import * as Str from "@d4ario0/stdx/str"`. See [Imports and subpaths](/docs/imports).
 
 ## What to read next
 

@@ -20,8 +20,8 @@ to discard buffered work instead.
 
 ```ts
 import { Queue } from "@d4ario0/stdx";
-// or from the subpath
-import * as Queue from "@d4ario0/stdx/Async/Queue";
+// or the class with its functions, errors and types
+import * as Queue from "@d4ario0/stdx/queue";
 ```
 
 ## Example
@@ -31,9 +31,9 @@ import { Queue } from "@d4ario0/stdx";
 
 const jobs = Queue.bounded<string>(1);
 if (jobs.ok) {
-  const batch = Queue.collect(jobs.value);
-  await Queue.offerAll(jobs.value, ["build", "test"]);
-  Queue.end(jobs.value);
+  const batch = jobs.value.collect();
+  await jobs.value.offerAll(["build", "test"]);
+  jobs.value.end();
   const items = await batch;
   if (items.ok) console.log(items.value); // ["build", "test"]
 }
@@ -163,8 +163,8 @@ throws, the promise rejects with a `Panic` before any items are offered.
 import { Queue } from "@d4ario0/stdx";
 
 const jobs = Queue.dropping<number>(2).getOrThrow();
-await Queue.offerAll(jobs, [1, 2, 3]); // [3]
-Queue.clear(jobs).getOrThrow(); // [1, 2]
+await jobs.offerAll([1, 2, 3]); // [3]
+jobs.clear().getOrThrow(); // [1, 2]
 ```
 
 ### `offerAllUnsafe`
@@ -192,7 +192,9 @@ Subsequent reads return a failed result with `Done`. Return `false` if already c
 function endUnsafe<A, E>(v: Enqueue<A, E>): boolean
 ```
 
-Synchronous alias for end.
+Same as `end`.
+
+<Callout type="warn" title="Deprecated">Use `end`.</Callout>
 
 ### `fail`
 
@@ -208,7 +210,9 @@ Deliver an error after outstanding offers drain.
 function failCause<A, E>(v: Enqueue<A, E>, error: NoInfer<E>): boolean
 ```
 
-Modus uses the error itself as the failure cause.
+Same as `fail`.
+
+<Callout type="warn" title="Deprecated">Use `fail`.</Callout>
 
 ### `failCauseUnsafe`
 
@@ -216,7 +220,9 @@ Modus uses the error itself as the failure cause.
 function failCauseUnsafe<A, E>(v: Enqueue<A, E>, error: NoInfer<E>): boolean
 ```
 
-Synchronous alias for fail.
+Same as `fail`.
+
+<Callout type="warn" title="Deprecated">Use `fail`.</Callout>
 
 ### `interrupt`
 
@@ -241,7 +247,9 @@ Readers receive `Interrupted` unless the queue already has a terminal outcome.
 function shutdownUnsafe<A, E>(v: Enqueue<A, E>): boolean
 ```
 
-Synchronous alias for shutdown.
+Same as `shutdown`.
+
+<Callout type="warn" title="Deprecated">Use `shutdown`.</Callout>
 
 ### `takeBetween`
 
@@ -259,7 +267,7 @@ with `min <= max`. `max` may also be `Infinity`.
 ### `takeN`
 
 ```ts
-function takeN<A, E>(v: Dequeue<A, E>, n: number): Promise<Result<A[], Done | Interrupted | InvalidBatch | E>>
+function takeN<A, E>(v: Dequeue<A, E>, n: number): Promise<Result<A[], Done | InvalidBatch | Interrupted | E>>
 ```
 
 Wait for `n` items. Capacity or completion can shorten the batch.
@@ -269,7 +277,7 @@ Wait for `n` items. Capacity or completion can shorten the batch.
 ### `takeAll`
 
 ```ts
-function takeAll<A, E>(v: Dequeue<A, E>): Promise<Result<[A, ...A[]], E | Done | Interrupted>>
+function takeAll<A, E>(v: Dequeue<A, E>): Promise<Result<[A, ...A[]], Done | Interrupted | E>>
 ```
 
 Wait for an item and take all currently buffered items.
@@ -339,7 +347,9 @@ Resume eligible readers. Offers already do this automatically.
 function flushUnsafe<A, E>(v: Enqueue<A, E>): void
 ```
 
-Synchronous alias for flush.
+Same as `flush`.
+
+<Callout type="warn" title="Deprecated">Use `flush`.</Callout>
 
 ### `await`
 
@@ -361,7 +371,9 @@ Count buffered items, excluding suspended writers.
 function sizeUnsafe<A, E>(v: Dequeue<A, E>): number
 ```
 
-Synchronous alias for size.
+Same as `size`.
+
+<Callout type="warn" title="Deprecated">Use `size`.</Callout>
 
 ### `isFull`
 
@@ -377,7 +389,9 @@ Check whether the buffer is at capacity.
 function isFullUnsafe<A, E>(v: Dequeue<A, E>): boolean
 ```
 
-Synchronous alias for isFull.
+Same as `isFull`.
+
+<Callout type="warn" title="Deprecated">Use `isFull`.</Callout>
 
 ### `into`
 
@@ -449,6 +463,56 @@ new ()
 
 The queue was interrupted or shut down.
 
+### `Queue`
+
+```ts
+class Queue implements Enqueue<A, E>, Dequeue<A, E>
+new (__0: Options)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly capacity` | `number` |  |
+| `readonly strategy` | `Strategy` |  |
+| `size` | `number` | Number of buffered items, excluding suspended writers. |
+| `isFull` | `(): boolean` | Whether the buffer is at capacity. |
+| `asEnqueue` | `(): Enqueue<A, E>` | Restrict access to producer operations. |
+| `asDequeue` | `(): Dequeue<A, E>` | Restrict access to consumer operations. |
+| `offer` | `(item: A): Promise<boolean>` | Resolve to `true` on acceptance or `false` if the queue is closed or drops the offer. A full bounded queue waits for space. |
+| `offerUnsafe` | `(item: A): boolean` | Return `false` immediately if the item cannot be accepted. A sliding queue still evicts the oldest item. |
+| `offerAll` | `<B extends A>(items: Iterable<B>): Promise<B[]>` | Offer a finite iterable in order. Resolve to the items that were not accepted. |
+| `offerAllUnsafe` | `<B extends A>(items: Iterable<B>): B[]` | Return the suffix that could not be accepted immediately. |
+| `end` | `(): boolean` | Reject new offers and let consumers drain what is left. Return `false` if already closing. |
+| `fail` | `(error: E): boolean` | Deliver an error after outstanding offers drain. Return `false` if already closing. |
+| `interrupt` | `(): boolean` | Close with `Interrupted` after buffered items and pending offers drain. |
+| `shutdown` | `(): boolean` | Discard buffered items immediately and return unsent items to waiting producers. |
+| `takeBetween` | `(min: number, max: number): Promise<Result<A[], E \| Done \| Interrupted \| InvalidBatch>>` | Wait for at least `min` items and take up to `max`. See `takeBetween`. |
+| `takeN` | `(n: number): Promise<Result<A[], E \| Done \| Interrupted \| InvalidBatch>>` | Wait for `n` items. Capacity or completion can shorten the batch. |
+| `takeAll` | `(): Promise<Result<[A, ...A[]], E \| Done \| Interrupted>>` | Wait for an item and take all currently buffered items. |
+| `take` | `(): Promise<Result<A, E \| Done \| Interrupted>>` | Wait for and remove the oldest item. |
+| `peek` | `(): Promise<Result<A, E \| Done \| Interrupted>>` | Wait for the oldest item without removing it. |
+| `takeUnsafe` | `(): Result<A, E \| Done \| Interrupted> \| undefined` | Take the oldest item now, or return `undefined` if a read would block. |
+| `poll` | `(): A \| undefined` | Remove one item immediately, or return `undefined`. |
+| `clear` | `(): Result<A[], E \| Interrupted>` | Drain the current buffer without waiting. |
+| `collect` | `(): Promise<Result<A[], E \| Interrupted>>` | Accumulate items until the queue ends and return them in order. |
+| `await` | `(): AsyncResult<void, E \| Interrupted>` | Wait for closure and draining without consuming items. |
+| `flush` | `(): void` | Resume eligible readers. Offers already do this automatically. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `make` | `<A, E = never>(options?: Options): Result<Queue<A, E>, InvalidCapacity>` | Create a queue from options. See `make`. |
+| `bounded` | `<A, E = never>(capacity: number): Result<Queue<A, E>, InvalidCapacity>` | Producers wait for space when the queue is full. See `bounded`. |
+| `dropping` | `<A, E = never>(capacity: number): Result<Queue<A, E>, InvalidCapacity>` | Discard new arrivals when full. See `dropping`. |
+| `sliding` | `<A, E = never>(capacity: number): Result<Queue<A, E>, InvalidCapacity>` | Evict the oldest element when full. See `sliding`. |
+| `unbounded` | `<A, E = never>(): Queue<A, E>` | Buffer any number of elements. See `unbounded`. |
+| `into` | `<A, E>(result: Result<unknown, NoInfer<E>> \| Promise<Result<unknown, NoInfer<E>>>, queue: Enqueue<A, E>): Promise<boolean>` | End the queue on a successful Result or fail it with the Result's error. See `into`. |
+
+A queue with both producer and consumer capabilities. Create one with `Queue.bounded`,
+`Queue.dropping`, `Queue.sliding` or `Queue.unbounded`. The methods and the module functions do
+the same.
+
 ## Interfaces
 
 ### `Enqueue`
@@ -459,6 +523,15 @@ interface Enqueue<A, E = never>
 
 | Member | Type | Description |
 | --- | --- | --- |
+| `offer` | `(item: A): Promise<boolean>` | Resolve to `true` on acceptance or `false` if the queue is closed or drops the offer. A full bounded queue waits for space. |
+| `offerUnsafe` | `(item: A): boolean` | Return `false` immediately if the item cannot be accepted. A sliding queue still evicts the oldest item. |
+| `offerAll` | `<B extends A>(items: Iterable<B>): Promise<B[]>` | Offer a finite iterable in order. Resolve to the items that were not accepted. |
+| `offerAllUnsafe` | `<B extends A>(items: Iterable<B>): B[]` | Return the suffix that could not be accepted immediately. |
+| `end` | `(): boolean` | Reject new offers and let consumers drain what is left. Return `false` if already closing. |
+| `fail` | `(error: E): boolean` | Deliver an error after outstanding offers drain. Return `false` if already closing. |
+| `interrupt` | `(): boolean` | Close with `Interrupted` after buffered items and pending offers drain. |
+| `shutdown` | `(): boolean` | Discard buffered items immediately and return unsent items to waiting producers. |
+| `flush` | `(): void` | Resume eligible readers. Offers already do this automatically. |
 | `readonly capacity` | `number` |  |
 | `readonly strategy` | `Strategy` |  |
 
@@ -472,20 +545,19 @@ interface Dequeue<A, E = never>
 
 | Member | Type | Description |
 | --- | --- | --- |
+| `readonly size` | `number` | Number of buffered items, excluding suspended writers. |
+| `isFull` | `(): boolean` | Whether the buffer is at capacity. |
+| `take` | `(): Promise<Result<A, E \| Done \| Interrupted>>` | Wait for and remove the oldest item. |
+| `takeN` | `(n: number): Promise<Result<A[], E \| Done \| Interrupted \| InvalidBatch>>` | Wait for `n` items. Capacity or completion can shorten the batch. |
+| `takeBetween` | `(min: number, max: number): Promise<Result<A[], E \| Done \| Interrupted \| InvalidBatch>>` | Wait for at least `min` items and take up to `max`. See `takeBetween`. |
+| `takeAll` | `(): Promise<Result<[A, ...A[]], E \| Done \| Interrupted>>` | Wait for an item and take all currently buffered items. |
+| `takeUnsafe` | `(): Result<A, E \| Done \| Interrupted> \| undefined` | Take the oldest item now, or return `undefined` if a read would block. |
+| `peek` | `(): Promise<Result<A, E \| Done \| Interrupted>>` | Wait for the oldest item without removing it. |
+| `poll` | `(): A \| undefined` | Remove one item immediately, or return `undefined`. |
+| `clear` | `(): Result<A[], E \| Interrupted>` | Drain the current buffer without waiting. |
+| `collect` | `(): Promise<Result<A[], E \| Interrupted>>` | Accumulate items until the queue ends and return them in order. |
+| `await` | `(): AsyncResult<void, E \| Interrupted>` | Wait for closure and draining without consuming items. |
 | `readonly capacity` | `number` |  |
 | `readonly strategy` | `Strategy` |  |
 
 Consumer view of a queue.
-
-### `Queue`
-
-```ts
-interface Queue<A, E = never>
-```
-
-| Member | Type | Description |
-| --- | --- | --- |
-| `readonly capacity` | `number` |  |
-| `readonly strategy` | `Strategy` |  |
-
-A queue with both producer and consumer capabilities.

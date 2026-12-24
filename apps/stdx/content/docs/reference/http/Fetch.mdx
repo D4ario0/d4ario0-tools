@@ -11,13 +11,13 @@ URL parameters, authorization, retries and a timeout.
 
 ```ts
 import { Fetch } from "@d4ario0/stdx";
-import { Fetch } from "@d4ario0/stdx/Http/Fetch";
+import { Fetch } from "@d4ario0/stdx/fetch";
 ```
 
 ## Example
 
 ```ts twoslash
-import { Fetch } from "@d4ario0/stdx/Http";
+import { Fetch } from "@d4ario0/stdx/http";
 
 const controller = new AbortController();
 const res = await Fetch("https://api.example.com/users/{id}", {

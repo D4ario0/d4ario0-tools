@@ -6,7 +6,7 @@ description: "Build immutable weighted graphs for routes and dependencies."
 Build immutable weighted graphs for routes and dependencies. Traverse by hop count
 with `bfs`, find the cheapest route with `shortestPath` or order tasks with `topologicalSort`.
 
-Graphs are directed by default. For two-way edges, pass `false` to `empty` or `fromIterable`.
+Graphs are directed by default. For two-way edges, pass `false` to `empty` or `from`.
 Object vertices match by identity. Adding an edge creates missing vertices.
 Inspect `GraphError.code` when an update, route or dependency ordering fails.
 
@@ -14,14 +14,14 @@ Inspect `GraphError.code` when an update, route or dependency ordering fails.
 
 ```ts
 import { Graph } from "@d4ario0/stdx";
-// or from the subpath
-import * as Graph from "@d4ario0/stdx/Graph";
+// or the class with its functions, errors and types
+import * as Graph from "@d4ario0/stdx/graph";
 ```
 
 ## Example
 
 ```ts twoslash
-import * as Graph from "@d4ario0/stdx/Graph";
+import * as Graph from "@d4ario0/stdx/graph";
 
 const routes = Graph.empty<string>(false)
   .addEdge("Port", "Park", 9)
@@ -37,10 +37,10 @@ routes.shortestPath("Port", "Park").getOrThrow();
 
 ## Functions
 
-### `fromIterable`
+### `from`
 
 ```ts
-function fromIterable<V>(items: Iterable<V>, directed?: boolean): Graph<V>
+function from<V>(items: Iterable<V>, directed?: boolean): Graph<V>
 ```
 
 Create a graph with no edges, keeping each vertex once in first-seen order.
@@ -54,23 +54,25 @@ Create a graph with no edges, keeping each vertex once in first-seen order.
 ```ts twoslash
 import { Graph } from "@d4ario0/stdx";
 // ---cut---
-const people = Graph.fromIterable(["ana", "bo", "cy"], false);
+const people = Graph.from(["ana", "bo", "cy"], false);
 people.size;     // 3
 people.directed; // false
 ```
 
-### `from`
+### `fromIterable`
 
 ```ts
-function from<V>(items: Iterable<V>, directed?: boolean): Graph<V>
+function fromIterable<V>(items: Iterable<V>, directed?: boolean): Graph<V>
 ```
 
-Alias for `fromIterable`.
+Same as `from`.
 
-### `make`
+<Callout type="warn" title="Deprecated">Use `from`.</Callout>
+
+### `of`
 
 ```ts
-function make<V = never>(...items: V[]): Graph<V>
+function of<V = never>(...items: V[]): Graph<V>
 ```
 
 Create a directed graph with the given vertices and no edges.
@@ -80,7 +82,7 @@ Create a directed graph with the given vertices and no edges.
 ```ts twoslash
 import { Graph } from "@d4ario0/stdx";
 // ---cut---
-const tasks = Graph.make("install", "build", "test")
+const tasks = Graph.of("install", "build", "test")
   .addEdge("install", "build")
   .flatMap(g => g.addEdge("build", "test"))
   .getOrThrow();
@@ -144,7 +146,7 @@ neighbors.
 ```ts twoslash
 import { Graph } from "@d4ario0/stdx";
 // ---cut---
-const g = Graph.make("a").addEdge("a", "b", 2).flatMap(g => g.addEdge("a", "c", 5)).getOrThrow();
+const g = Graph.of("a").addEdge("a", "b", 2).flatMap(g => g.addEdge("a", "c", 5)).getOrThrow();
 Array.from(g.neighbors("a")); // [["b", 2], ["c", 5]]
 Array.from(g.neighbors("b")); // []: the graph is directed
 ```
@@ -179,7 +181,7 @@ as vertices. In an undirected graph the edge goes both ways.
 ```ts twoslash
 import { Graph } from "@d4ario0/stdx";
 // ---cut---
-const g = Graph.make("a").addEdge("a", "b", 4).getOrThrow();
+const g = Graph.of("a").addEdge("a", "b", 4).getOrThrow();
 Array.from(g.neighbors("a")); // [["b", 4]]
 g.addEdge("a", "b", -1).ok; // false: InvalidWeight
 ```
@@ -207,7 +209,7 @@ same graph.
 ```ts twoslash
 import { Graph } from "@d4ario0/stdx";
 // ---cut---
-const g = Graph.make("a").addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).getOrThrow();
+const g = Graph.of("a").addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).getOrThrow();
 const smaller = g.removeVertex("b");
 Array.from(smaller.neighbors("a")); // [["c", 1]]
 ```
@@ -227,7 +229,7 @@ in edge insertion order. A missing `start` returns an empty array.
 ```ts twoslash
 import { Graph } from "@d4ario0/stdx";
 // ---cut---
-const g = Graph.make("a")
+const g = Graph.of("a")
   .addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).flatMap(g => g.addEdge("b", "d"))
   .getOrThrow();
 g.bfs("a"); // ["a", "b", "c", "d"]
@@ -249,7 +251,7 @@ added. A missing `start` returns an empty array.
 ```ts twoslash
 import { Graph } from "@d4ario0/stdx";
 // ---cut---
-const g = Graph.make("a")
+const g = Graph.of("a")
   .addEdge("a", "b").flatMap(g => g.addEdge("a", "c")).flatMap(g => g.addEdge("b", "d"))
   .getOrThrow();
 g.dfs("a"); // ["a", "b", "d", "c"]
@@ -273,7 +275,7 @@ endpoint, `Unreachable` for no route or `DistanceOverflow` for a non-finite dist
 ```ts twoslash
 import { Graph } from "@d4ario0/stdx";
 // ---cut---
-const g = Graph.make("a")
+const g = Graph.of("a")
   .addEdge("a", "b", 1).flatMap(g => g.addEdge("b", "c", 1)).flatMap(g => g.addEdge("a", "c", 5))
   .getOrThrow();
 g.shortestPath("a", "c").getOrThrow();    // { path: ["a", "b", "c"], distance: 2 }
@@ -301,7 +303,7 @@ each other, or `"Undirected"` for an undirected graph.
 ```ts twoslash
 import { Graph } from "@d4ario0/stdx";
 // ---cut---
-const steps = Graph.make("migrate", "seed", "serve")
+const steps = Graph.of("migrate", "seed", "serve")
   .addEdge("migrate", "seed").flatMap(g => g.addEdge("seed", "serve"))
   .getOrThrow();
 steps.topologicalSort().getOrThrow(); // ["migrate", "seed", "serve"]
@@ -309,6 +311,16 @@ const looped = steps.addEdge("serve", "migrate").getOrThrow();
 const order = looped.topologicalSort();
 if (!order.ok) console.log(order.error.code); // "Cycle"
 ```
+
+### `make`
+
+```ts
+function make<V = never>(...items: V[]): Graph<V>
+```
+
+Same as `of`.
+
+<Callout type="warn" title="Deprecated">Use `of`.</Callout>
 
 ## Classes
 
@@ -336,10 +348,19 @@ new (directed: boolean, map: ReadonlyMap<V, ReadonlyMap<V, number>>)
 | `topologicalSort` | `(): Result<V[], GraphError>` | An order where every vertex comes before the vertices it points to. See `topologicalSort`. |
 | `toArray` | `(): V[]` | All vertices in insertion order, as a new array. |
 
-An immutable graph. Create one with `make`, `fromIterable` or `empty`.
+**Static members**
 
-Methods mirror the module functions of the same name, so `graph.addEdge("a", "b")` is
-`Graph.addEdge(graph, "a", "b")`. Because `addEdge` returns a `Result`, chain several
+| Member | Type | Description |
+| --- | --- | --- |
+| `of` | `<V = never>(...items: V[]): Graph<V>` | Create a directed graph with the given vertices and no edges. See `of`. |
+| `make` | `<V = never>(...items: V[]): Graph<V>` | Same as `Graph.of`. |
+| `from` | `<V>(items: Iterable<V>, directed?: boolean): Graph<V>` | Create a graph with the vertices of an iterable and no edges. See `from`. |
+| `empty` | `<V = never>(directed?: boolean): Graph<V>` | Create a graph with no vertices. See `empty`. |
+
+An immutable graph. Create one with `of`, `from` or `empty`.
+
+Methods mirror the functions of the same name in `@d4ario0/stdx/graph`, so
+`graph.addEdge("a", "b")` is `addEdge(graph, "a", "b")`. Because `addEdge` returns a `Result`, chain several
 edges with `.flatMap`. Iterating a graph yields its vertices in insertion order.
 
 ### `GraphError`

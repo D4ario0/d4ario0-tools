@@ -10,13 +10,13 @@ takes about 120 ms instead of about 900 ms. Keys without encryption gain nothing
 ## Import
 
 ```ts
-import { NodeKey } from "@d4ario0/pki/Runtime/Node";
+import { NodeKey } from "@d4ario0/pki/node";
 ```
 
 ## Example
 
 ```ts twoslash
-import { NodeKey } from "@d4ario0/pki/Runtime/Node";
+import { NodeKey } from "@d4ario0/pki/node";
 
 function unlock(pem: string, password: string) {
   return NodeKey.readPrivate(pem, { password });
@@ -46,7 +46,7 @@ Read a private key from PKCS#8, encrypted PKCS#8, PKCS#1 or SEC1, in DER or PEM.
 **Example**
 
 ```ts twoslash
-import { NodeKey } from "@d4ario0/pki/Runtime/Node";
+import { NodeKey } from "@d4ario0/pki/node";
 // ---cut---
 function unlock(pem: string, password: string) {
   return NodeKey.readPrivate(pem, { password });
@@ -74,7 +74,7 @@ for an out-of-range iteration count and `ProviderUnavailable` without secure ran
 **Example**
 
 ```ts twoslash
-import { NodeKey } from "@d4ario0/pki/Runtime/Node";
+import { NodeKey } from "@d4ario0/pki/node";
 import { Pem, Key } from "@d4ario0/pki";
 // ---cut---
 function protect(key: Key.PrivateKey, password: string) {

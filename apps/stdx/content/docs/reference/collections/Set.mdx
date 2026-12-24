@@ -7,7 +7,7 @@ Test membership, update sets and compute unions, intersections and differences
 without mutating the input.
 
 Use the functions on a native `Set`, or chain methods on an `ImmutableSet`
-built with `make` or `from`. `add`, `remove` and
+built with `of` or `from`. `add`, `remove` and
 `toggle` preserve the input's kind.
 
 Membership uses native `Set` equality (SameValueZero): objects match by identity, not by
@@ -22,7 +22,7 @@ left-hand set's order first. Callbacks that throw become a `Panic`.
 ```ts
 import { Set } from "@d4ario0/stdx";
 // or from the subpath
-import * as Set from "@d4ario0/stdx/Set";
+import * as Set from "@d4ario0/stdx/set";
 ```
 
 ## Example
@@ -30,12 +30,12 @@ import * as Set from "@d4ario0/stdx/Set";
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 
-const granted = Set.make("read", "write");
-const effective = granted.add("admin").difference(Set.make("write"));
+const granted = Set.of("read", "write");
+const effective = granted.add("admin").difference(Set.of("write"));
 
 effective.toArray();          // ["read", "admin"]
 effective.has("write");       // false
-granted.isSubset(Set.make("read", "write", "admin")); // true
+granted.isSubset(Set.of("read", "write", "admin")); // true
 ```
 
 ## Functions
@@ -56,11 +56,11 @@ import { Set } from "@d4ario0/stdx";
 Set.empty<string>().add("a").toArray(); // ["a"]
 ```
 
-### `make`
+### `of`
 
 ```ts
-function make<A = never>(...items: A[]): ImmutableSet<A>
-function make<T extends unknown[]>(...items: T): ImmutableSet<T[number]>
+function of<A = never>(...items: A[]): ImmutableSet<A>
+function of<T extends unknown[]>(...items: T): ImmutableSet<T[number]>
 ```
 
 Create a set from the arguments. Repeated values are kept once, at their first position.
@@ -70,13 +70,13 @@ Create a set from the arguments. Repeated values are kept once, at their first p
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-Set.make("docs", "api", "docs").toArray(); // ["docs", "api"]
+Set.of("docs", "api", "docs").toArray(); // ["docs", "api"]
 ```
 
-### `fromIterable`
+### `from`
 
 ```ts
-function fromIterable<A>(items: Iterable<A>): ImmutableSet<A>
+function from<A>(items: Iterable<A>): ImmutableSet<A>
 ```
 
 Snapshot any iterable, such as an array, a native `Set` or a generator. Repeated values are
@@ -91,13 +91,15 @@ const tags = Set.from(["b", "a", "b"]);
 tags.toArray(); // ["b", "a"]
 ```
 
-### `from`
+### `fromIterable`
 
 ```ts
-function from<A>(items: Iterable<A>): ImmutableSet<A>
+function fromIterable<A>(items: Iterable<A>): ImmutableSet<A>
 ```
 
-Alias for `fromIterable`.
+Same as `from`.
+
+<Callout type="warn" title="Deprecated">Use `from`.</Callout>
 
 ### `values`
 
@@ -145,7 +147,7 @@ Whether the value is a member. Objects are members only by identity.
 import { Set } from "@d4ario0/stdx";
 // ---cut---
 const point = { x: 1 };
-const points = Set.make(point);
+const points = Set.of(point);
 Set.has(points, point);    // true
 Set.has(points, { x: 1 }); // false: a different object
 ```
@@ -196,7 +198,7 @@ selection state. The result has the same kind as the input.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-const selected = Set.make("row-1", "row-2");
+const selected = Set.of("row-1", "row-2");
 selected.toggle("row-2").toggle("row-3").toArray(); // ["row-1", "row-3"]
 ```
 
@@ -213,7 +215,7 @@ Members of either set: all of `v`, then the members of `other` that `v` lacks.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-Set.make(1, 2).union(Set.make(2, 3)).toArray(); // [1, 2, 3]
+Set.of(1, 2).union(Set.of(2, 3)).toArray(); // [1, 2, 3]
 ```
 
 ### `intersection`
@@ -229,7 +231,7 @@ Members of both sets, in the order of `v`.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-Set.make(3, 1, 2).intersection(Set.make(1, 3)).toArray(); // [3, 1]
+Set.of(3, 1, 2).intersection(Set.of(1, 3)).toArray(); // [3, 1]
 ```
 
 ### `difference`
@@ -245,7 +247,7 @@ Members of `v` that are not in `other`.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-Set.make(1, 2, 3).difference(Set.make(2)).toArray(); // [1, 3]
+Set.of(1, 2, 3).difference(Set.of(2)).toArray(); // [1, 3]
 ```
 
 ### `symmetricDifference`
@@ -262,7 +264,7 @@ Members of exactly one of the two sets. Members only in `v` come first, then mem
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-Set.make(1, 2, 3).symmetricDifference(Set.make(3, 4)).toArray(); // [1, 2, 4]
+Set.of(1, 2, 3).symmetricDifference(Set.of(3, 4)).toArray(); // [1, 2, 4]
 ```
 
 ### `isSubset`
@@ -278,8 +280,8 @@ Whether every member of `v` is also in `other`. An empty set is a subset of ever
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-const required = Set.make("read");
-required.isSubset(Set.make("read", "write")); // true
+const required = Set.of("read");
+required.isSubset(Set.of("read", "write")); // true
 ```
 
 ### `isSuperset`
@@ -295,8 +297,8 @@ Whether `v` contains every member of `other`.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-const granted = Set.make("read", "write", "admin");
-granted.isSuperset(Set.make("read", "write")); // true
+const granted = Set.of("read", "write", "admin");
+granted.isSuperset(Set.of("read", "write")); // true
 ```
 
 ### `isDisjoint`
@@ -312,7 +314,7 @@ Whether the two sets share no members. Scans the smaller set.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-Set.make("a", "b").isDisjoint(Set.make("c")); // true
+Set.of("a", "b").isDisjoint(Set.of("c")); // true
 ```
 
 ### `equals`
@@ -328,7 +330,7 @@ Whether both sets have exactly the same members. Insertion order is ignored.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-Set.make(1, 2).equals(Set.make(2, 1)); // true
+Set.of(1, 2).equals(Set.of(2, 1)); // true
 ```
 
 ### `map`
@@ -345,7 +347,7 @@ smaller than the input.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-Set.make("Ada", "ada", "Lin").map(name => name.toLowerCase()).toArray(); // ["ada", "lin"]
+Set.of("Ada", "ada", "Lin").map(name => name.toLowerCase()).toArray(); // ["ada", "lin"]
 ```
 
 ### `flatMap`
@@ -361,7 +363,7 @@ Replace each member with the values of an iterable, keeping each resulting value
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-const roles = Set.make("editor", "viewer");
+const roles = Set.of("editor", "viewer");
 const can: Record<string, string[]> = { editor: ["read", "write"], viewer: ["read"] };
 roles.flatMap(role => can[role]).toArray(); // ["read", "write"]
 ```
@@ -381,7 +383,7 @@ member type.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-Set.make(1, 2, 3, 4).filter(n => n % 2 === 0).toArray(); // [2, 4]
+Set.of(1, 2, 3, 4).filter(n => n % 2 === 0).toArray(); // [2, 4]
 ```
 
 ### `filterMap`
@@ -399,7 +401,7 @@ result is `Err` are dropped.
 import { Set } from "@d4ario0/stdx";
 import { Num } from "@d4ario0/stdx";
 
-Set.make("1", "x", "01", "2").filterMap(Num.parseInteger).toArray(); // [1, 2]
+Set.of("1", "x", "01", "2").filterMap(Num.parseInteger).toArray(); // [1, 2]
 ```
 
 ### `reduce`
@@ -415,8 +417,19 @@ Fold the members into one value, in insertion order.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-Set.make(1, 2, 3).reduce(0, (sum, n) => sum + n); // 6
+Set.of(1, 2, 3).reduce(0, (sum, n) => sum + n); // 6
 ```
+
+### `make`
+
+```ts
+function make<A = never>(...items: A[]): ImmutableSet<A>
+function make<T extends unknown[]>(...items: T): ImmutableSet<T[number]>
+```
+
+Same as `of`.
+
+<Callout type="warn" title="Deprecated">Use `of`.</Callout>
 
 ## Classes
 
@@ -461,7 +474,7 @@ new (data: ReadonlySet<A>)
 | --- | --- | --- |
 | `from` | `<A>(items: Iterable<A>): ImmutableSet<A>` | Snapshot the members of an iterable. Prefer the module's `from`. |
 
-A frozen, chainable set. Create one with `make`, `from` or `empty`.
+A frozen, chainable set. Create one with `of`, `from` or `empty`.
 
 Every method mirrors the module function of the same name and returns an `ImmutableSet`, so
 you can chain updates and algebra. It is iterable and has `size`, `has`, `keys`, `values`,
@@ -476,7 +489,7 @@ Immutability is shallow: members keep their original references.
 ```ts twoslash
 import { Set } from "@d4ario0/stdx";
 // ---cut---
-const names = Set.make("Ada", "Lin")
+const names = Set.of("Ada", "Lin")
   .map(name => name.toUpperCase())
   .add("GRACE");
 

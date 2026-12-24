@@ -12,13 +12,13 @@ the same speed either way.
 ## Import
 
 ```ts
-import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+import { NodePkcs12 } from "@d4ario0/pki/node";
 ```
 
 ## Example
 
 ```ts twoslash
-import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+import { NodePkcs12 } from "@d4ario0/pki/node";
 
 function signer(pfx: Uint8Array, password: string) {
   return NodePkcs12.identity(pfx, password, Date.now() / 1000);
@@ -56,7 +56,7 @@ without secure randomness.
 **Example**
 
 ```ts twoslash
-import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+import { NodePkcs12 } from "@d4ario0/pki/node";
 import { Key } from "@d4ario0/pki";
 // ---cut---
 function archive(key: Key.PrivateKey, leaf: Uint8Array, ca: Uint8Array, password: string) {
@@ -88,7 +88,7 @@ certificate matches, and the errors of `parse` otherwise.
 **Example**
 
 ```ts twoslash
-import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+import { NodePkcs12 } from "@d4ario0/pki/node";
 // ---cut---
 function signer(pfx: Uint8Array, password: string) {
   return NodePkcs12.identity(pfx, password, Date.now() / 1000, { trustedSingleKey: true });

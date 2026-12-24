@@ -24,7 +24,7 @@ Retries, rate limits and logging compose around the client (`Schedule.retry` wit
 ## Import
 
 ```ts
-import { EmailClient } from "@d4ario0/stdx/Unstable";
+import { EmailClient } from "@d4ario0/stdx/unstable";
 ```
 
 ## Example
@@ -32,8 +32,8 @@ import { EmailClient } from "@d4ario0/stdx/Unstable";
 ```ts twoslash
 // A Worker with `"send_email": [{ "name": "EMAIL" }]` in its Wrangler config.
 import type { SendEmail } from "@cloudflare/workers-types";
-import { EmailClient, InvalidEmailAddressError, isTransientEmailError } from "@d4ario0/stdx/Unstable";
-import { EmailAdapterWorkers } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+import { EmailClient, InvalidEmailAddressError, isTransientEmailError } from "@d4ario0/stdx/unstable";
+import { EmailAdapterWorkers } from "@d4ario0/stdx/unstable/cloudflare";
 
 export default {
   async fetch(request: Request, env: { EMAIL: SendEmail }) {
@@ -167,7 +167,7 @@ import {
   EmailRateLimitedError,
   EmailRejectedError,
   type EmailClientArgs,
-} from "@d4ario0/stdx/Unstable";
+} from "@d4ario0/stdx/unstable";
 
 const ResendAdapter = (resend: Resend) =>
   ({
@@ -268,8 +268,8 @@ distinct clients have distinct types. An invalid message never reaches the adapt
 
 ```ts twoslash
 import type { SendEmail } from "@cloudflare/workers-types";
-import { EmailClient } from "@d4ario0/stdx/Unstable";
-import { EmailAdapterWorkers } from "@d4ario0/stdx/Unstable/Runtime/Cloudflare";
+import { EmailClient } from "@d4ario0/stdx/unstable";
+import { EmailAdapterWorkers } from "@d4ario0/stdx/unstable/cloudflare";
 
 declare const env: { EMAIL: SendEmail };
 

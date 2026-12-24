@@ -11,13 +11,13 @@ a failure, and use `operation` to identify the call that failed.
 ```ts
 import { Crypto } from "@d4ario0/stdx"; // used as Crypto.CryptoError
 // or from the folder subpath
-import { CryptoError } from "@d4ario0/stdx/Crypto";
+import { CryptoError } from "@d4ario0/stdx/crypto";
 ```
 
 ## Example
 
 ```ts twoslash
-import { Aead, isCryptoError } from "@d4ario0/stdx/Crypto";
+import { Aead, isCryptoError } from "@d4ario0/stdx/crypto";
 
 const key = await Aead.key(new Uint8Array(3));
 if (!key.ok && isCryptoError(key.error)) console.warn(key.error.operation); // "Aead.key"

@@ -9,7 +9,14 @@ const parsed = Json.parse('{"at":"2026-12-01T09:30:00Z"}'); // Result<unknown, J
 const instant = Temporal.Instant.from("2026-12-01T09:30:00Z");
 ```
 
-Every public export is available from the package root and from its subpath (`@d4ario0/stdx/Async`, `@d4ario0/stdx/Crypto`, ...). Runtime-specific adapters live in `@d4ario0/stdx/Runtime/Node` and `@d4ario0/stdx/Runtime/Browser` and are never exported from the root.
+Or import one module from its subpath:
+
+```ts
+import { err, ok } from "@d4ario0/stdx/result";
+import { Element } from "@d4ario0/stdx/xml";
+```
+
+Every portable, stable export is available from the root. Subpaths are the module name in lowercase (`/priority-queue`, `/crypto/hash`); the original PascalCase paths (`/PriorityQueue`, `/Crypto/Hash`) still work. Runtime-specific adapters live in `@d4ario0/stdx/node` and `@d4ario0/stdx/browser`, and modules that may still change in `@d4ario0/stdx/unstable`. Neither is exported from the root.
 
 ## Runtime support
 
@@ -34,4 +41,4 @@ The choice happens at runtime, so bundles always include the polyfill (about 250
 
 ## License
 
-[Apache-2.0](./LICENSE). Third-party code is vendored under `src/_internal/shims/` with its license and credited in [NOTICE](./NOTICE).
+[Apache-2.0](./LICENSE). Third-party code is vendored under `src/_internal/shims/` and the repo's `pkgs/_internal/` with its license and credited in [NOTICE](./NOTICE).

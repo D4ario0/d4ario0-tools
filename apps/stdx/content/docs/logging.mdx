@@ -106,7 +106,7 @@ Fields sit next to `timestamp`, `level` and `message`. A field with one of the r
 
 ```ts twoslash
 import { Logger } from "@d4ario0/stdx";
-import { NodeLogContext } from "@d4ario0/stdx/Runtime/Node";
+import { NodeLogContext } from "@d4ario0/stdx/node";
 
 Logger.configure({ format: "json", context: NodeLogContext.current });
 
@@ -186,9 +186,9 @@ A `Redactable` method that throws, or never settles on a plain value, logs `[Red
 `sink` replaces the console with your own function, or a list of them. `Logger.make` builds an independent logger that `configure` does not touch, which is what tests want:
 
 ```ts twoslash
-import { Console, Log, Logger } from "@d4ario0/stdx";
+import { Console, Logging, Logger } from "@d4ario0/stdx";
 
-const sink = Log.Sink.memory();
+const sink = Logging.Sink.memory();
 const log = Logger.make({ level: "debug", sink });
 
 log.debug("Cache miss for {key}", { key: "user:1" });
@@ -199,15 +199,41 @@ Console.log(sink.records[0]?.message, sink.records[0]?.fields);
 Cache miss for user:1 { key: 'user:1' }
 ```
 
-A library can also accept a `Logger` from the application: it is an interface, so a test can pass any object with the level methods. `Log.Sink` has file and batched sinks, and `Log.Formatter` turns a record into text if you write your own. A sink that throws is a defect and causes a `Panic`.
+A library can also accept a `Logger` from the application: it is an interface, so a test can pass any object with the level methods. `Logging.Sink` has file and batched sinks, and `Logging.Formatter` turns a record into text if you write your own.
 
 On Cloudflare Workers, log objects rather than JSON text. Workers Logs indexes the keys of an object passed to the console, while `format: "json"` writes a string that stays message text. `Formatter.structured` returns the object, and the console sink passes it on unchanged:
 
 ```ts twoslash
-import { Log, Logger } from "@d4ario0/stdx";
+import { Logging, Logger } from "@d4ario0/stdx";
 
-Logger.configure({ sink: Log.Sink.console({ formatter: Log.Formatter.structured }) });
+Logger.configure({ sink: Logging.Sink.console({ formatter: Logging.Formatter.structured }) });
 Logger.warn("Slow request", { ms: 250 }); // console.warn({ timestamp, level, message, ms })
+```
+
+## When logging fails
+
+A logger call never throws, so a full disk cannot take a request down with it. The failure goes to `console.error` instead:
+
+| What fails | What happens to the message |
+|---|---|
+| A sink throws, or an async sink rejects | The other sinks still get it |
+| `context` throws | It is written without the context fields |
+| A field throws while it is read | It is written with no fields and unfilled placeholders, because nothing could be masked |
+| A batched sink is already closed | It is dropped |
+
+Each source is reported once, so a sink that stays down does not flood the console. A later, different failure of the same source is not reported either.
+
+File and batched sinks write in the background. A batch that fails is not retried, and later batches are still written. `flush()` and `close()` return the first failure:
+
+```ts twoslash
+import { FileSystem, Logger, Logging } from "@d4ario0/stdx";
+
+const file = Logging.Sink.file(FileSystem.memory(), "/app.jsonl").getOrThrow();
+const log = Logger.make({ sink: file });
+log.info("Ready");
+
+const closed = await file.close(); // call it before the process exits
+if (!closed.ok) console.error("Some log lines were lost", closed.error);
 ```
 
 ## Taking over a library's logs

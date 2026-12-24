@@ -12,23 +12,24 @@ Send records somewhere. A `Sink` is a function that takes a record. This module 
   failure. Use it when the destination is written asynchronously.
 
 `filter(sink, accept)` wraps a sink so it only sees accepted records, and `combine(...sinks)` delivers each
-record to several sinks in order. A sink that throws is a defect and raises a `Panic`.
+record to several sinks in order. A logger never rethrows what a sink throws: it writes the failure to
+`console.error`, once per sink, and carries on with the other sinks.
 
 ## Import
 
 ```ts
-import { Log } from "@d4ario0/stdx"; // used as Log.Sink
+import { Logging } from "@d4ario0/stdx"; // used as Logging.Sink
 // or from the folder subpath
-import { Sink } from "@d4ario0/stdx/Logging";
+import { Sink } from "@d4ario0/stdx/logging";
 ```
 
 ## Example
 
 ```ts twoslash
-import { Log } from "@d4ario0/stdx";
+import { Logging } from "@d4ario0/stdx";
 
-const sink = Log.Sink.memory();
-sink(Log.LogRecord.make({ message: "Ready", logLevel: "info" }));
+const sink = Logging.Sink.memory();
+sink(Logging.LogRecord.make({ message: "Ready", logLevel: "info" }));
 sink.records[0]?.message; // "Ready"
 ```
 
@@ -56,7 +57,8 @@ Apply a predicate before the destination does any work.
 function combine(...sinks: Sink[]): Sink
 ```
 
-Deliver to each destination in order.
+Deliver to each destination in order. One that throws is reported on `console.error` and does not
+stop the others.
 
 ### `memory`
 
@@ -81,12 +83,13 @@ function batched<T, E = never>(format: Formatter<T>, options: BatchOptions<T, E>
 ```
 
 Queue formatted output for serialized delivery. Await `close()` to drain pending records.
+A failed batch is not retried, and later batches are still delivered.
 
 **Returns** A sink whose `flush()` and `close()` retain the first delivery failure, or
 `InvalidWindow` unless `window` is an integer from 0 to 2,147,483,647 ms. A thrown or rejected
 flush callback rejects `flush()` and `close()` with `Panic`.
-
-**Throws** The returned sink throws `Panic` if called after closing or if formatting throws.
+The sink itself never throws: a record written after closing, or one that cannot be formatted, is
+dropped and reported once on `console.error`.
 
 ### `file`
 
@@ -103,10 +106,10 @@ or `InvalidWindow` unless `window` is an integer from 0 to 2,147,483,647 ms.
 **Example**
 
 ```ts twoslash
-import { FileSystem, Log, Logger } from "@d4ario0/stdx";
+import { FileSystem, Logging, Logger } from "@d4ario0/stdx";
 
 const fs = FileSystem.memory();
-const sink = Log.Sink.file(fs, "/app.jsonl").getOrThrow();
+const sink = Logging.Sink.file(fs, "/app.jsonl").getOrThrow();
 Logger.make({ sink }).info("ready");
 const closed = await sink.close(); // Err(FileSystemError) if an append failed
 // /app.jsonl now holds one line:

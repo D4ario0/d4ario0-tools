@@ -12,13 +12,13 @@ requires it. A password may be wrapped in `Redacted`. Lengths are in bytes, and 
 ## Import
 
 ```ts
-import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+import { NodeCrypto } from "@d4ario0/stdx/node";
 ```
 
 ## Example
 
 ```ts twoslash
-import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+import { NodeCrypto } from "@d4ario0/stdx/node";
 
 const { Kdf } = NodeCrypto;
 const key = Kdf.scrypt("correct horse", { salt: "per-user salt", length: 32 }).getOrThrow();

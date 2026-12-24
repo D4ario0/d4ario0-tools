@@ -7,7 +7,7 @@ The file system port: the `FileSystem` interface that runtime adapters implement
 `FileSystemError`, helpers that work over any adapter, and an in-memory adapter.
 
 Paths are `/`-separated strings. Adapters decide how relative paths resolve: the Node adapter
-(`@d4ario0/stdx/Runtime/Node`) uses the working directory, `memory` uses its root.
+(`@d4ario0/stdx/node`) uses the working directory, `memory` uses its root.
 Text is UTF-8. Every operation resolves to a `Result`; expected I/O failures are
 `FileSystemError` values with a portable `reason` and the host's raw `code`.
 
@@ -20,7 +20,7 @@ unused backends stay out of the bundle.
 ```ts
 import { FileSystem } from "@d4ario0/stdx";
 // or from the subpath
-import * as FileSystem from "@d4ario0/stdx/FileSystem";
+import * as FileSystem from "@d4ario0/stdx/file-system";
 ```
 
 ## Example
@@ -33,7 +33,7 @@ const text = await FileSystem.readText(fs, "/config/app.json"); // Ok('{"port":8
 await fs.appendFile("/logs/app.log", "ready\n"); // Err: NotFound, /logs does not exist
 
 // Pick the backend from config: "memory://", "file:///var/app" or "./data".
-// import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+// import { NodeFileSystem } from "@d4ario0/stdx/node";
 const open = (dataDir: string) => FileSystem.open(dataDir, {
   Memory: () => FileSystem.memory(),
   // File: ({ path }) => NodeFileSystem.at(path),

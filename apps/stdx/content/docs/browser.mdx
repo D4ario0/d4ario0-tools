@@ -3,12 +3,12 @@ title: Using Browser APIs
 description: Camera, clipboard, geolocation, permissions and printing with failures as values.
 ---
 
-Import the browser adapters from `@d4ario0/stdx/Runtime/Browser`. They are never exported from the root, so server code cannot pull them in by accident.
+Import the browser adapters from `@d4ario0/stdx/browser`. They are never exported from the root, so server code cannot pull them in by accident.
 
 ## Clipboard
 
 ```ts twoslash
-import { Clipboard } from "@d4ario0/stdx/Runtime/Browser";
+import { Clipboard } from "@d4ario0/stdx/browser";
 
 declare const button: HTMLButtonElement;
 declare function toast(message: string): void;
@@ -26,7 +26,7 @@ Browsers expose the clipboard only in secure contexts. Most allow writes only du
 Pass a `timeout`. Without one the browser can wait forever:
 
 ```ts twoslash
-import { Geolocation } from "@d4ario0/stdx/Runtime/Browser";
+import { Geolocation } from "@d4ario0/stdx/browser";
 
 const here = await Geolocation.current({ timeout: 10_000 });
 if (here.ok) console.log(here.value.coords.latitude, here.value.coords.longitude);
@@ -35,7 +35,7 @@ if (here.ok) console.log(here.value.coords.latitude, here.value.coords.longitude
 `Geolocation.watch` returns a `Ref`. The browser's watch starts with the first subscriber and stops with the last:
 
 ```ts twoslash
-import { Geolocation } from "@d4ario0/stdx/Runtime/Browser";
+import { Geolocation } from "@d4ario0/stdx/browser";
 
 const position = Geolocation.watch({ enableHighAccuracy: true });
 const stop = position.subscribe(r => {
@@ -49,7 +49,7 @@ stop();
 Read a state without triggering the prompt. `watch` returns a `Ref` that follows the state:
 
 ```ts twoslash
-import { Permissions } from "@d4ario0/stdx/Runtime/Browser";
+import { Permissions } from "@d4ario0/stdx/browser";
 
 const geo = Permissions.watch("geolocation");
 const stop = geo.subscribe(r => {
@@ -63,7 +63,7 @@ Supported names differ per browser. An unknown name becomes `UnsupportedPermissi
 ## Printing
 
 ```ts twoslash
-import { Print } from "@d4ario0/stdx/Runtime/Browser";
+import { Print } from "@d4ario0/stdx/browser";
 
 declare const invoice: HTMLElement;
 
@@ -77,7 +77,7 @@ Print.printElement(invoice);
 `Camera.start` opens a camera into a `<video>`. A stale `deviceId` or an unmet constraint falls back to `facing`, then to any camera. Permission and in-use errors fail at once:
 
 ```ts twoslash
-import { Camera } from "@d4ario0/stdx/Runtime/Browser";
+import { Camera } from "@d4ario0/stdx/browser";
 
 declare const video: HTMLVideoElement;
 

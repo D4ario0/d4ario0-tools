@@ -18,7 +18,7 @@ import { pathToFileURL } from "node:url";
 const app = process.cwd();
 const ts = (await import(pathToFileURL(createRequire(join(app, "package.json")).resolve("ts6")).href)).default;
 const config0 = (await import(pathToFileURL(join(app, "reference.config.mjs")).href)).default;
-const { pkg, areaTitles, areaOrder, classify, areaModes = {}, notices = {}, plainFolders = [], flat: flatOutput = false } = config0;
+const { pkg, areaTitles, areaOrder, classify, areaModes = {}, notices = {}, plainFolders = [], flat: flatOutput = false, folderPath = folder => `${pkg}/${folder}` } = config0;
 const pkgDir = resolve(app, config0.dir);
 const src = join(pkgDir, "src");
 const out = join(app, "content/docs/reference");
@@ -241,7 +241,7 @@ const addExample = (id, raw, mod) => {
       names.delete(mod.importName);
     } else if (folderNs) {
       const usesBase = new RegExp(`${notMember}${mod.base}\\.[a-zA-Z]`).test(body);
-      if (usesBase && !new RegExp(`import[^;]*\\b${mod.base}\\b`).test(body)) lines.push(`import { ${mod.base} } from "${pkg}/${mod.rel.split("/")[0]}";`);
+      if (usesBase && !new RegExp(`import[^;]*\\b${mod.base}\\b`).test(body)) lines.push(`import { ${mod.base} } from "${folderPath(mod.rel.split("/")[0])}";`);
       names.delete(mod.base);
     } else if (ownNs && new RegExp(`${notMember}${ownNs}\\.[a-zA-Z]`).test(body)) names.add(ownNs);
     for (const n of [...names]) if (new RegExp(`import[^;]*\\b${n}\\b`).test(body)) names.delete(n);
@@ -408,7 +408,7 @@ for (const mod of modules) {
   const folderNs = folderNamespace(mod);
   const flat = exportsOf.filter(e => rootExports.has(e.name));
   const importLines = [];
-  if (folderNs) importLines.push(`import { ${folderNs} } from "${pkg}"; // used as ${folderNs}.${mod.base}`, `// or from the folder subpath\nimport { ${mod.base} } from "${pkg}/${mod.rel.split("/")[0]}";`);
+  if (folderNs) importLines.push(`import { ${folderNs} } from "${pkg}"; // used as ${folderNs}.${mod.base}`, `// or from the folder subpath\nimport { ${mod.base} } from "${folderPath(mod.rel.split("/")[0])}";`);
   else if (ns) importLines.push(`import { ${ns} } from "${pkg}";`);
   else if (flat.length && !isAdapter(mod.area))
     importLines.push(`import { ${flat.slice(0, 4).map(e => e.name).join(", ")} } from "${pkg}";`);
@@ -416,6 +416,9 @@ for (const mod of modules) {
     importLines.push(`import { ${mod.importName} } from "${mod.importPath}";`);
   } else if (folderNs) {
     // handled above
+  } else if (exportsOf.length > flat.length && flat.some(e => e.name === mod.base && resolveAlias(e).flags & ts.SymbolFlags.Class)) {
+    // The root exports the class; its functions, errors and types stay in the subpath.
+    importLines.push(`// or the class with its functions, errors and types\nimport * as ${mod.base} from "${mod.importPath}";`);
   } else if (mod.rel.includes("/") || !ns) {
     importLines.push(ns ? `// or from the subpath\nimport * as ${ns} from "${mod.importPath}";` : `import { ${exportsOf.slice(0, 3).map(e => e.name).join(", ")} } from "${mod.importPath}";`);
   } else importLines.push(`// or from the subpath\nimport * as ${ns} from "${mod.importPath}";`);

@@ -16,7 +16,7 @@ when the key is unusable. Sign and verify exactly the same bytes: text is UTF-8,
 ```ts
 import { Crypto } from "@d4ario0/stdx"; // used as Crypto.Mac
 // or from the folder subpath
-import { Mac } from "@d4ario0/stdx/Crypto";
+import { Mac } from "@d4ario0/stdx/crypto";
 ```
 
 ## Example
@@ -24,7 +24,7 @@ import { Mac } from "@d4ario0/stdx/Crypto";
 ```ts twoslash
 import { Result } from "@d4ario0/stdx";
 import { Base64 } from "@d4ario0/stdx";
-import { Mac } from "@d4ario0/stdx/Crypto";
+import { Mac } from "@d4ario0/stdx/crypto";
 
 const signed = await Result.gen(async function* () {
   const key = yield* Mac.generateKey();
@@ -57,7 +57,7 @@ Generate a non-extractable HMAC key for signing and verification.
 **Example**
 
 ```ts twoslash
-import { Mac } from "@d4ario0/stdx/Crypto";
+import { Mac } from "@d4ario0/stdx/crypto";
 // ---cut---
 (await Mac.generateKey("SHA-512")).getOrThrow().extractable; // false
 ```
@@ -81,7 +81,7 @@ Import existing secret bytes as a non-extractable HMAC key.
 **Example**
 
 ```ts twoslash
-import { Mac } from "@d4ario0/stdx/Crypto";
+import { Mac } from "@d4ario0/stdx/crypto";
 // ---cut---
 const secret = crypto.getRandomValues(new Uint8Array(32));
 const key = await Mac.key(secret);
@@ -107,7 +107,7 @@ Authenticate a message using the hash bound to the key.
 **Example**
 
 ```ts twoslash
-import { Mac } from "@d4ario0/stdx/Crypto";
+import { Mac } from "@d4ario0/stdx/crypto";
 // ---cut---
 const key = (await Mac.generateKey()).getOrThrow();
 (await Mac.sign("hello", key)).getOrThrow().length; // 32
@@ -133,7 +133,7 @@ Verify a complete HMAC tag with Web Crypto.
 **Example**
 
 ```ts twoslash
-import { Mac } from "@d4ario0/stdx/Crypto";
+import { Mac } from "@d4ario0/stdx/crypto";
 // ---cut---
 const key = (await Mac.generateKey()).getOrThrow();
 const tag = (await Mac.sign("hello", key)).getOrThrow();

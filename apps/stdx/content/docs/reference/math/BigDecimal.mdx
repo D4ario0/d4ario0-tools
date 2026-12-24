@@ -13,8 +13,8 @@ compare structurally equal.
 
 ```ts
 import { BigDecimal } from "@d4ario0/stdx";
-// or from the subpath
-import * as BigDecimal from "@d4ario0/stdx/Math/BigDecimal";
+// or the class with its functions, errors and types
+import * as BigDecimal from "@d4ario0/stdx/big-decimal";
 ```
 
 ## Example
@@ -134,6 +134,13 @@ new (props: { coefficient: bigint; scale: number; })
 
 | Member | Type | Description |
 | --- | --- | --- |
+| `zero` | `BigDecimal` | The value `0`. |
+| `one` | `BigDecimal` | The value `1`. |
+| `make` | `(coefficient: bigint, scale?: number): Result<BigDecimal, MathError>` | Create `coefficient × 10^-scale`. See `make`. |
+| `parse` | `(text: string): Result<BigDecimal, MathError>` | Parse decimal text exactly. See `parse`. |
+| `fromInt` | `(value: bigint): BigDecimal; (value: number): Result<BigDecimal, MathError>` | Convert an integer. A `bigint` always succeeds. See `fromInt`. |
+| `fromNumber` | `(value: number): Result<BigDecimal, MathError>` | Convert a finite number using its shortest spelling. See `fromNumber`. |
+| `sum` | `(values: Iterable<BigDecimal>): BigDecimal` | Add values exactly. See `sum`. |
 | `is` | `<T extends Value>(this: abstract new (...args: never[]) => T, value: unknown): value is T` |  |
 
 An immutable decimal number. Build one with `make`, `parse` or `fromNumber`.

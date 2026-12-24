@@ -12,12 +12,15 @@ A string message can name fields in braces: `"Saved {rows} rows"`. Put an error 
 field: formatters keep its name, message, payload, stack and cause chain. Log a failed `Result`
 without unwrapping it with `result.tapError(log.failure("Lookup failed"))`.
 
+Logging never throws. If a sink or `context` throws, the failure is written to `console.error`,
+once per source, and the message still goes to the other sinks.
+
 ## Import
 
 ```ts
 import { Logger } from "@d4ario0/stdx";
 // or from the subpath
-import * as Logger from "@d4ario0/stdx/Logging/Logger";
+import * as Logger from "@d4ario0/stdx/logger";
 ```
 
 ## Example
@@ -43,9 +46,9 @@ it. Use it in tests, or to hand a library a logger of its own.
 **Example**
 
 ```ts twoslash
-import { Log, Logger } from "@d4ario0/stdx";
+import { Logging, Logger } from "@d4ario0/stdx";
 // ---cut---
-const sink = Log.Sink.memory();
+const sink = Logging.Sink.memory();
 const log = Logger.make({ level: "debug", sink });
 log.debug("Cache miss for {key}", { key: "user:1" });
 sink.records[0]?.message; // "Cache miss for user:1"
@@ -239,7 +242,7 @@ interface Settings
 | `readonly redact?` | `readonly (string \| RegExp)[] \| undefined` | Field names, or patterns, whose values are replaced by `[Redacted]` at any depth. Names ignore case. |
 | `readonly sink?` | `Sink \| readonly Sink[] \| undefined` | Your own output instead of the console. A list writes to each in order. |
 | `readonly fields?` | `Readonly<Record<string, unknown>> \| undefined` | Fields added to every message. |
-| `readonly context?` | `(() => Fields \| undefined) \| undefined` | Fields for the code that is running now, read on every message, such as a request id kept in `AsyncLocalStorage`. `NodeLogContext.current` from `@d4ario0/stdx/Runtime/Node` provides one. They override `fields` and are overridden by `with` and the message's own fields. |
+| `readonly context?` | `(() => Fields \| undefined) \| undefined` | Fields for the code that is running now, read on every message, such as a request id kept in `AsyncLocalStorage`. `NodeLogContext.current` from `@d4ario0/stdx/node` provides one. They override `fields` and are overridden by `with` and the message's own fields. |
 
 How a logger writes. Every setting is optional.
 

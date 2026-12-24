@@ -10,13 +10,13 @@ shape as `Crypto.Aead`, so either side can open what the other sealed with the s
 ## Import
 
 ```ts
-import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+import { NodeCrypto } from "@d4ario0/stdx/node";
 ```
 
 ## Example
 
 ```ts twoslash
-import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+import { NodeCrypto } from "@d4ario0/stdx/node";
 
 const key = NodeCrypto.SecureRandom.randomBytes(32).getOrThrow();
 const sealed = NodeCrypto.Cipher.aead("AES-GCM", key).seal("secret");

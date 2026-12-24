@@ -14,14 +14,14 @@ from one `KeySpec` union. Named to avoid clashing with core's in-process `Cache`
 ## Import
 
 ```ts
-import { TypedCache } from "@d4ario0/stdx/Unstable";
+import { TypedCache } from "@d4ario0/stdx/unstable";
 ```
 
 ## Example
 
 ```ts twoslash
 import { Temporal } from "@d4ario0/stdx";
-import { KeyValueStore, MemoryAdapter, TupleKeyring, TypedCache, type KeySpec } from "@d4ario0/stdx/Unstable";
+import { KeyValueStore, MemoryAdapter, TupleKeyring, TypedCache, type KeySpec } from "@d4ario0/stdx/unstable";
 
 type Specs = KeySpec<["user", "seen", userId: string], Temporal.Instant>;
 const cache = new TypedCache<Specs>({

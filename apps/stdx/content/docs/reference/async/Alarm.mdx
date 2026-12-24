@@ -18,7 +18,7 @@ alarm slot with `fromBackend`; `@d4ario0/stdx` then starts no local timers.
 ```ts
 import { Alarm } from "@d4ario0/stdx";
 // or from the subpath
-import * as Alarm from "@d4ario0/stdx/Async/Alarm";
+import * as Alarm from "@d4ario0/stdx/alarm";
 ```
 
 ## Example
@@ -44,10 +44,10 @@ Adapt a host's single alarm slot without starting any local timers.
 ### `make`
 
 ```ts
-function make(handler: (at: Instant) => void | Promise<void>, options?: { clock?: Clock.Clock; onError?: (cause: unknown) => void; }): LocalAlarm
+function make(handler: (at: Instant) => void | Promise<void>, options?: LocalOptions): LocalAlarm
 ```
 
-Create an in-process alarm. The slot is cleared before delivery so the handler can reschedule.
+Create a `LocalAlarm`.
 
 **Returns** A local alarm. Wait or handler failures appear in `lastError()` as `DeliveryError`, not in the result of `set()`.
 
@@ -73,6 +73,33 @@ new (props: { at: Instant; phase: "wait" | "handler"; cause: unknown; })
 | `cause` | `unknown` |  |
 
 A scheduled delivery failed after set() accepted the deadline.
+
+### `LocalAlarm`
+
+```ts
+class LocalAlarm implements Alarm
+new (handler: (at: Instant) => void | Promise<void>, options?: LocalOptions)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly lastError` | `(): DeliveryError \| undefined` | Most recent delivery failure, retained until another failure replaces it. |
+| `readonly get` | `(): AsyncResult<Instant \| undefined, never>` | Read the pending deadline, or `undefined` if none is set. |
+| `readonly set` | `(at: Instant): AsyncResult<void, never>` | Replace the pending deadline. Success confirms scheduling, not delivery. |
+| `readonly delete` | `(): AsyncResult<void, never>` | Cancel the pending deadline. |
+
+An in-process alarm with a record of the latest delivery failure. The slot is cleared before
+delivery so the handler can reschedule. Its members are bound, so they can be passed around on
+their own.
+
+**Example**
+
+```ts twoslash
+import { LocalAlarm } from "@d4ario0/stdx/alarm";
+
+const alarm = new LocalAlarm(at => { console.log(at); });
+await alarm.get(); // Ok(undefined)
+```
 
 ## Interfaces
 
@@ -104,17 +131,15 @@ interface Alarm<E = never>
 
 A single pending deadline. Backend failures use the error channel `E`.
 
-### `LocalAlarm`
+### `LocalOptions`
 
 ```ts
-interface LocalAlarm
+interface LocalOptions
 ```
 
 | Member | Type | Description |
 | --- | --- | --- |
-| `lastError` | `(): DeliveryError \| undefined` | Most recent delivery failure, retained until another failure replaces it. |
-| `get` | `(): AsyncResult<Temporal.Instant \| undefined, never>` | Read the pending deadline, or `undefined` if none is set. |
-| `set` | `(at: Instant): AsyncResult<void, never>` | Replace the pending deadline. Success confirms scheduling, not delivery. |
-| `delete` | `(): AsyncResult<void, never>` | Cancel the pending deadline. |
+| `readonly clock?` | `Clock.Clock \| undefined` | Defaults to `Clock.system`. |
+| `readonly onError?` | `((cause: unknown) => void) \| undefined` | Called with the cause of each delivery failure. |
 
-An in-process alarm with a record of the latest delivery failure.
+Settings for an in-process alarm.

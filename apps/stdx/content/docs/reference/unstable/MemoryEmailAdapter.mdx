@@ -16,13 +16,13 @@ chosen messages throw, to exercise retries and error handling.
 ## Import
 
 ```ts
-import { MemoryEmailAdapter } from "@d4ario0/stdx/Unstable";
+import { MemoryEmailAdapter } from "@d4ario0/stdx/unstable";
 ```
 
 ## Example
 
 ```ts twoslash
-import { EmailClient, EmailUnavailableError, MemoryEmailAdapter } from "@d4ario0/stdx/Unstable";
+import { EmailClient, EmailUnavailableError, MemoryEmailAdapter } from "@d4ario0/stdx/unstable";
 
 const outbox = MemoryEmailAdapter({
   fail: (_message, attempt) => (attempt === 0 ? new EmailUnavailableError({ message: "down" }) : undefined),

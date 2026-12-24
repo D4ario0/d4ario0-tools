@@ -3,29 +3,80 @@ title: Imports and Subpaths
 description: Where each export comes from, and what never comes from the root.
 ---
 
-Every public module is available from the package root and from its subpath. They are the same code:
+Import modules from the root, or a single module from its subpath. Both load the same code:
 
 ```ts twoslash
-import { Hex } from "@d4ario0/stdx";
-import * as HexModule from "@d4ario0/stdx/Encoding/Hex";
+import { Logging, Result, Schema } from "@d4ario0/stdx";
+import { err, fn, gen, ok } from "@d4ario0/stdx/result";
+import { Element } from "@d4ario0/stdx/xml";
 ```
 
-Folder subpaths group related modules and never expose anything the root does not: `@d4ario0/stdx/Async`, `/Data`, `/Encoding`, `/Crypto`, `/Http`, `/Logging`, `/Math`, `/Net` and `/Stream`.
+From the root, most modules are namespaces, as in `Xml.parse(text)`. From a subpath you get the exports themselves, so you can name the ones you need, or keep the namespace with `import * as Xml from "@d4ario0/stdx/xml"`.
+
+## Classes
+
+A module built around one class is that class, from the root and from its subpath:
+
+```ts twoslash
+import { Cache, Deferred, Queue } from "@d4ario0/stdx";
+
+const cache = Cache.make<string, number>({ capacity: 100 });
+const ready = new Deferred<string>();
+const jobs = Queue.unbounded<string>();
+```
+
+These are `Cache`, `Cron`, `Deferred`, `Queue`, `Semaphore`, `Graph`, `PriorityQueue`, `Trie`, `BigDecimal` and `Rational`. A constructor never throws: a class whose options can be invalid has a static `make` that returns a `Result`.
+
+Their errors, types and function forms come from the subpath only:
+
+```ts twoslash
+import { InvalidCapacity, type Dequeue } from "@d4ario0/stdx/queue";
+import * as Cache from "@d4ario0/stdx/cache"; // Cache.get(cache, key)
+```
+
+## Finding a subpath
+
+A subpath is the module name in lowercase, with a dash between words:
+
+| Module | Subpath |
+|---|---|
+| `Result` | `@d4ario0/stdx/result` |
+| `Xml` | `@d4ario0/stdx/xml` |
+| `PriorityQueue` | `@d4ario0/stdx/priority-queue` |
+| `HttpClient` | `@d4ario0/stdx/http-client` |
+| `Crypto.Aead` | `@d4ario0/stdx/crypto/aead` |
+
+Crypto modules keep the `crypto/` prefix, because `/hash` is the `Hash` module for hashing values within a process.
+
+Related modules are also grouped: `/async`, `/crypto`, `/data`, `/encoding`, `/http`, `/logging`, `/math`, `/net` and `/stream`.
 
 ## Runtime adapters
 
-Code that needs one runtime comes from `Runtime/<Runtime>`, never from the root:
+Code that needs one runtime has its own subpath and is never exported from the root:
 
 | Import | Holds |
 |---|---|
-| `@d4ario0/stdx/Runtime/Node` | `NodeFileSystem`, `NodeCrypto` |
-| `@d4ario0/stdx/Runtime/Browser` | `Camera`, `Clipboard`, `Geolocation`, `Permissions`, `Print` |
+| `@d4ario0/stdx/node` | `NodeFileSystem`, `NodeCrypto`, `NodeLogContext` |
+| `@d4ario0/stdx/browser` | `Camera`, `Clipboard`, `Geolocation`, `Permissions`, `Print` |
 
 Portable code never imports them.
 
 ## Unstable modules
 
-`@d4ario0/stdx/Unstable` holds modules on probation (`Storage`, `RateLimiter`, `MemoryRateLimitAdapter`). Any release may break them. Each is promoted to a stable path or rejected, and the unstable path is deprecated either way. The root never exports them.
+`@d4ario0/stdx/unstable` holds modules on probation, such as `KeyValueStore`, `RateLimiter` and `EmailClient`. Any release may break them. Each is promoted to a stable path or rejected, and the unstable path is deprecated either way. The root never exports them.
+
+Their adapters are at `/unstable/node`, `/unstable/browser` and `/unstable/cloudflare`. `/unstable/kysely` is separate because it needs Kysely installed.
+
+## PascalCase paths
+
+The original paths still work and load the same files, so old and new imports can be mixed:
+
+| Original | Lowercase |
+|---|---|
+| `@d4ario0/stdx/Encoding/Xml` | `@d4ario0/stdx/xml` |
+| `@d4ario0/stdx/Crypto/Hash` | `@d4ario0/stdx/crypto/hash` |
+| `@d4ario0/stdx/Runtime/Node` | `@d4ario0/stdx/node` |
+| `@d4ario0/stdx/Unstable/Storage` | `@d4ario0/stdx/unstable/storage` |
 
 ## Bundle size
 

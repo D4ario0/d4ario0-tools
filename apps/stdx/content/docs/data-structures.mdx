@@ -10,9 +10,9 @@ These three structures are immutable: every update returns a new value and leave
 A `Trie` stores values by string key. Look up an exact key, list the keys under a prefix, or find the longest stored key that starts an input, which is how a router picks a handler:
 
 ```ts twoslash
-import * as Trie from "@d4ario0/stdx/Trie";
+import * as Trie from "@d4ario0/stdx/trie";
 
-const routes = Trie.make(["/", "home"], ["/users/", "users"], ["/users/me", "profile"]);
+const routes = Trie.of(["/", "home"], ["/users/", "users"], ["/users/me", "profile"]);
 
 routes.longestPrefixOf("/users/42"); // ["/users/", "users"]
 routes.longestPrefixOf("/about"); // ["/", "home"]
@@ -24,9 +24,9 @@ Keys are compared exactly: case-sensitive, with no Unicode normalization. Iterat
 An update shares the unchanged branches with the original:
 
 ```ts twoslash
-import * as Trie from "@d4ario0/stdx/Trie";
+import * as Trie from "@d4ario0/stdx/trie";
 
-const before = Trie.make(["apple", 1], ["apply", 2]);
+const before = Trie.of(["apple", 1], ["apply", 2]);
 const after = before.insert("apt", 3);
 
 before.has("apt"); // false
@@ -38,7 +38,7 @@ after.has("apt"); // true
 A `Graph` is a weighted graph of vertices and edges. `shortestPath` finds the cheapest route by total weight, `bfs` visits by hop count, and `topologicalSort` orders tasks so each comes after the ones it depends on. Graphs are directed by default; pass `false` to `Graph.empty` for two-way edges.
 
 ```ts twoslash
-import * as Graph from "@d4ario0/stdx/Graph";
+import * as Graph from "@d4ario0/stdx/graph";
 
 const routes = Graph.empty<string>(false)
   .addEdge("Port", "Park", 9)
@@ -58,7 +58,7 @@ Adding an edge creates any missing vertex, and object vertices match by identity
 Add an edge from each task to what depends on it, then sort:
 
 ```ts twoslash
-import * as Graph from "@d4ario0/stdx/Graph";
+import * as Graph from "@d4ario0/stdx/graph";
 
 const build = Graph.empty<string>()
   .addEdge("install", "compile")
@@ -76,11 +76,11 @@ build.topologicalSort().getOrThrow(); // ["install", "compile", "test", "package
 Items come out in comparator order, and items with equal priority come out in insertion order. The comparator follows `Array.sort`: a negative result puts the first argument ahead. `insert` and `pop` return the updated queue, so keep what they return:
 
 ```ts twoslash
-import * as PriorityQueue from "@d4ario0/stdx/PriorityQueue";
+import * as PriorityQueue from "@d4ario0/stdx/priority-queue";
 
 type Job = { name: string; priority: number };
 
-const jobs = PriorityQueue.make<Job>(
+const jobs = PriorityQueue.of<Job>(
   (a, b) => b.priority - a.priority, // largest priority first
   { name: "email", priority: 1 },
   { name: "payment", priority: 9 },

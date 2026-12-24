@@ -16,13 +16,13 @@ the global. Which algorithms work still depends on the host.
 ```ts
 import { Crypto } from "@d4ario0/stdx"; // used as Crypto.WebCrypto
 // or from the folder subpath
-import { WebCrypto } from "@d4ario0/stdx/Crypto";
+import { WebCrypto } from "@d4ario0/stdx/crypto";
 ```
 
 ## Example
 
 ```ts twoslash
-import * as WebCrypto from "@d4ario0/stdx/Crypto/WebCrypto";
+import * as WebCrypto from "@d4ario0/stdx/crypto/web-crypto";
 const available = WebCrypto.get().ok;
 ```
 
@@ -46,7 +46,7 @@ Resolve the Web Crypto provider for this call.
 **Example**
 
 ```ts twoslash
-import { WebCrypto } from "@d4ario0/stdx/Crypto";
+import { WebCrypto } from "@d4ario0/stdx/crypto";
 // ---cut---
 const providerFor = (options: { provider?: Crypto }) => WebCrypto.get(options.provider, "Token.sign"); // Err names Token.sign
 ```

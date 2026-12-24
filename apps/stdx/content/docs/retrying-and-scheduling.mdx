@@ -44,10 +44,10 @@ Five fields imply zero seconds. A sixth field goes first and sets seconds. The t
 import { Cron } from "@d4ario0/stdx";
 
 const daily = Cron.parse("0 9 * * *");
-if (daily.ok) Cron.format(daily.value); // "0 9 * * *"
+if (daily.ok) daily.value.format(); // "0 9 * * *"
 ```
 
-`Cron.parse` returns a `Cron.ParseError` for a bad expression, and `Cron.next` can fail when no occurrence exists.
+`Cron.parse` returns a `CronParseError` for a bad expression, and `next()` can fail when no occurrence exists.
 
 ## Fire work with an alarm
 
@@ -60,11 +60,11 @@ const weekdays = Cron.parse("0 9 * * 1-5").getOrThrow();
 
 const alarm = Alarm.make(async at => {
   console.log("Sending the daily digest", at.toString());
-  const next = Cron.next(weekdays, at);
+  const next = weekdays.next(at);
   if (next.ok) await alarm.set(next.value);
 });
 
-const first = Cron.next(weekdays);
+const first = weekdays.next();
 if (first.ok) await alarm.set(first.value);
 ```
 
@@ -74,16 +74,18 @@ On platforms that own storage and delivery, such as Durable Objects, adapt the h
 
 ## Testing time
 
-`Clock.manual()` waits without a real timer. Advance it from the test:
+A `ManualClock` only moves when you advance it, so tests do not wait on real timers:
 
 ```ts twoslash
-import { Clock } from "@d4ario0/stdx";
+import { ManualClock } from "@d4ario0/stdx/clock";
 
-const clock = Clock.manual();
+const clock = new ManualClock();
 const wait = clock.sleep(100);
 clock.advance(100);
 await wait;
 ```
+
+Pass it wherever a module accepts a clock, for example `Cache.make({ capacity: 10, ttl: 100, clock })`. `Clock.manual()` creates the same thing.
 
 ## Reference
 

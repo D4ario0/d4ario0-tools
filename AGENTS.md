@@ -5,10 +5,10 @@ Personal standard library, published under the `@d4ario0` scope: `std`, the base
 | Package | Path | Contract |
 | --- | --- | --- |
 | `@d4ario0/stdx` | `pkgs/@stdx` | The base toolset. Runs in every JS runtime, no runtime dependencies. |
-| `@d4ario0/pki` | `pkgs/@pki` | Certificates, keys, keystores and signatures. Own release cycle. Depends on std only: the noble cryptography libraries are vendored as shims (`pnpm vendor:noble`). Has its own docs site in `apps/pki`, separate from std's `apps/stdx`. |
+| `@d4ario0/pki` | `pkgs/@pki` | Certificates, keys, keystores and signatures. Own release cycle. Depends on std only: the noble cryptography libraries are vendored in `pkgs/_internal/noble` (`pnpm vendor:noble`). Has its own docs site in `apps/pki`, separate from std's `apps/stdx`. |
 | `@d4ario0/barcode` | `pkgs/@barcode` | QR codes, 1D barcodes and their payload encodings (Base45): encoding, SVG and PNG rendering, QR decoding, and the browser `Scanner` and `Reader`. The QR encoder and decoder are ported from paulmillr/qr into `src/_internal/qr` (our code, see its README). Own release cycle. Depends on std. |
 
-`pkgs/_wasm-helpers` is not a package and is never published. It holds standalone Rust crates, each compiled on its own to one small WebAssembly module with no imports and no dependencies (we write the code, as with shims). A helper exists only for a step where it beats both TypeScript and the platform's native API, and holds only that step. Keep each module under 4 KB so browsers compile it synchronously and synchronous APIs stay synchronous. A package vendors one with `pnpm wasm:build <crate> <package dir>`, which writes `src/_internal/wasm/<crate name>/module.ts` and `VERSION`; `--check` fails if they drift from the source. The package's loader falls back to TypeScript where the runtime refuses to compile it (Cloudflare Workers).
+`pkgs/_wasm-helpers` is not a package and is never published. It holds standalone Rust crates, each compiled on its own to one small WebAssembly module with no imports and no dependencies (we write the code). A helper exists only for a step where it beats both TypeScript and the platform's native API, and holds only that step. Keep each module under 4 KB so browsers compile it synchronously and synchronous APIs stay synchronous. A package vendors one with `pnpm wasm:build <crate> <package dir>`, which writes `src/_internal/wasm/<crate name>/module.ts` and `VERSION`; `--check` fails if they drift from the source. The package's loader falls back to TypeScript where the runtime refuses to compile it (Cloudflare Workers).
 
 Each package versions independently. A module belongs in std unless it needs runtime dependencies or is a domain that will keep growing (PKI, barcodes); those become their own package, depending on std and nothing else from this repo unless they must.
 
@@ -26,7 +26,8 @@ Packages are Apache-2.0 and released with Changesets; each versions on its own.
 ## Modules
 
 - Module files use PascalCase: `Result.ts`, `Http/HttpClient.ts`.
-- Every public export is reachable from the package root (`import { HttpClient } from "@d4ario0/stdx"`) and from its subpath (`"@d4ario0/stdx/Http"`). Subpaths only organize code; they never expose something the root doesn't.
+- Every public export is reachable from the package root (`import { HttpClient } from "@d4ario0/stdx"`) and from its subpath (`"@d4ario0/stdx/Http"`). Subpaths only organize code; they never expose something the root doesn't. The exception is a module built around one class (`Cache`, `Cron`, `Deferred`, `Queue`, `Semaphore`, `Graph`, `PriorityQueue`, `Trie`, `BigDecimal`, `Rational`): the root and the folder barrel export the class under the module's name, and its errors, types and function forms are reachable only from the subpath.
+- std and pki also have lowercase subpaths next to the PascalCase ones (`@d4ario0/pki/x509`, `/node`), pointing at the same files: `Encoding/Xml.ts` is `/xml`, `PriorityQueue.ts` is `/priority-queue`, `Runtime/Node` is `/node`, `Unstable/Storage` is `/unstable/storage`. Folder names are dropped except `crypto/` (`/crypto/hash`), since `Hash.ts` is `/hash`. They are listed one by one: a new module needs its lowercase entry in both `exports` and `publishConfig.exports` (`pnpm run reference` in `apps/stdx` fails without it). Keep the lowercase entries before the PascalCase ones (editors suggest the first entry that matches) and use no wildcards (editors then suggest paths that do not resolve). The PascalCase entries exist for modules published before the rename; do not add new ones. Code, docs and doc comments use the lowercase paths.
 - `src/@Unstable/` mirrors the `src/` layout (modules, `_internal/`, `@Runtime/<Runtime>/`) and is the second exception to root reachability: it is reachable from `@d4ario0/<pkg>/Unstable` and its subpaths, never from the package root. Stable code never imports `src/@Unstable/` or any `@d4ario0/<pkg>/Unstable` subpath (enforced by `check:runtime`). Unstable code imports stable modules by relative path (`../Result.ts`), not the package name.
 - An unstable module that wraps a third-party library (today `src/@Unstable/Kysely.ts`) imports it with `import type` only, lists it as an optional peerDependency and a devDependency, and stays out of the `Unstable` barrel: it is reachable only from its own subpath (`@d4ario0/stdx/Unstable/Kysely`), so projects without the library still type-check the barrel. Register it in `integrations` in `apps/stdx/reference.config.mjs`.
 - `src/_internal/` is private. Never import it from another package or reference it in docs.
@@ -41,7 +42,7 @@ Packages are Apache-2.0 and released with Changesets; each versions on its own.
   - std has Node and Browser folders. pki has only `@Runtime/Node`, barcode only `@Runtime/Browser`. Other runtimes (Cloudflare) get a folder only where they have adapters; today that is std's `src/@Unstable/@Runtime/Cloudflare/`.
 - Graduation keeps paths. A module at `src/@Unstable/X.ts` with adapters at `src/@Unstable/@Runtime/<Runtime>/X.ts` moves to `src/X.ts` and `src/@Runtime/<Runtime>/X.ts`, adapters and tests (`test/@Unstable/` to `test/`) included. Relative imports of stable modules drop one `../`; imports between unstable modules stay as they are. Add the module to the package root and its folder barrel, and keep a deprecated re-export at the old `Unstable` path. Moving a module between packages follows the same rule; only the import specifiers between packages change.
 - Schema objects (`z.object`, `v.object`, ...) with more than one field put one field per line, in source, tests and doc examples. Same for the routes map of `HttpClient.make`.
-- Third-party code lives in `src/_internal/shims/<name>/` with its license, and is credited in the package `NOTICE`. Public modules wrap shims; consumers never see shim paths.
+- Third-party code lives in `pkgs/_internal/<name>/` with its license, and is credited in the `NOTICE` of each package that uses it. It is not a workspace package: packages import it by relative path and the build copies what they use into `dist/_internal/<name>/`, so never give `src/_internal/` a folder with the same name. Public modules wrap it; consumers never see these paths. Exception: `result-typescript` stays in std's `src/_internal/shims/`, because we edit it and it imports std's `Result` type.
 
 ## Dogfood
 
@@ -65,6 +66,10 @@ Fallible operations (parsing, validation, I/O, network, decoding untrusted input
 
 Infallible operations keep the plain contract: take values, return a value. This covers `Str`, `Num`, `Arr`, `Obj` and similar helpers, which mirror `String` and `Number` methods. Do not wrap a function in `Result` just for uniformity. If a helper only fails on caller bugs (broken invariants), it throws `Panic`.
 
+### Classes that hold state
+
+Export stateful types as classes with methods; the module functions delegate to them. A constructor never throws. If construction can fail, make the constructor private and add a static `make` that returns `Result` (`Cache.make`). Use a public constructor only when it cannot fail (`new Deferred()`). A collection built from a list of items uses `of`, like `Array.of` (`Trie.of`), not `make`. A class may have any method that works on its own data; anything that pulls in a separate chunk of code gets its own module, because bundlers keep unused methods. `size` is a property; other questions are methods (`isEmpty()`, `isDone()`). Keep methods on the prototype unless callers pass them around detached (`ManualClock`, `LocalAlarm`). A port with several implementations stays an interface that the classes implement (`Clock`, `Alarm`).
+
 ### Errors
 
 Errors come from the Data lineage (`Data/TaggedErrors.ts`), in the style of Effect:
@@ -78,6 +83,7 @@ export class ParseError extends TaggedError("ParseError")<{ input: string; messa
 - One class per failure variant. `_tag` is the discriminant; handle unions with `error.match({...})`.
 - Errors can be yielded: `yield* new ParseError({...})` inside a Result generator returns that failure.
 - `Panic` means a defect, not an expected failure. It never appears in a `Result` error type.
+- Logging is the exception: logger calls never throw, not even a `Panic`. Failures of sinks and callbacks go through `_internal/log/report.ts`.
 
 ### Writing fallible operations: `Result.fn`
 
@@ -109,4 +115,4 @@ export const loadConfig = Result.fn("loadConfig")(async function* (url: string) 
 
 `Temporal.ts` exports the native `globalThis.Temporal` when the runtime has it and falls back to the vendored `temporal-polyfill` otherwise. The fallback logic is in the polyfill's `full` entry. Types always come from the vendored `temporal-spec`.
 
-Update the polyfill with `pnpm vendor:temporal <version>`. Do not edit files under `src/_internal/shims/temporal-polyfill/` by hand.
+Update the polyfill with `pnpm vendor:temporal <version>`. Do not edit files under `pkgs/_internal/temporal-polyfill/` by hand.

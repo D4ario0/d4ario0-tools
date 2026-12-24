@@ -16,13 +16,13 @@ in-process reference adapter.
 ## Import
 
 ```ts
-import { KeyValueStore } from "@d4ario0/stdx/Unstable";
+import { KeyValueStore } from "@d4ario0/stdx/unstable";
 ```
 
 ## Example
 
 ```ts twoslash
-import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/Unstable";
+import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/unstable";
 
 const winners = KeyValueStore.make("LotteryWinnersKV", MemoryAdapter());
 await winners.set("ticket:1", "ada", 60);
@@ -91,7 +91,7 @@ stores have distinct types. A missing key is a `NotPresentError`, not a `null` v
 **Example**
 
 ```ts twoslash
-import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/Unstable";
+import { KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/unstable";
 
 const winners = KeyValueStore.make("LotteryWinnersKV", MemoryAdapter());
 await winners.get("ticket:1"); // Err(NotPresentError) until set

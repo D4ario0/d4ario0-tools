@@ -11,7 +11,7 @@ a success or stops at the first failure.
 
 ```ts
 import { assertUnreachable, NonExhaustiveError, AsyncResult, Result } from "@d4ario0/stdx";
-import { assertUnreachable, NonExhaustiveError, AsyncResult } from "@d4ario0/stdx/Result";
+import { assertUnreachable, NonExhaustiveError, AsyncResult } from "@d4ario0/stdx/result";
 ```
 
 ## Example
@@ -53,6 +53,52 @@ function status(reason: "missing" | "denied") {
   }
 }
 ```
+
+### `ok`
+
+```ts
+function ok(): Result<Value, Err>.Ok<void>
+function ok<Value>(value: Value): Result<Value, Err>.Ok<Value>
+```
+
+Create a successful result. The same function as `Result.ok`.
+
+**Example**
+
+```ts twoslash
+import { err, ok } from "@d4ario0/stdx/result";
+
+const half = (n: number) => (n % 2 === 0 ? ok(n / 2) : err("odd"));
+console.log(half(4).ok); // true
+```
+
+### `err`
+
+```ts
+function err<const Err extends string>(error: Err): Result<Value, Err>.Error<Err>
+function err<Err>(error: Err): Result<Value, Err>.Error<Err>
+```
+
+Create a failed result. The same function as `Result.error`.
+
+### `fn`
+
+```ts
+function fn<Args extends unknown[], T extends Generator | AsyncGenerator>(body: (this: { readonly name: string; }, ...args: Args) => T): FnResult<Args, T>
+function fn(name: string): <Args extends unknown[], T extends Generator | AsyncGenerator>(body: (this: { readonly name: string; }, ...args: Args) => T) => FnResult<Args, T>
+```
+
+Define a fallible operation from a generator. The same function as `Result.fn`.
+
+### `gen`
+
+```ts
+function gen<T extends Generator | AsyncGenerator>(fn: () => T): IfGeneratorAsync<T, AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T>>, Result<InferGeneratorReturn<T>, InferGeneratorError<T>>>
+function gen<T extends Generator | AsyncGenerator, This>(self: This, fn: (this: This) => T): IfGeneratorAsync<T, AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T>>, Result<InferGeneratorReturn<T>, InferGeneratorError<T>>>
+function gen<T extends Generator | AsyncGenerator>(generator: T): IfGeneratorAsync<T, AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T>>, Result<InferGeneratorReturn<T>, InferGeneratorError<T>>>
+```
+
+Run a generator that unwraps results with `yield*`. The same function as `Result.gen`.
 
 ## Classes
 

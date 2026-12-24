@@ -16,13 +16,13 @@ segment containing `:` cannot collide with another key.
 ## Import
 
 ```ts
-import { Key } from "@d4ario0/stdx/Unstable";
+import { Key } from "@d4ario0/stdx/unstable";
 ```
 
 ## Example
 
 ```ts twoslash
-import { defineKey } from "@d4ario0/stdx/Unstable";
+import { defineKey } from "@d4ario0/stdx/unstable";
 
 const userProfile = defineKey<[userId: string], { name: string }>({
   namespace: "user",
@@ -62,7 +62,7 @@ Define a key family. Supply both type arguments: the dynamic segment tuple and t
 **Example**
 
 ```ts twoslash
-import { defineKey } from "@d4ario0/stdx/Unstable";
+import { defineKey } from "@d4ario0/stdx/unstable";
 
 const session = defineKey<[sessionId: string], { userId: string }>({ namespace: "auth", name: "session" });
 session("s1").key; // "auth:session:s1"
@@ -88,7 +88,7 @@ Without a table, or for a group it omits, keys carry no TTL.
 **Example**
 
 ```ts twoslash
-import { TupleKeyring, type KeySpec } from "@d4ario0/stdx/Unstable";
+import { TupleKeyring, type KeySpec } from "@d4ario0/stdx/unstable";
 
 type Specs = KeySpec<["user", "profile", userId: string], { name: string }>;
 const keys = new TupleKeyring<Specs>({ "user:profile": 300 });
@@ -171,7 +171,7 @@ Declare one key family of a slice: its tuple shape and value type. Type-only.
 **Example**
 
 ```ts twoslash
-import type { KeySpec } from "@d4ario0/stdx/Unstable";
+import type { KeySpec } from "@d4ario0/stdx/unstable";
 
 type Specs =
   | KeySpec<["user", "profile", userId: string], { name: string }>

@@ -44,9 +44,9 @@ const message = readOrders('[{"id":"A1","quantity":2}]').fold(
 - **Readable code over clever code.** A new engineer should be able to follow a function top to bottom without learning a new vocabulary. `@d4ario0/stdx` prefers plain, boring TypeScript to new patterns.
 - **Adopt one function at a time.** There is no runtime to start, no context to thread, no framework to wrap. A `Result` is a plain value that works with `async`/`await`, your router, your ORM and your test runner. Replace one `JSON.parse` in one route and leave the rest alone.
 - **Standards first.** Web APIs, `Temporal`, Web Crypto and Standard Schema come before custom abstractions, so what you learn here carries over. `Schema` accepts any [Standard Schema](https://standardschema.dev/) validator, so Zod, Valibot and ArkType work as they are.
-- **Every runtime.** `@d4ario0/stdx` has no runtime dependencies and runs on Node, Workers, browsers and Deno. Code that needs one runtime lives in a `Runtime/<Runtime>` adapter that portable code never imports. See [Runtime support](/docs/runtime-support).
+- **Every runtime.** `@d4ario0/stdx` has no runtime dependencies and runs on Node, Workers, browsers and Deno. Code that needs one runtime lives in an adapter with its own import, such as `@d4ario0/stdx/node`, that portable code never imports. See [Runtime support](/docs/runtime-support).
 - **Cohesion over coverage.** A module is added when it fits the same conventions as the rest, not because a category is missing. Domains that need dependencies or keep growing become their own packages on top of `@d4ario0/stdx`: `@d4ario0/pki` for certificates and keystores, `@d4ario0/barcode` for QR codes and barcodes.
-- **Honest stability.** Modules on probation live under `@d4ario0/stdx/Unstable` and may break in any release. Everything else follows semver.
+- **Honest stability.** Modules on probation live under `@d4ario0/stdx/unstable` and may break in any release. Everything else follows semver.
 - **Tested and documented once.** The primitives are written once, tested, and documented with examples that the documentation site type-checks.
 
 ## Non-objectives
@@ -55,9 +55,9 @@ const message = readOrders('[{"id":"A1","quantity":2}]').fold(
 - **Not an application framework.** `@d4ario0/stdx` has no router, no dependency injection container, no ORM and no validation library of its own. It works with the ones you chose.
 - **Not a wrapper over the platform.** Where the platform already has the answer, `@d4ario0/stdx` uses it. `Temporal` is the standard `Temporal`, not a date library, and `Crypto` is Web Crypto with `Result`-returning functions, not a new cryptography API.
 - **Not a place for every utility.** There is no goal of replacing lodash. Collection and value helpers (`Arr`, `Map`, `Set`, `Obj`, `Str`, `Num`) mirror platform methods and stay plain functions, and a module is added only when it fits the rest.
-- **Not everything is a `Result`.** Only expected failures are. A broken invariant or a callback that throws is a defect: it throws a `Panic` that keeps the original cause, and it is fixed, not handled.
+- **Not everything is a `Result`.** Only expected failures are. A broken invariant or a callback that throws is a defect: it throws a `Panic` that keeps the original cause, and it is fixed, not handled. Logging is the exception: a logger call [never throws](/docs/logging#when-logging-fails).
 - **No tracing or interruption trees.** `Logger` records what happened. Tracing, metrics and cancelling a tree of tasks are left to you.
-- **No stability promise for unstable modules.** Do not build on `@d4ario0/stdx/Unstable` without expecting to follow changes.
+- **No stability promise for unstable modules.** Do not build on `@d4ario0/stdx/unstable` without expecting to follow changes.
 
 ## Where the design comes from
 

@@ -16,14 +16,14 @@ and keystores use `@d4ario0/pki`.
 ```ts
 import { Crypto } from "@d4ario0/stdx"; // used as Crypto.KeyFormat
 // or from the folder subpath
-import { KeyFormat } from "@d4ario0/stdx/Crypto";
+import { KeyFormat } from "@d4ario0/stdx/crypto";
 ```
 
 ## Example
 
 ```ts twoslash
 import { Result } from "@d4ario0/stdx";
-import { KeyFormat, Signature } from "@d4ario0/stdx/Crypto";
+import { KeyFormat, Signature } from "@d4ario0/stdx/crypto";
 
 const result = await Result.gen(async function* () {
   const keys = yield* Signature.generateKey();

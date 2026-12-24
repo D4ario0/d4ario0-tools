@@ -17,14 +17,14 @@ middle can agree a secret with each side.
 ```ts
 import { Crypto } from "@d4ario0/stdx"; // used as Crypto.KeyAgreement
 // or from the folder subpath
-import { KeyAgreement } from "@d4ario0/stdx/Crypto";
+import { KeyAgreement } from "@d4ario0/stdx/crypto";
 ```
 
 ## Example
 
 ```ts twoslash
 import { Result } from "@d4ario0/stdx";
-import { KeyAgreement } from "@d4ario0/stdx/Crypto";
+import { KeyAgreement } from "@d4ario0/stdx/crypto";
 
 const result = await Result.gen(async function* () {
   const alice = yield* KeyAgreement.generateKey();

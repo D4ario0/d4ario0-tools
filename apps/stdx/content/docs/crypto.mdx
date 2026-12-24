@@ -3,10 +3,10 @@ title: Cryptography
 description: Choose a crypto module, encrypt a message, verify a signature and store passwords with Web Crypto.
 ---
 
-Use these recipes to encrypt data, check signatures, store passwords and generate secure identifiers. The functions run on Web Crypto in browsers, Workers, Node and Deno. Import them from `@d4ario0/stdx/Crypto`, or as `Crypto.Hash` and so on from the root:
+Use these recipes to encrypt data, check signatures, store passwords and generate secure identifiers. The functions run on Web Crypto in browsers, Workers, Node and Deno. Import them from `@d4ario0/stdx/crypto`, or as `Crypto.Hash` and so on from the root:
 
 ```ts
-import { Aead, Hash, Password, SecureRandom, Signature } from "@d4ario0/stdx/Crypto";
+import { Aead, Hash, Password, SecureRandom, Signature } from "@d4ario0/stdx/crypto";
 ```
 
 Web Crypto operations return an `AsyncResult<…, CryptoError>`. Await it for a `Result`, or `yield*` it inside an async `Result.fn` body. `SecureRandom` is synchronous: `SecureRandom.randomBytes(32)` returns `Result<Uint8Array, CryptoError>`.
@@ -33,7 +33,7 @@ Start with the task you have:
 
 ```ts twoslash
 import { Hex } from "@d4ario0/stdx";
-import { Hash } from "@d4ario0/stdx/Crypto";
+import { Hash } from "@d4ario0/stdx/crypto";
 
 const hex = (await Hash.digest("abc")).map(Hex.encode).getOrThrow();
 ```
@@ -44,7 +44,7 @@ A digest alone carries no proof of origin. Use `Mac` for authenticated messages.
 
 ```ts twoslash
 import { Base64 } from "@d4ario0/stdx";
-import { SecureRandom } from "@d4ario0/stdx/Crypto";
+import { SecureRandom } from "@d4ario0/stdx/crypto";
 
 const token = SecureRandom.randomBytes(32).map(Base64.encodeUrl).getOrThrow();
 ```
@@ -57,7 +57,7 @@ UUIDv7 and ULID from `SecureRandom` are ordered by time. Their timestamp and inc
 
 ```ts twoslash
 import { Base64, Result } from "@d4ario0/stdx";
-import { Aead } from "@d4ario0/stdx/Crypto";
+import { Aead } from "@d4ario0/stdx/crypto";
 
 const seal = Result.fn("seal")(async function* (message: string, key: CryptoKey) {
   const sealed = yield* Aead.encrypt(message, key, { additionalData: "notes/v1" });
@@ -74,7 +74,7 @@ Decrypt by decoding both parts and passing the same additional data:
 
 ```ts twoslash
 import { Base64, Result, Utf8 } from "@d4ario0/stdx";
-import { Aead } from "@d4ario0/stdx/Crypto";
+import { Aead } from "@d4ario0/stdx/crypto";
 
 const open = Result.fn("open")(async function* (record: { iv: string; ciphertext: string }, key: CryptoKey) {
   const iv = yield* Base64.decodeUrl(record.iv);
@@ -91,7 +91,7 @@ Reach for `Cipher` only when an existing protocol requires AES-CBC or AES-CTR. N
 The signer and the verifier must use exactly the same message bytes, and the public key must come from a source you trust. The default algorithm is Ed25519:
 
 ```ts twoslash
-import { Signature } from "@d4ario0/stdx/Crypto";
+import { Signature } from "@d4ario0/stdx/crypto";
 
 async function check(data: Uint8Array, signature: Uint8Array, publicKey: CryptoKey) {
   const result = await Signature.verify(data, signature, publicKey);
@@ -109,7 +109,7 @@ A signature that does not match is `Ok(false)`. An error means the operation its
 `Password.hash` returns a single string containing a version, a fresh salt, the iteration count and the hash. Store the whole string. It uses PBKDF2-HMAC-SHA-256, which every Web Crypto host supports:
 
 ```ts twoslash
-import { Password } from "@d4ario0/stdx/Crypto";
+import { Password } from "@d4ario0/stdx/crypto";
 
 async function matches(candidate: string, stored: string) {
   const result = await Password.verify(candidate, stored);
@@ -130,11 +130,11 @@ Before doing any expensive work, `Password.verify` rejects malformed records and
 
 ## Synchronous crypto on Node
 
-Web Crypto is asynchronous and has a fixed set of algorithms. On Node, `NodeCrypto` from `@d4ario0/stdx/Runtime/Node` runs on `node:crypto`: it is synchronous, and it adds SHA-3, MD5, RIPEMD-160, scrypt, ChaCha20-Poly1305, AES-CBC, legacy Triple DES and the legacy RSA-SHA1 and OAEP-SHA1 that older systems require. Operations return the same `Result<T, CryptoError>`, so error handling does not change:
+Web Crypto is asynchronous and has a fixed set of algorithms. On Node, `NodeCrypto` from `@d4ario0/stdx/node` runs on `node:crypto`: it is synchronous, and it adds SHA-3, MD5, RIPEMD-160, scrypt, ChaCha20-Poly1305, AES-CBC, legacy Triple DES and the legacy RSA-SHA1 and OAEP-SHA1 that older systems require. Operations return the same `Result<T, CryptoError>`, so error handling does not change:
 
 ```ts twoslash
 import { Hex } from "@d4ario0/stdx";
-import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+import { NodeCrypto } from "@d4ario0/stdx/node";
 
 const digest = NodeCrypto.Hash.digest("SHA3-256", "abc").map(Hex.encode).getOrThrow();
 
@@ -145,14 +145,14 @@ const key = NodeCrypto.Kdf.pbkdf2("SHA-256", "passphrase", { salt: "salt", itera
 `NodeCrypto.Cipher.aead("AES-GCM", keyBytes)` seals to the same `{ iv, ciphertext }` shape as `Aead`, so one side can open what the other sealed with the same key bytes:
 
 ```ts twoslash
-import { NodeCrypto } from "@d4ario0/stdx/Runtime/Node";
+import { NodeCrypto } from "@d4ario0/stdx/node";
 
 const cipher = NodeCrypto.Cipher.aead("AES-GCM", new Uint8Array(32));
 const sealed = cipher.seal("secret", { additionalData: "v1" }).getOrThrow();
 const opened = cipher.open(sealed, { additionalData: "v1" });
 ```
 
-RSA works on Node `KeyObject`s: import a PKCS#8 or PEM key with `NodeCrypto.Rsa.importPrivateKey`, then `sign`, `verify`, `encrypt` and `decrypt`. A bad signature is `Ok(false)`, and only an unusable key is an error. Portable code must not import this module; use it where you know the runtime is Node. For certificates and keystores on Node, see `@d4ario0/pki/Runtime/Node`.
+RSA works on Node `KeyObject`s: import a PKCS#8 or PEM key with `NodeCrypto.Rsa.importPrivateKey`, then `sign`, `verify`, `encrypt` and `decrypt`. A bad signature is `Ok(false)`, and only an unusable key is an error. Portable code must not import this module; use it where you know the runtime is Node. For certificates and keystores on Node, see `@d4ario0/pki/node`.
 
 ## Handle runtime differences
 

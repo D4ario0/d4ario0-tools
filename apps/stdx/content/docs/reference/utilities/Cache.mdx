@@ -11,8 +11,8 @@ A custom clock that throws causes a `Panic` when read.
 
 ```ts
 import { Cache } from "@d4ario0/stdx";
-// or from the subpath
-import * as Cache from "@d4ario0/stdx/Cache";
+// or the class with its functions, errors and types
+import * as Cache from "@d4ario0/stdx/cache";
 ```
 
 ## Example
@@ -21,8 +21,8 @@ import * as Cache from "@d4ario0/stdx/Cache";
 import { Cache } from "@d4ario0/stdx";
 
 const cache = Cache.make<string, number>({ capacity: 100, ttl: 60_000 }).getOrThrow();
-Cache.set(cache, "answer", 42);
-Cache.get(cache, "answer"); // 42
+cache.set("answer", 42);
+cache.get("answer"); // 42
 ```
 
 ## Functions
@@ -108,6 +108,45 @@ new (props: { field: "capacity" | "ttl"; value: number; })
 
 The capacity or time to live is invalid.
 
+### `Cache`
+
+```ts
+class Cache
+new (options: Options)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly capacity` | `number` |  |
+| `readonly ttl?` | `number \| undefined` |  |
+| `size` | `number` | Count live entries, removing expired entries first. |
+| `get` | `(key: K): V \| undefined` | Read a value and mark it as most recently used. Returns undefined on a miss. |
+| `set` | `(key: K, value: V): void` | Store a value, replacing any pending load and evicting the least recently used entry if full. |
+| `invalidate` | `(key: K): boolean` | Remove a key and prevent any in-flight load from storing its result. |
+| `clear` | `(): void` | Remove all entries and prevent in-flight loads from repopulating the cache. |
+| `getOrLoad` | `(key: K, load: Load<K, V, E>): AsyncResult<V, E>` | Return a cached value or share a same-key load. Failed results are never cached. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `make` | `<K, V, E = never>(options: Options): Result<Cache<K, V, E>, InvalidConfig>` | Validate capacity and lifetime before allocating state. |
+
+A bounded store with optional expiration and shared loads per key. Create one with `Cache.make`,
+which returns invalid options as an error. The methods and the module functions do the same.
+
+**Example**
+
+```ts twoslash
+import { Cache } from "@d4ario0/stdx/cache";
+
+const cache = Cache.make<string, number>({ capacity: 100, ttl: 60_000 });
+if (cache.ok) {
+  cache.value.set("answer", 42);
+  cache.value.get("answer"); // 42
+}
+```
+
 ## Interfaces
 
 ### `Options`
@@ -123,16 +162,3 @@ interface Options
 | `readonly clock?` | `Pick<Clock.Clock, "monotonic"> \| (() => number) \| undefined` |  |
 
 Cache configuration. TTL is measured in milliseconds from insertion.
-
-### `Cache`
-
-```ts
-interface Cache<K, V, E = never>
-```
-
-| Member | Type | Description |
-| --- | --- | --- |
-| `readonly capacity` | `number` |  |
-| `readonly ttl?` | `number \| undefined` |  |
-
-A bounded store with optional expiration and shared loads per key.

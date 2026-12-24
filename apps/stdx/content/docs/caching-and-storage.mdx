@@ -4,17 +4,17 @@ description: Implement key-value, blob and rate-limit adapters, build typed keys
 ---
 
 <Callout type="warn" title="Unstable">
-  These modules live in `@d4ario0/stdx/Unstable`. Any release may change or remove them.
+  These modules live in `@d4ario0/stdx/unstable`. Any release may change or remove them.
 </Callout>
 
-`@d4ario0/stdx/Unstable` defines interfaces for storage backends and caching helpers that work with any of them.
+`@d4ario0/stdx/unstable` defines interfaces for storage backends and caching helpers that work with any of them.
 
 ## Write an adapter
 
 `KeyValueStore.make(tag, callbacks)` builds a store from callbacks. `get`, `set`, `delete` and `listKeys` are required. `take` (read and remove) and `setIfAbsent` are optional, and the store has those methods only when you pass them:
 
 ```ts twoslash
-import { KeyValueStore } from "@d4ario0/stdx/Unstable";
+import { KeyValueStore } from "@d4ario0/stdx/unstable";
 
 declare const kv: {
   get(key: string): Promise<string | null>;
@@ -40,7 +40,7 @@ const sessions = KeyValueStore.make("SessionsKV", {
 `defineKey` builds a key family with a value type and default TTL. Each segment is percent-encoded, so `"a:b"` cannot collide with `["a", "b"]`. `cacheAside` returns the cached value or runs the loader and stores its result:
 
 ```ts twoslash
-import { cacheAside, defineKey, KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/Unstable";
+import { cacheAside, defineKey, KeyValueStore, MemoryAdapter } from "@d4ario0/stdx/unstable";
 
 const profile = defineKey<[userId: string], { name: string }>({ namespace: "user", name: "profile", ttlSeconds: 300 });
 const store = KeyValueStore.make("Profiles", MemoryAdapter());
@@ -57,7 +57,7 @@ Concurrent misses each run the loader. A failed write still returns the loaded v
 `RateLimiter.make(tag, { limit, windowSeconds, allow })` asks your `allow(key, cost)` callback whether a call may proceed. `limiter.allow(key, { cost })` returns a `Result` holding `true` or `false`:
 
 ```ts twoslash
-import { RateLimiter } from "@d4ario0/stdx/Unstable";
+import { RateLimiter } from "@d4ario0/stdx/unstable";
 
 declare const userId: string;
 

@@ -6,7 +6,7 @@ description: "Look up, update, transform and combine maps without mutating the i
 Look up, update, transform and combine maps without mutating the input.
 
 Use the functions on a native `Map`, or chain methods on an `ImmutableMap`
-built with `make` or `from`. Updates that leave the map unchanged
+built with `of` or `from`. Updates that leave the map unchanged
 return the original map.
 
 Keys use native `Map` equality (SameValueZero): objects match by identity and `NaN` matches
@@ -21,7 +21,7 @@ become a `Panic`.
 ```ts
 import { Map } from "@d4ario0/stdx";
 // or from the subpath
-import * as Map from "@d4ario0/stdx/Map";
+import * as Map from "@d4ario0/stdx/map";
 ```
 
 ## Example
@@ -29,7 +29,7 @@ import * as Map from "@d4ario0/stdx/Map";
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 
-const stock = Map.make(["pear", 2], ["lime", 1]);
+const stock = Map.of(["pear", 2], ["lime", 1]);
 const restocked = stock
   .modify("pear", n => n + 10)
   .upsert("kiwi", 5, n => n + 5)
@@ -58,11 +58,11 @@ const counts = Map.empty<string, number>().set("a", 1);
 counts.get("a"); // 1
 ```
 
-### `make`
+### `of`
 
 ```ts
-function make<K = never, V = never>(...items: Pair<K, V>[]): ImmutableMap<K, V>
-function make<T extends Pair<unknown, unknown>[]>(...items: T): ImmutableMap<T[number][0], T[number][1]>
+function of<K = never, V = never>(...items: Pair<K, V>[]): ImmutableMap<K, V>
+function of<T extends Pair<unknown, unknown>[]>(...items: T): ImmutableMap<T[number][0], T[number][1]>
 ```
 
 Create a map from `[key, value]` arguments. When a key repeats, the last value wins and keeps
@@ -73,14 +73,14 @@ the key's first position.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const sizes = Map.make(["s", 36], ["m", 40], ["s", 38]);
+const sizes = Map.of(["s", 36], ["m", 40], ["s", 38]);
 sizes.toArray(); // [["s", 38], ["m", 40]]
 ```
 
-### `fromIterable`
+### `from`
 
 ```ts
-function fromIterable<K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V>
+function from<K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V>
 ```
 
 Snapshot any iterable of `[key, value]` pairs, such as a native `Map`, `Object.entries(...)` or
@@ -115,13 +115,15 @@ const limits = Map.fromRecord({ free: 3, pro: 50 });
 limits.get("pro"); // 50
 ```
 
-### `from`
+### `fromIterable`
 
 ```ts
-function from<K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V>
+function fromIterable<K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V>
 ```
 
-Alias for `fromIterable`.
+Same as `from`.
+
+<Callout type="warn" title="Deprecated">Use `from`.</Callout>
 
 ### `toRecord`
 
@@ -193,7 +195,7 @@ whose value is `undefined`.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const settings = Map.make<string, string | undefined>(["theme", undefined]);
+const settings = Map.of<string, string | undefined>(["theme", undefined]);
 Map.has(settings, "theme"); // true
 Map.get(settings, "theme"); // undefined
 ```
@@ -221,7 +223,7 @@ value `undefined` returns `undefined`, not the fallback.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const cache = Map.make(["home", "<h1>Home</h1>"]);
+const cache = Map.of(["home", "<h1>Home</h1>"]);
 Map.getOrElse(cache, "about", () => "<h1>Not found</h1>"); // "<h1>Not found</h1>"
 ```
 
@@ -267,7 +269,7 @@ calling `fn`. Use `upsert` to also handle the missing case.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const cart = Map.make(["tea", 1]);
+const cart = Map.of(["tea", 1]);
 cart.modify("tea", n => n + 1).get("tea");   // 2
 cart.modify("cake", n => n + 1).has("cake"); // false
 ```
@@ -304,7 +306,7 @@ Transform every value. Keys and their order stay the same.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-Map.make(["apple", 10], ["pear", 5]).map(price => price * 2).toRecord(); // { apple: 20, pear: 10 }
+Map.of(["apple", 10], ["pear", 5]).map(price => price * 2).toRecord(); // { apple: 20, pear: 10 }
 ```
 
 ### `mapKeys`
@@ -321,7 +323,7 @@ the earlier entry's position is kept.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const headers = Map.make(["Content-Type", "text/html"], ["content-type", "text/plain"]);
+const headers = Map.of(["Content-Type", "text/html"], ["content-type", "text/plain"]);
 headers.mapKeys(name => name.toLowerCase()).toRecord(); // { "content-type": "text/plain" }
 ```
 
@@ -340,7 +342,7 @@ narrowed value type.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const scores = Map.make<string, number | null>(["ana", 9], ["bo", null]);
+const scores = Map.of<string, number | null>(["ana", 9], ["bo", null]);
 scores.filter((score): score is number => score !== null).toRecord(); // { ana: 9 }
 ```
 
@@ -359,7 +361,7 @@ whose result is `Err` are dropped. Use it to keep the entries that parse.
 import { Map } from "@d4ario0/stdx";
 import { Num } from "@d4ario0/stdx";
 
-const form = Map.make(["age", "42"], ["height", "tall"]);
+const form = Map.of(["age", "42"], ["height", "tall"]);
 form.filterMap(Num.parseInteger).toRecord(); // { age: 42 }
 ```
 
@@ -376,7 +378,7 @@ Fold the entries into one value, in insertion order.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const cart = Map.make(["tea", 3], ["cake", 2]);
+const cart = Map.of(["tea", 3], ["cake", 2]);
 cart.reduce(0, (total, quantity) => total + quantity); // 5
 ```
 
@@ -394,8 +396,8 @@ position from `v`. Use `mergeWith` to combine the two values instead.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const defaults = Map.make(["theme", "light"], ["lang", "en"]);
-defaults.union(Map.make(["theme", "dark"])).toRecord(); // { theme: "dark", lang: "en" }
+const defaults = Map.of(["theme", "light"], ["lang", "en"]);
+defaults.union(Map.of(["theme", "dark"])).toRecord(); // { theme: "dark", lang: "en" }
 ```
 
 ### `intersection`
@@ -411,8 +413,8 @@ Keep the entries of `v` whose keys also appear in `other`. Values always come fr
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const prices = Map.make(["tea", 3], ["cake", 4], ["jam", 2]);
-prices.intersection(Map.make(["tea", 1], ["jam", 5])).toRecord(); // { tea: 3, jam: 2 }
+const prices = Map.of(["tea", 3], ["cake", 4], ["jam", 2]);
+prices.intersection(Map.of(["tea", 1], ["jam", 5])).toRecord(); // { tea: 3, jam: 2 }
 ```
 
 ### `difference`
@@ -428,8 +430,8 @@ Keep the entries of `v` whose keys do not appear in `other`.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const all = Map.make(["a", 1], ["b", 2], ["c", 3]);
-all.difference(Map.make(["b", 0])).toRecord(); // { a: 1, c: 3 }
+const all = Map.of(["a", 1], ["b", 2], ["c", 3]);
+all.difference(Map.of(["b", 0])).toRecord(); // { a: 1, c: 3 }
 ```
 
 ### `mergeWith`
@@ -446,10 +448,21 @@ Keys found in just one map keep their value.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const monday = Map.make(["tea", 3], ["cake", 1]);
-const tuesday = Map.make(["tea", 2], ["jam", 4]);
+const monday = Map.of(["tea", 3], ["cake", 1]);
+const tuesday = Map.of(["tea", 2], ["jam", 4]);
 monday.mergeWith(tuesday, (a, b) => a + b).toRecord(); // { tea: 5, cake: 1, jam: 4 }
 ```
+
+### `make`
+
+```ts
+function make<K = never, V = never>(...items: Pair<K, V>[]): ImmutableMap<K, V>
+function make<T extends Pair<unknown, unknown>[]>(...items: T): ImmutableMap<T[number][0], T[number][1]>
+```
+
+Same as `of`.
+
+<Callout type="warn" title="Deprecated">Use `of`.</Callout>
 
 ## Classes
 
@@ -494,7 +507,7 @@ new (data: ReadonlyMap<K, V>)
 | --- | --- | --- |
 | `from` | `<K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V>` | Snapshot key-value pairs. Prefer the module's `from`. |
 
-A frozen, chainable map. Create one with `make`, `from`, `fromRecord` or
+A frozen, chainable map. Create one with `of`, `from`, `fromRecord` or
 `empty`.
 
 Every method mirrors the module function of the same name, so `prices.set("tea", 3)` is
@@ -510,7 +523,7 @@ Immutability is shallow: values keep their original references.
 ```ts twoslash
 import { Map } from "@d4ario0/stdx";
 // ---cut---
-const prices = Map.make(["apple", 10], ["pear", 5]);
+const prices = Map.of(["apple", 10], ["pear", 5]);
 const doubled = prices.set("banana", 20).map(price => price * 2);
 
 doubled.toRecord(); // { apple: 20, pear: 10, banana: 40 }

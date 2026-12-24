@@ -16,7 +16,7 @@ respect the host's 32-bit timer limit, so a delay of days works.
 ```ts
 import { Clock } from "@d4ario0/stdx";
 // or from the subpath
-import * as Clock from "@d4ario0/stdx/Async/Clock";
+import * as Clock from "@d4ario0/stdx/clock";
 ```
 
 ## Example
@@ -71,10 +71,10 @@ Wait for a delay or cancellation. Long waits are split to respect the host's sig
 ### `manual`
 
 ```ts
-function manual(start?: Temporal.Instant): Manual
+function manual(start?: Temporal.Instant): ManualClock
 ```
 
-An isolated clock starting at the Unix epoch by default, with no real timers.
+Create a `ManualClock`.
 
 ## Classes
 
@@ -107,6 +107,33 @@ new ()
 | `message` | `string` | A description of the failure. |
 
 The signal cancelled the wait before its deadline.
+
+### `ManualClock`
+
+```ts
+class ManualClock implements Manual
+new (start?: Temporal.Instant)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly now` | `(): Temporal.Instant` | Read the clock's current instant. |
+| `readonly monotonic` | `(): number` | Read the milliseconds advanced since construction. |
+| `readonly sleep` | `(delay: Delay, signal?: AbortSignal): AsyncResult<void, InvalidDuration \| Interrupted>` | Wait until the clock has been advanced by the delay, or the signal aborts. |
+| `readonly advance` | `(delay: Delay): Result<void, InvalidDuration>` | Advance both readings atomically, resolving due waits in deadline order. |
+
+An isolated clock starting at the Unix epoch by default, with no real timers.
+Its members are bound, so they can be passed around on their own.
+
+**Example**
+
+```ts twoslash
+import { ManualClock } from "@d4ario0/stdx/clock";
+
+const clock = new ManualClock();
+clock.advance(1_500);
+console.log(clock.monotonic()); // 1500
+```
 
 ## Interfaces
 

@@ -10,17 +10,17 @@ them. `LogRecord.make` builds one directly, which is mostly useful in tests of a
 ## Import
 
 ```ts
-import { Log } from "@d4ario0/stdx"; // used as Log.LogRecord
+import { Logging } from "@d4ario0/stdx"; // used as Logging.LogRecord
 // or from the folder subpath
-import { LogRecord } from "@d4ario0/stdx/Logging";
+import { LogRecord } from "@d4ario0/stdx/logging";
 ```
 
 ## Example
 
 ```ts twoslash
-import { Log } from "@d4ario0/stdx";
+import { Logging } from "@d4ario0/stdx";
 
-const record = Log.LogRecord.make({ message: "Ready", logLevel: "info" });
+const record = Logging.LogRecord.make({ message: "Ready", logLevel: "info" });
 record.category; // []
 ```
 

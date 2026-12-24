@@ -29,13 +29,13 @@ A status error keeps its `response` unread, so an error body can still be decode
 ```ts
 import { HttpClient } from "@d4ario0/stdx";
 // or from the subpath
-import * as HttpClient from "@d4ario0/stdx/Http/HttpClient";
+import * as HttpClient from "@d4ario0/stdx/http-client";
 ```
 
 ## Example
 
 ```ts twoslash
-import { HttpClient } from "@d4ario0/stdx/Http";
+import { HttpClient } from "@d4ario0/stdx/http";
 import { z } from "zod";
 
 const Todo = z.object({
@@ -58,8 +58,8 @@ const todo = await api.getTodo({ params: { id: 1 } });
 if (todo.ok) console.log(todo.value.title);
 else console.error(todo.error._tag);
 
-import { FormData, HttpBody, HttpStatus, MediaType } from "@d4ario0/stdx/Http";
-import { Xml } from "@d4ario0/stdx/Encoding";
+import { FormData, HttpBody, HttpStatus, MediaType } from "@d4ario0/stdx/http";
+import { Xml } from "@d4ario0/stdx/encoding";
 import { Result } from "@d4ario0/stdx";
 
 const Receipt = z.object({

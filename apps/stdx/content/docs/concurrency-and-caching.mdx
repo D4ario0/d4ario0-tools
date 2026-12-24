@@ -11,7 +11,7 @@ A semaphore hands out permits. `withPermits` releases them for you:
 import { Semaphore } from "@d4ario0/stdx";
 
 const pool = Semaphore.make(2).getOrThrow();
-const answer = await Semaphore.withPermits(pool, 1, () => 42); // Ok(42)
+const answer = await pool.withPermits(1, () => 42); // Ok(42)
 ```
 
 Requests wait in arrival order.
@@ -25,9 +25,9 @@ import { Queue } from "@d4ario0/stdx";
 
 const jobs = Queue.bounded<string>(1);
 if (jobs.ok) {
-  const batch = Queue.collect(jobs.value);
-  await Queue.offerAll(jobs.value, ["build", "test"]);
-  Queue.end(jobs.value);
+  const batch = jobs.value.collect();
+  await jobs.value.offerAll(["build", "test"]);
+  jobs.value.end();
   const items = await batch;
   if (items.ok) console.log(items.value);
 }
@@ -48,10 +48,12 @@ A `Deferred` completes once and every caller can await it:
 ```ts twoslash
 import { Deferred } from "@d4ario0/stdx";
 
-const ready = Deferred.make<string>();
-Deferred.succeed(ready, "ready");
-const result = await Deferred.await(ready); // Ok("ready")
+const ready = new Deferred<string>();
+ready.succeed("ready");
+const result = await ready.await(); // Ok("ready")
 ```
+
+Completing it again returns `false` and changes nothing. `ready.isDone()` and `ready.poll()` look without waiting.
 
 ## Caching
 
@@ -60,10 +62,40 @@ const result = await Deferred.await(ready); // Ok("ready")
 ```ts twoslash
 import { Cache } from "@d4ario0/stdx";
 
-const cache = Cache.make<string, number>({ capacity: 100, ttl: 60_000 }).getOrThrow();
-Cache.set(cache, "answer", 42);
-Cache.get(cache, "answer"); // 42
+const cache = Cache.make<string, number>({ capacity: 100, ttl: 60_000 });
+if (cache.ok) {
+  cache.value.set("answer", 42);
+  cache.value.get("answer"); // 42
+}
 ```
+
+There is no `new Cache()`. A constructor can only report a negative capacity by throwing, so `Cache.make` returns a `Result` instead.
+
+`getOrLoad` loads a missing key. Callers that ask for the same key at the same time share one load, and a failure is not cached:
+
+```ts twoslash
+import { type AsyncResult, Cache } from "@d4ario0/stdx";
+
+type User = { id: string; name: string };
+declare const fetchUser: (id: string) => AsyncResult<User, "offline">;
+// ---cut---
+const users = Cache.make<string, User, "offline">({ capacity: 500, ttl: 30_000 }).getOrThrow();
+const user = await users.getOrLoad("u1", id => fetchUser(id)); // Result<User, "offline">
+```
+
+## Methods or functions
+
+Every class on this page also has a function per method in its subpath, for example to pass to `pipe`. Both work on the same object:
+
+```ts twoslash
+import * as Cache from "@d4ario0/stdx/cache";
+
+const cache = Cache.make<string, number>({ capacity: 10 }).getOrThrow();
+Cache.set(cache, "answer", 42);
+cache.get("answer"); // 42
+```
+
+The subpath also holds the errors and types, such as `InvalidConfig` in `@d4ario0/stdx/cache`. See [Imports and subpaths](/docs/imports#classes).
 
 ## Reference
 

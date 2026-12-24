@@ -22,6 +22,8 @@ function requirePositive(quantity: number): Result<number, "NotPositive"> {
 }
 ```
 
+`ok` and `err` are the same two functions under shorter names, from `@d4ario0/stdx/result`.
+
 Read the outcome by checking `ok`. TypeScript only lets you read `value` or `error` after the check:
 
 ```ts twoslash

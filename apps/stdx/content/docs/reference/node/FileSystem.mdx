@@ -10,7 +10,7 @@ every path to a root directory instead.
 ## Import
 
 ```ts
-import { FileSystem } from "@d4ario0/stdx/Runtime/Node";
+import { FileSystem } from "@d4ario0/stdx/node";
 ```
 
 ## Example
@@ -23,7 +23,7 @@ const text = await FileSystem.readText(fs, "/config/app.json"); // Ok('{"port":8
 await fs.appendFile("/logs/app.log", "ready\n"); // Err: NotFound, /logs does not exist
 
 // Pick the backend from config: "memory://", "file:///var/app" or "./data".
-// import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+// import { NodeFileSystem } from "@d4ario0/stdx/node";
 const open = (dataDir: string) => FileSystem.open(dataDir, {
   Memory: () => FileSystem.memory(),
   // File: ({ path }) => NodeFileSystem.at(path),
@@ -106,7 +106,7 @@ Use it with native paths directly, or call `at(root)` for a rooted instance, whi
 
 ```ts twoslash
 import { FileSystem } from "@d4ario0/stdx";
-import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+import { NodeFileSystem } from "@d4ario0/stdx/node";
 
 const data = FileSystem.open("file:///var/app", { File: ({ path }) => NodeFileSystem.at(path) });
 ```

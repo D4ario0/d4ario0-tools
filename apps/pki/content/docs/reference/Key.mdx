@@ -21,7 +21,7 @@ the private key derives.
 ```ts
 import { Key } from "@d4ario0/pki";
 // or from the subpath
-import * as Key from "@d4ario0/pki/Key";
+import * as Key from "@d4ario0/pki/key";
 ```
 
 ## Example
@@ -167,7 +167,7 @@ Write a private key as DER encrypted PKCS#8 (`ENCRYPTED PRIVATE KEY` in PEM), wi
 PBKDF2-HMAC-SHA256, a random 16-byte salt and AES-256-CBC with a random IV. OpenSSL, Node and
 Java read it. Key derivation runs in pure TypeScript, so the default 600,000 iterations take
 about a second. `encryptPkcs8Async` (Web Crypto) and `NodeKey.encryptPkcs8`
-(`@d4ario0/pki/Runtime/Node`) take about a tenth of that.
+(`@d4ario0/pki/node`) take about a tenth of that.
 
 | Parameter | Description |
 | --- | --- |

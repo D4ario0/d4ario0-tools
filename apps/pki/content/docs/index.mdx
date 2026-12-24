@@ -9,6 +9,17 @@ npm i @d4ario0/pki @d4ario0/stdx
 
 This page walks through the modules in the order you meet them, from raw bytes to time-stamps. Each section has one runnable sample and links to its API reference. The samples continue each other: names such as `root`, `leaf` and `signer` come from earlier blocks. Operations that can fail return a `Result` from `@d4ario0/stdx`; parsing is synchronous, while key generation, signing and verifying are asynchronous.
 
+## Imports
+
+Import modules from the root, or one at a time from its lowercase subpath. Both load the same code:
+
+```ts twoslash
+import { Pkcs12 } from "@d4ario0/pki";
+import * as X509 from "@d4ario0/pki/x509";
+```
+
+`NodeKey` and `NodePkcs12` come only from `@d4ario0/pki/node`, because they need Node (see [Runtimes](#runtimes)). The original PascalCase paths, such as `@d4ario0/pki/X509` and `@d4ario0/pki/Runtime/Node`, still work.
+
 ## Asn1, Der and Pem
 
 Every format in this package is ASN.1 encoded as DER, usually wrapped in PEM text. `Asn1` describes a value, `Der.encode` turns it into bytes, `Pem.encode` wraps the bytes in a labeled block and `Der.parse` reads them back as a tree:
@@ -444,10 +455,10 @@ Imprint
 
 The portable functions run on Web Crypto and TypeScript in every runtime. Two things change by runtime.
 
-On Node, `NodeKey` and `NodePkcs12` from `@d4ario0/pki/Runtime/Node` run the synchronous password functions on `node:crypto`. They take the same arguments and return the same results and errors:
+On Node, `NodeKey` and `NodePkcs12` from `@d4ario0/pki/node` run the synchronous password functions on `node:crypto`. They take the same arguments and return the same results and errors:
 
 ```ts twoslash
-import { NodePkcs12 } from "@d4ario0/pki/Runtime/Node";
+import { NodePkcs12 } from "@d4ario0/pki/node";
 import { Console } from "@d4ario0/stdx";
 declare const pfx: Uint8Array;
 // ---cut---

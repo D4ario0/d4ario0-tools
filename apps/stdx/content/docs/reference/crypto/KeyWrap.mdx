@@ -17,14 +17,14 @@ Unwrapped keys are non-extractable by default. A failed unwrap is `UnwrapFailed`
 ```ts
 import { Crypto } from "@d4ario0/stdx"; // used as Crypto.KeyWrap
 // or from the folder subpath
-import { KeyWrap } from "@d4ario0/stdx/Crypto";
+import { KeyWrap } from "@d4ario0/stdx/crypto";
 ```
 
 ## Example
 
 ```ts twoslash
 import { Result } from "@d4ario0/stdx";
-import { Aead, KeyWrap } from "@d4ario0/stdx/Crypto";
+import { Aead, KeyWrap } from "@d4ario0/stdx/crypto";
 
 const result = await Result.gen(async function* () {
   const wrapping = yield* KeyWrap.generateKey();

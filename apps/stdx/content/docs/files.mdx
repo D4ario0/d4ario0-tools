@@ -23,10 +23,10 @@ const result = await fs.appendFile("/logs/app.log", "ready\n"); // Err: NotFound
 
 ## Node
 
-The Node adapter comes from `@d4ario0/stdx/Runtime/Node`. Relative paths resolve against the working directory:
+The Node adapter comes from `@d4ario0/stdx/node`. Relative paths resolve against the working directory:
 
 ```ts twoslash
-import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+import { NodeFileSystem } from "@d4ario0/stdx/node";
 
 const fs = NodeFileSystem.at("/var/app");
 ```
@@ -37,7 +37,7 @@ const fs = NodeFileSystem.at("/var/app");
 
 ```ts twoslash
 import { FileSystem } from "@d4ario0/stdx";
-import { NodeFileSystem } from "@d4ario0/stdx/Runtime/Node";
+import { NodeFileSystem } from "@d4ario0/stdx/node";
 
 declare const config: { dataDir: string };
 

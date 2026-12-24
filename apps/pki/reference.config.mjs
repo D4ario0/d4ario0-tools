@@ -26,8 +26,8 @@ export default {
     if (parts[0] === "@Runtime") {
       // The Node adapter modules are exported as NodeKey and NodePkcs12.
       const name = `Node${base}`;
-      return { area: parts[1].toLowerCase(), importPath: `@d4ario0/pki/Runtime/${parts[1]}`, importName: name, title: name };
+      return { area: parts[1].toLowerCase(), importPath: `@d4ario0/pki/${parts[1].toLowerCase()}`, importName: name, title: name };
     }
-    return { area: areas[base] ?? null, importPath: `@d4ario0/pki/${base}` };
+    return { area: areas[base] ?? null, importPath: `@d4ario0/pki/${base.toLowerCase()}` };
   },
 };

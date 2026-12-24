@@ -22,13 +22,13 @@ The errors of the storage and caching modules, each a tagged class with a `Persi
 ## Import
 
 ```ts
-import { PersistenceError } from "@d4ario0/stdx/Unstable";
+import { PersistenceError } from "@d4ario0/stdx/unstable";
 ```
 
 ## Example
 
 ```ts twoslash
-import { cacheAside, KeyValueStore, MemoryAdapter, isPersistenceError } from "@d4ario0/stdx/Unstable";
+import { cacheAside, KeyValueStore, MemoryAdapter, isPersistenceError } from "@d4ario0/stdx/unstable";
 
 const store = KeyValueStore.make("Greetings", MemoryAdapter());
 const result = await cacheAside(store, "greeting", async () => "hi");

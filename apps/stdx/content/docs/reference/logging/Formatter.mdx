@@ -23,18 +23,18 @@ Formatters print `Redacted` and `Redactable` values as their replacement. Key-ba
 ## Import
 
 ```ts
-import { Log } from "@d4ario0/stdx"; // used as Log.Formatter
+import { Logging } from "@d4ario0/stdx"; // used as Logging.Formatter
 // or from the folder subpath
-import { Formatter } from "@d4ario0/stdx/Logging";
+import { Formatter } from "@d4ario0/stdx/logging";
 ```
 
 ## Example
 
 ```ts twoslash
-import { Log } from "@d4ario0/stdx";
+import { Logging } from "@d4ario0/stdx";
 
-const record = Log.LogRecord.make({ message: "Ready", logLevel: "info" });
-Log.Formatter.structured(record).message; // "Ready"
+const record = Logging.LogRecord.make({ message: "Ready", logLevel: "info" });
+Logging.Formatter.structured(record).message; // "Ready"
 ```
 
 ## Functions
@@ -54,7 +54,7 @@ Bigints and symbols become strings, cycles become `"[Circular]"`. `Error` values
 **Example**
 
 ```ts twoslash
-import { Formatter } from "@d4ario0/stdx/Logging";
+import { Formatter } from "@d4ario0/stdx/logging";
 // ---cut---
 Formatter.structured({ logLevel: "info", message: "saved", fields: { rows: 4, level: "db" } });
 // { timestamp: "2026-…", level: "INFO", message: "saved", rows: 4, "fields.level": "db" }
@@ -71,7 +71,7 @@ Format a single JSON line without a trailing newline.
 **Example**
 
 ```ts twoslash
-import { Formatter } from "@d4ario0/stdx/Logging";
+import { Formatter } from "@d4ario0/stdx/logging";
 // ---cut---
 const line = Formatter.json({ message: { count: 2n }, logLevel: "info" });
 // {"timestamp":"2026-…","level":"INFO","message":{"count":"2"}}
@@ -89,7 +89,7 @@ Format one line of logfmt (`key=value` pairs). Fields follow the reserved keys; 
 **Example**
 
 ```ts twoslash
-import { Formatter } from "@d4ario0/stdx/Logging";
+import { Formatter } from "@d4ario0/stdx/logging";
 // ---cut---
 Formatter.logFmt({ logLevel: "warn", message: "slow request", fields: { ms: 250 } });
 // timestamp=2026-… level=WARN message="slow request" ms=250
@@ -106,7 +106,7 @@ Format labeled text for people reading logs. Like logfmt, except that object val
 **Example**
 
 ```ts twoslash
-import { Formatter } from "@d4ario0/stdx/Logging";
+import { Formatter } from "@d4ario0/stdx/logging";
 // ---cut---
 Formatter.simple({ logLevel: "info", message: "saved", fields: { rows: 4 } });
 // timestamp=2026-… level=INFO message=saved rows=4
@@ -126,7 +126,7 @@ line, and each error in its `cause` chain follows as `Caused by:`.
 **Example**
 
 ```ts twoslash
-import { Formatter } from "@d4ario0/stdx/Logging";
+import { Formatter } from "@d4ario0/stdx/logging";
 // ---cut---
 const format = Formatter.pretty({ colors: false, formatDate: () => "12:00:00" });
 format({ logLevel: "error", message: "Upload failed", fields: { file: "a.png", error: new Error("disk full") } });

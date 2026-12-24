@@ -20,7 +20,7 @@ element of the pair returned by `pop` to continue with the updated queue.
 | Task | Operation | Time |
 |---|---|---|
 | Start an empty queue | `empty` | O(1) |
-| Build from values or an iterable | `make`, `from` | O(n log n) |
+| Build from values or an iterable | `of`, `from` | O(n log n) |
 | Check the next item or count | `peek`, `size`, `isEmpty` | O(1) |
 | Add or remove one item | `insert`, `pop` | O(log n) |
 | Read all items in priority order | `for...of`, `toArray` | O(n log n) |
@@ -29,17 +29,17 @@ element of the pair returned by `pop` to continue with the updated queue.
 
 ```ts
 import { PriorityQueue } from "@d4ario0/stdx";
-// or from the subpath
-import * as PriorityQueue from "@d4ario0/stdx/PriorityQueue";
+// or the class with its functions, errors and types
+import * as PriorityQueue from "@d4ario0/stdx/priority-queue";
 ```
 
 ## Example
 
 ```ts twoslash
-import * as PriorityQueue from "@d4ario0/stdx/PriorityQueue";
+import * as PriorityQueue from "@d4ario0/stdx/priority-queue";
 
 type Job = { name: string; priority: number };
-const jobs = PriorityQueue.make<Job>(
+const jobs = PriorityQueue.of<Job>(
   (a, b) => b.priority - a.priority,
   { name: "archive", priority: 1 },
   { name: "build", priority: 2 },
@@ -72,10 +72,10 @@ const deadlines = PriorityQueue.empty<Date>((a, b) => a.getTime() - b.getTime())
 deadlines.isEmpty(); // true
 ```
 
-### `fromIterable`
+### `from`
 
 ```ts
-function fromIterable<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T>
+function from<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T>
 ```
 
 Create a queue from any iterable. Values that compare equal keep the iterable's order.
@@ -120,7 +120,7 @@ an empty queue from a queued `undefined`.
 ```ts twoslash
 import { PriorityQueue } from "@d4ario0/stdx";
 // ---cut---
-PriorityQueue.make((a: number, b: number) => a - b, 5, 2, 8).peek(); // 2
+PriorityQueue.of((a: number, b: number) => a - b, 5, 2, 8).peek(); // 2
 ```
 
 ### `insert`
@@ -138,7 +138,7 @@ Takes O(log n) time.
 import { PriorityQueue } from "@d4ario0/stdx";
 // ---cut---
 const empty = PriorityQueue.empty<number>((a, b) => a - b);
-const one = PriorityQueue.insert(empty, 3);
+const one = empty.insert(3);
 [empty.size, one.size]; // [0, 1]
 ```
 
@@ -156,7 +156,7 @@ Take the first value out. Returns a pair of the value and a new queue without it
 ```ts twoslash
 import { PriorityQueue } from "@d4ario0/stdx";
 // ---cut---
-let queue = PriorityQueue.make((a: number, b: number) => a - b, 3, 1, 2);
+let queue = PriorityQueue.of((a: number, b: number) => a - b, 3, 1, 2);
 const taken: number[] = [];
 for (let next = queue.pop(); next; next = queue.pop()) {
   taken.push(next[0]);
@@ -174,18 +174,20 @@ function toArray<T>(q: PriorityQueue<T>): T[]
 List every value in removal order, as a new array. The queue is unchanged. Takes
 O(n log n) time.
 
-### `from`
+### `fromIterable`
 
 ```ts
-function from<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T>
+function fromIterable<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T>
 ```
 
-Alias for `fromIterable`.
+Same as `from`.
 
-### `make`
+<Callout type="warn" title="Deprecated">Use `from`.</Callout>
+
+### `of`
 
 ```ts
-function make<T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]): PriorityQueue<NoInfer<T>>
+function of<T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]): PriorityQueue<NoInfer<T>>
 ```
 
 Create a queue from a comparator and any number of starting values.
@@ -195,9 +197,19 @@ Create a queue from a comparator and any number of starting values.
 ```ts twoslash
 import { PriorityQueue } from "@d4ario0/stdx";
 // ---cut---
-const queue = PriorityQueue.make<string>((a, b) => a.localeCompare(b), "pear", "fig");
+const queue = PriorityQueue.of<string>((a, b) => a.localeCompare(b), "pear", "fig");
 queue.toArray(); // ["fig", "pear"]
 ```
+
+### `make`
+
+```ts
+function make<T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]): PriorityQueue<NoInfer<T>>
+```
+
+Same as `of`.
+
+<Callout type="warn" title="Deprecated">Use `of`.</Callout>
 
 ## Classes
 
@@ -217,8 +229,17 @@ new (root: Node<T> | undefined, compare: (a: T, b: T) => number, order: number, 
 | `pop` | `(): [T, PriorityQueue<T>] \| undefined` | `[first value, queue without it]`, or `undefined` when empty. See `pop`. |
 | `toArray` | `(): T[]` | All values in removal order, as a new array. See `toArray`. |
 
-An immutable priority queue. Create one with `make`, `from` or `empty`.
+**Static members**
 
-Methods mirror the module functions of the same name, so `queue.insert(x)` is
-`PriorityQueue.insert(queue, x)`. Iterating yields the values in removal order, without
+| Member | Type | Description |
+| --- | --- | --- |
+| `of` | `<T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]): PriorityQueue<T>` | Create a queue from a comparator and any number of starting values. See `of`. |
+| `make` | `<T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]): PriorityQueue<T>` | Same as `PriorityQueue.of`. |
+| `from` | `<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T>` | Create a queue from any iterable. See `from`. |
+| `empty` | `<T>(compare: (a: T, b: T) => number): PriorityQueue<T>` | Create an empty queue ordered by `compare`. See `empty`. |
+
+An immutable priority queue. Create one with `of`, `from` or `empty`.
+
+Methods mirror the functions of the same name in `@d4ario0/stdx/priority-queue`, so
+`queue.insert(x)` is `insert(queue, x)`. Iterating yields the values in removal order, without
 changing the queue. Internally it is a leftist heap that shares structure between versions.

@@ -16,13 +16,13 @@ in-process reference adapter.
 ## Import
 
 ```ts
-import { BlobStorage } from "@d4ario0/stdx/Unstable";
+import { BlobStorage } from "@d4ario0/stdx/unstable";
 ```
 
 ## Example
 
 ```ts twoslash
-import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/Unstable";
+import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/unstable";
 
 const blobs = BlobStorage.make("Avatars", MemoryBlobAdapter());
 await blobs.put("avatars/ada.png", new Uint8Array([1, 2]), { contentType: "image/png" });
@@ -294,7 +294,7 @@ stores have distinct types. A missing object is a `NotPresentError`, not a `null
 **Example**
 
 ```ts twoslash
-import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/Unstable";
+import { BlobStorage, MemoryBlobAdapter } from "@d4ario0/stdx/unstable";
 
 const certificates = BlobStorage.make("Certificates", MemoryBlobAdapter());
 const first = await certificates.putIfAbsent("a.cer", new Uint8Array([1])); // Ok(true)

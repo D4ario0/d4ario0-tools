@@ -11,8 +11,8 @@ The time zone defaults to UTC and repeated local times use the earlier instant b
 
 ```ts
 import { Cron } from "@d4ario0/stdx";
-// or from the subpath
-import * as Cron from "@d4ario0/stdx/Async/Cron";
+// or the class with its functions, errors and types
+import * as Cron from "@d4ario0/stdx/cron";
 ```
 
 ## Example
@@ -21,7 +21,7 @@ import * as Cron from "@d4ario0/stdx/Async/Cron";
 import { Cron } from "@d4ario0/stdx";
 
 const daily = Cron.parse("0 9 * * *");
-if (daily.ok) Cron.format(daily.value); // "0 9 * * *"
+if (daily.ok) daily.value.format(); // "0 9 * * *"
 ```
 
 ## Functions
@@ -32,7 +32,7 @@ if (daily.ok) Cron.format(daily.value); // "0 9 * * *"
 function isCron(value: unknown): value is Cron
 ```
 
-Check whether a value is a calendar created by this module.
+Check whether a value is a schedule.
 
 ### `isCronParseError`
 
@@ -134,6 +134,41 @@ new (props: { input: string; message: string; })
 
 The schedule has invalid fields, options or no possible calendar date.
 
+### `Cron`
+
+```ts
+class Cron
+new (timeZone: string, onDstOverlap: DstOverlapPolicy, and: boolean, seconds: readonly number[], minutes: readonly number[], hours: readonly number[], days: readonly number[], months: readonly number[], weekdays: readonly number[])
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly timeZone` | `string` |  |
+| `readonly onDstOverlap` | `DstOverlapPolicy` |  |
+| `readonly and` | `boolean` |  |
+| `readonly seconds` | `readonly number[]` |  |
+| `readonly minutes` | `readonly number[]` |  |
+| `readonly hours` | `readonly number[]` |  |
+| `readonly days` | `readonly number[]` |  |
+| `readonly months` | `readonly number[]` |  |
+| `readonly weekdays` | `readonly number[]` |  |
+| `format` | `(options?: { includeSeconds?: boolean; }): string` | Serialize the fields only. Preserve time zone and matching options separately. |
+| `equals` | `(other: Cron): boolean` | Compare calendar fields, time zones and matching options. |
+| `match` | `(at: Temporal.Instant): boolean` | Match at one-second resolution. |
+| `next` | `(at?: Temporal.Instant): Result<Temporal.Instant, CronSearchError>` | First occurrence strictly after the instant, which defaults to now. See `next`. |
+| `prev` | `(at?: Temporal.Instant): Result<Temporal.Instant, CronSearchError>` | Last occurrence strictly before the instant, which defaults to now. See `prev`. |
+| `sequence` | `(at?: Temporal.Instant): IterableIterator<Result<Temporal.Instant, CronSearchError>>` | Iterate upcoming occurrences, stopping after the first search failure. See `sequence`. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `parse` | `(input: string, options?: Options): Result<Cron, CronParseError>` | Parse five or six cron fields. See `parse`. |
+| `make` | `(values: Fields & Options): Result<Cron, CronParseError>` | Build a schedule from lists of field values. See `make`. |
+
+A validated schedule with calendar fields and time zone rules. Create one with `Cron.parse` or
+`Cron.make`. The methods and the module functions do the same.
+
 ### `CronSearchError`
 
 ```ts
@@ -177,23 +212,3 @@ type DstOverlapPolicy = "earlier" | "later" | "both";
 ```
 
 Which occurrence of a repeated local time to use when clocks move back.
-
-### `Cron`
-
-```ts
-type Cron = Calendar;
-```
-
-| Member | Type | Description |
-| --- | --- | --- |
-| `readonly timeZone` | `string` |  |
-| `readonly onDstOverlap` | `DstOverlapPolicy` |  |
-| `readonly and` | `boolean` |  |
-| `readonly seconds` | `readonly number[]` |  |
-| `readonly minutes` | `readonly number[]` |  |
-| `readonly hours` | `readonly number[]` |  |
-| `readonly days` | `readonly number[]` |  |
-| `readonly months` | `readonly number[]` |  |
-| `readonly weekdays` | `readonly number[]` |  |
-
-A validated schedule with calendar fields and time zone rules.

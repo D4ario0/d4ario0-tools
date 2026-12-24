@@ -11,8 +11,8 @@ without waiting, or `isDone` to check whether it has completed.
 
 ```ts
 import { Deferred } from "@d4ario0/stdx";
-// or from the subpath
-import * as Deferred from "@d4ario0/stdx/Async/Deferred";
+// or the class with its functions, errors and types
+import * as Deferred from "@d4ario0/stdx/deferred";
 ```
 
 ## Example
@@ -20,9 +20,9 @@ import * as Deferred from "@d4ario0/stdx/Async/Deferred";
 ```ts twoslash
 import { Deferred } from "@d4ario0/stdx";
 
-const ready = Deferred.make<string>();
-Deferred.succeed(ready, "ready");
-const result = await Deferred.await(ready); // Ok("ready")
+const ready = new Deferred<string>();
+ready.succeed("ready");
+const result = await ready.await(); // Ok("ready")
 ```
 
 ## Functions
@@ -90,12 +90,32 @@ Check whether completion has occurred.
 function await<A, E>(v: Deferred<A, E>): AsyncResult<A, E>
 ```
 
-## Interfaces
+## Classes
 
 ### `Deferred`
 
 ```ts
-interface Deferred<A, E = never>
+class Deferred
+new ()
 ```
 
-A one-shot result that can be completed exactly once.
+| Member | Type | Description |
+| --- | --- | --- |
+| `isDone` | `(): boolean` | Check whether completion has occurred. |
+| `complete` | `(result: Result<A, E>): boolean` | Complete with a result, returning false if already completed. |
+| `succeed` | `(value: A): boolean` | Complete successfully, returning false if already completed. |
+| `fail` | `(error: E): boolean` | Complete with an error, returning false if already completed. |
+| `poll` | `(): Result<A, E> \| undefined` | Return the completed result, or undefined if still pending. |
+| `await` | `(): AsyncResult<A, E>` | Wait for the shared result, or receive it immediately if already completed. |
+
+A one-shot result that can be completed exactly once. The methods and the module functions do the same.
+
+**Example**
+
+```ts twoslash
+import { Deferred } from "@d4ario0/stdx/deferred";
+
+const ready = new Deferred<string>();
+ready.succeed("ready");
+const result = await ready.await(); // Ok("ready")
+```
