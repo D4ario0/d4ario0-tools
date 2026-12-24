@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, it } from "vite-plus/test";
+import { afterAll, beforeAll, beforeEach, describe, it } from "vite-plus/test";
 import { compatibilityDate } from "./support/compat.ts";
 import { Clock } from "@d4ario0/stdx/async";
 import assert from "node:assert/strict";
@@ -8,21 +8,24 @@ import { MemoryRateLimitAdapter, RateLimiter, type RateLimiterArgs } from "@d4ar
 import { RateLimitAdapterDurableObject, RateLimitAdapterWorkers, RateLimitDurableObject } from "@d4ario0/stdx/unstable/cloudflare";
 import { bundleWorker } from "./support/bundle-worker.ts";
 
-type Setup = () => Promise<{ args: RateLimiterArgs; dispose?: () => Promise<void> }>;
+type Setup = () => Promise<{ args: RateLimiterArgs; dispose?: () => Promise<void>; ready?: () => Promise<void> }>;
 
 /** What every adapter must do: allow up to the limit, then deny, per key, without charging denied calls. */
 function rateLimiterContract(name: string, setup: Setup) {
   describe(`RateLimiter over ${name}`, () => {
     let limiter: RateLimiter;
     let dispose: (() => Promise<void>) | undefined;
+    let waitUntilReady: (() => Promise<void>) | undefined;
     const key = () => `contract:${crypto.randomUUID()}`;
 
     beforeAll(async () => {
       const ready = await setup();
       limiter = RateLimiter.make(name, ready.args);
       dispose = ready.dispose;
+      waitUntilReady = ready.ready;
     });
     afterAll(async () => dispose?.());
+    beforeEach(async () => waitUntilReady?.());
 
     it("allows up to the limit and then denies", async () => {
       const k = key();
@@ -76,7 +79,15 @@ afterAll(async () => (await miniflare)?.dispose());
 rateLimiterContract("RateLimitAdapterWorkers (Miniflare)", async () => {
   const { LIMITER } = (await (await local()).getBindings()) as { LIMITER: RateLimit };
   // The binding enforces the limit configured above. These numbers only describe it.
-  return { args: RateLimitAdapterWorkers(LIMITER, { limit: 2, windowSeconds: 10 }) };
+  return {
+    args: RateLimitAdapterWorkers(LIMITER, { limit: 2, windowSeconds: 10 }),
+    // Miniflare aligns windows to the wall clock, so a test that starts near the end of one could
+    // straddle two and see its count reset. Our own adapters open a window at a key's first call.
+    ready: async () => {
+      const left = 10_000 - (Clock.now().epochMilliseconds % 10_000);
+      if (left < 3_000) (await Clock.sleep(left + 10)).getOrThrow();
+    },
+  };
 });
 
 rateLimiterContract("RateLimitAdapterDurableObject (Miniflare)", async () => ({
