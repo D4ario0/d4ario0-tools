@@ -1,16 +1,16 @@
 ---
 title: Making Codes
-description: Encode text as QR, Code 128, EAN-13, EAN-8 and UPC-A, with typed errors for text that does not fit.
+description: Encode text as QR, Code 128, EAN-13, EAN-8 and UPC-A, with typed errors for digits that are wrong.
 ---
 
-Each format is a class with a static `make`. It returns the code, or the reason it cannot be made.
+Each format is a class with a static `make`. `Qr.make` returns the code. The barcode formats return a `Result`, because their digits can be wrong.
 
 ## QR codes
 
 ```ts twoslash
 import { Qr } from "@d4ario0/barcode";
 
-const qr = Qr.make("HELLO", { recovery: "H" }).getOrThrow();
+const qr = Qr.make("HELLO", { recovery: "H" });
 
 qr.version; // 1: 21 x 21 modules
 qr.modules; // rows of booleans, true for dark, without quiet zone
@@ -24,6 +24,38 @@ qr.modules; // rows of booleans, true for dark, without quiet zone
 | `mask` | lowest penalty | Fix the mask pattern, 0 to 7 |
 
 A higher `recovery` makes a larger code. Use `Q` or `H` if the code is printed on something that wears, or drawn with round dots.
+
+An option out of range throws a `Panic`, and so does a forced `encoding` that cannot hold the text.
+
+### Size limit
+
+A QR code has a largest size. This is the most it holds:
+
+| `recovery` | Bytes of UTF-8 | Alphanumeric characters | Digits |
+| --- | --- | --- | --- |
+| `L` | 2,953 | 4,296 | 7,089 |
+| `M` (default) | 2,331 | 3,391 | 5,596 |
+| `Q` | 1,663 | 2,420 | 3,993 |
+| `H` | 1,273 | 1,852 | 3,057 |
+
+Alphanumeric means digits, uppercase A to Z, space and `$%*+-./:`. A single other character makes the whole text count as bytes, unless `encoding` is `mixed`. Letters with accents take 2 bytes and most emoji 4. A fixed `version` holds less.
+
+<Callout type="warn" title="Longer text is cut">
+  `Qr.make` keeps the start of the text that fits and never cuts inside a character. The code still scans, but a cut link or payment code has the wrong content. `qr.text` is what the code holds, so compare it when the text can be long.
+</Callout>
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+// ---cut-start---
+declare const note: string;
+declare function warn(message: string): void;
+// ---cut-end---
+
+const qr = Qr.make(note);
+if (qr.text !== note) warn("This text is too long for a QR code");
+```
+
+Codes near the limit have 177 x 177 modules and are hard to scan from a screen or a small print. Put long content behind a short link.
 
 ### Bytes
 
@@ -67,11 +99,11 @@ const label = Code128.make("ORDER-20417");
 
 ## Errors
 
+`Qr.make` has none. The others return these:
+
 | Error | From | When |
 | --- | --- | --- |
-| `Qr.DataTooLong` | `Qr` | The text does not fit in version 40, or in the `version` you fixed |
-| `Qr.InvalidInput` | `Qr` | An option is out of range, or `encoding` cannot hold a character |
-| `Barcode.InvalidInput` | the others | A character or a length the format does not have |
+| `Barcode.InvalidInput` | all four barcode formats | A character or a length the format does not have |
 | `Barcode.CheckDigitMismatch` | `Ean13`, `Ean8`, `UpcA` | The check digit you passed is wrong |
 
 The names are the `_tag` of each error, so `match` can handle them one by one:

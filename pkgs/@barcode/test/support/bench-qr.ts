@@ -14,12 +14,12 @@ const time = (name: string, run: () => void, iterations = 2000) => {
 time("encode url", () => Qr.make("https://example.com/a?b=c"));
 time("encode 1000", () => Qr.make("x".repeat(1000)));
 time("encode v40", () => Qr.make("y".repeat(2900), { recovery: "L" }), 300);
-const qr = Qr.make("https://example.com").getOrThrow();
+const qr = Qr.make("https://example.com");
 time("svg", () => qr.render(svg()));
 time("svg round", () => qr.render(svg({ dots: "round", corners: { shape: "round" } })));
 
 // One 1280x720 white frame with a code drawn at 8 px per module.
-const code = Qr.make("https://example.com/decode-bench").getOrThrow().modules;
+const code = Qr.make("https://example.com/decode-bench").modules;
 const [width, height, scale] = [1280, 720, 8] as const;
 const data = new Uint8ClampedArray(width * height * 4).fill(255);
 code.forEach((row, y) => row.forEach((dark, x) => {

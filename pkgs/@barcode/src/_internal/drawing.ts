@@ -1,8 +1,7 @@
 /**
  * What an encoded symbol hands to a renderer, and the geometry the built-in renderers share.
  */
-import { Result } from "@d4ario0/stdx/result";
-import { TaggedError } from "@d4ario0/stdx/tagged-errors";
+import { Panic } from "@d4ario0/stdx/tagged-errors";
 
 /**
  * Modules of a symbol, row-major: `matrix[y][x]` is `true` for a dark module. Linear barcodes are a
@@ -56,15 +55,6 @@ export interface Drawing {
   readonly text: readonly TextSpan[];
 }
 
-/**
- * A renderer option is out of range, or the drawing is not a rectangle.
- * @category errors
- */
-export class InvalidOptions extends /* @__PURE__ */ TaggedError("Renderer.InvalidOptions")<{
-  option: string;
-  message: string;
-}> {}
-
 /** Layout options shared by the image renderers. */
 export interface LayoutOptions {
   /** Quiet zone around the symbol, in modules. Defaults to 4 for QR codes and 11 for barcodes (EAN's left margin). */
@@ -103,12 +93,14 @@ export const FONT_SIZE = 10;
 const TEXT_GAP = 2;
 const GUARD_DROP = 5;
 
-export const invalid = (option: string, message: string): Result<never, InvalidOptions> =>
-  Result.error(new InvalidOptions({ option, message }));
+/** Options are written by the caller, so a wrong one is a defect. */
+export const invalid = (message: string): never => {
+  throw new Panic(`Renderer: ${message}`, undefined);
+};
 
 /** A finite number above zero. */
-export const positive = (option: string, v: number): Result<number, InvalidOptions> =>
-  Number.isFinite(v) && v > 0 ? Result.ok(v) : invalid(option, `${option} must be a positive number, got ${v}`);
+export const positive = (option: string, v: number): number =>
+  Number.isFinite(v) && v > 0 ? v : invalid(`${option} must be a positive number, got ${v}`);
 
 export const isLinear = (drawing: Drawing) => drawing.modules.length === 1;
 
@@ -116,15 +108,15 @@ export const isLinear = (drawing: Drawing) => drawing.modules.length === 1;
 export const defaultModuleSize = (drawing: Drawing) => isLinear(drawing) ? 2 : 4;
 
 /** Check the matrix and the quiet zone, and return the quiet zone. */
-export function checkSymbol(drawing: Drawing, quietZone: number | undefined): Result<number, InvalidOptions> {
+export function checkSymbol(drawing: Drawing, quietZone: number | undefined): number {
   const cols = drawing.modules[0]?.length ?? 0;
-  if (cols === 0 || drawing.modules.some(row => row.length !== cols)) return invalid("modules", "modules must be a non-empty rectangle");
+  if (cols === 0 || drawing.modules.some(row => row.length !== cols)) return invalid("modules must be a non-empty rectangle");
   const quiet = quietZone ?? (isLinear(drawing) ? 11 : 4);
-  return Number.isInteger(quiet) && quiet >= 0 ? Result.ok(quiet) : invalid("quietZone", `quietZone must be a non-negative integer, got ${quiet}`);
+  return Number.isInteger(quiet) && quiet >= 0 ? quiet : invalid(`quietZone must be a non-negative integer, got ${quiet}`);
 }
 
-// C0 controls and DEL are not valid XML and have no glyph.
-const printable = (text: string) => text.replace(/[\u0000-\u001f\u007f]/g, " ");
+/** Replace what XML cannot hold or has no glyph: control characters, lone surrogates and U+FFFE/FFFF. */
+export const printable = (text: string) => text.toWellFormed().replace(/[\u0000-\u001f\u007f\ufffe\uffff]/g, " ");
 
 export const textWidth = (text: string) => [...text].length * ADVANCE - (ADVANCE - GLYPH_W);
 
@@ -133,16 +125,14 @@ export function geometry(
   drawing: Drawing,
   options: LayoutOptions,
   skip: (x: number, y: number) => boolean = () => false,
-): Result<Geometry, InvalidOptions> {
+): Geometry {
   const matrix = drawing.modules;
   const rows = matrix.length;
   const cols = matrix[0]?.length ?? 0;
-  const checked = checkSymbol(drawing, options.quietZone);
-  if (!checked.ok) return checked;
-  const quiet = checked.value;
+  const quiet = checkSymbol(drawing, options.quietZone);
   const linear = isLinear(drawing);
   const barHeight = linear ? options.barHeight ?? 50 : 1;
-  if (!Number.isInteger(barHeight) || barHeight < 1) return invalid("barHeight", `barHeight must be a positive integer, got ${barHeight}`);
+  if (!Number.isInteger(barHeight) || barHeight < 1) invalid(`barHeight must be a positive integer, got ${barHeight}`);
   const spans = linear && (options.showText ?? true) ? drawing.text.filter(s => s.text.length > 0) : [];
   const drop = spans.length > 0 && drawing.guards.length ? GUARD_DROP : 0;
   const inGuard = (x: number) => drop > 0 && drawing.guards.some(([s, e]) => x >= s && x < e);
@@ -176,11 +166,11 @@ export function geometry(
   const top = -quiet;
   bottom += quiet;
 
-  return Result.ok({
+  return {
     width: right - left,
     height: bottom - top,
     origin: [-left, -top],
     rects: rects.map(([x, y, w, h]) => [x - left, y - top, w, h]),
     text: text.map(t => ({ ...t, left: t.left - left, top: t.top - top })),
-  });
+  };
 }

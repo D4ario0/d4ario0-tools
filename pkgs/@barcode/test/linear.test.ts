@@ -94,14 +94,14 @@ describe("rendering linear codes", () => {
   });
 
   it("draws bars at barHeight without text", () => {
-    const text = Ean8.make("9638507").getOrThrow().render(svg({ barHeight: 40, quietZone: 7, moduleSize: 1, showText: false })).getOrThrow();
+    const text = Ean8.make("9638507").getOrThrow().render(svg({ barHeight: 40, quietZone: 7, moduleSize: 1, showText: false }));
     expect(text).toContain('viewBox="0 0 81 54"');
     expect(text).toMatch(/<path d="M7 7h1v40h-1z/);
     expect(text).not.toContain("<text");
   });
 
   it("extends EAN guards and splits the digits around them", () => {
-    const text = Ean13.make("400638133393").getOrThrow().render(svg({ barHeight: 40, quietZone: 11, moduleSize: 1 })).getOrThrow();
+    const text = Ean13.make("400638133393").getOrThrow().render(svg({ barHeight: 40, quietZone: 11, moduleSize: 1 }));
     // 11 + 40 bars + 2 gap + 7 text + 11.
     expect(text).toContain('viewBox="0 0 117 71"');
     expect(text).toMatch(/<path d="M11 11h1v45h-1zM13 11h1v45h-1zM17 11h2v40h-2z/);
@@ -110,12 +110,12 @@ describe("rendering linear codes", () => {
   });
 
   it("escapes text and drops control characters", () => {
-    expect(Code128.make("a<b\tc").getOrThrow().render(svg()).getOrThrow()).toContain(">a&lt;b c</text>");
+    expect(Code128.make("a<b\tc").getOrThrow().render(svg())).toContain(">a&lt;b c</text>");
   });
 
   it("widens the canvas when the text is wider than the symbol", () => {
     const drawing: Drawing = { modules: [[true]], finders: [], guards: [], text: [{ text: "123456", center: 0.5 }] };
-    const text = svg({ quietZone: 0, moduleSize: 1 }).render(drawing).getOrThrow();
+    const text = svg({ quietZone: 0, moduleSize: 1 }).render(drawing);
     expect(Number(/viewBox="0 0 (\d+)/.exec(text)![1])).toBeGreaterThanOrEqual(6 * 6 - 1);
   });
 

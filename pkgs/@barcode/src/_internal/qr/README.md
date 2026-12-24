@@ -14,8 +14,7 @@ Upstream is no longer tracked. A fix there has to be ported by hand; compare aga
 | `reed-solomon.ts` | GF(256) tables and parity (`rsCached`, `rsEcc`) |
 | `segments.ts` | Mode detection, optimal segmentation (`mixed`), data codewords and block interleaving |
 | `bitmap.ts` | Packed bit matrix, mask penalty scoring over words, symbol drawing with a per-version cache |
-| `encode.ts` | `encodeMatrix`: option checks, version search, returns the matrix without quiet zone with its version and mask |
-| `errors.ts` | `DataTooLong`, `InvalidInput`; `Qr.ts` re-exports them |
+| `encode.ts` | `encodeMatrix`: option checks, cutting text that does not fit, version search, returns the matrix without quiet zone with its version and mask |
 
 The reader, in `pkgs/_wasm-helpers/qr/src`:
 
@@ -32,6 +31,7 @@ The reader, in `pkgs/_wasm-helpers/qr/src`:
 
 ## What differs from upstream
 
+- Text that does not fit is cut instead of an error, and `Encoded.text` says what was kept. Wrong options throw a `Panic`.
 - Written for `noUncheckedIndexedAccess`. The `!` assertions mark indexed reads that the algorithm guarantees are in range.
 - Split into the files above.
 - Removed: GIF, terminal ASCII and data-URL output, upstream's SVG output (rendering is `src/Renderer.ts`), and in the reader the `BarcodeDetector` ponyfill, batch and async decoding, planar and YUV input, `nativeLimit` and the debug hooks.

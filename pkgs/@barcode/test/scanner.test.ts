@@ -40,7 +40,7 @@ describe("Scanner", () => {
 
   it("falls back to the QR reader and reads a real frame", async () => {
     vi.stubGlobal("BarcodeDetector", undefined);
-    const matrix = Qr.make("HELLO WORLD").getOrThrow().modules;
+    const matrix = Qr.make("HELLO WORLD").modules;
     const scale = 4;
     const side = (matrix.length + 8) * scale;
     const data = new Uint8ClampedArray(side * side * 4).fill(255);
@@ -180,7 +180,7 @@ describe("Scanner", () => {
     const r = await Scanner.nativeDetector(["qr_code"], { verify: true });
     expect(!r.ok && r.error._tag).toBe("Scanner.Unsupported");
     // The built-in test code is the real one.
-    const modules = Qr.make("scanner").getOrThrow().modules;
+    const modules = Qr.make("scanner").modules;
     expect(drawn).toEqual(modules.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`${x},${y}`] : []))));
     const ok = await Scanner.nativeDetector(["qr_code"], { verify: false });
     expect(ok.ok).toBe(true);

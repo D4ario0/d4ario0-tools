@@ -10,6 +10,8 @@ import { bundle, split } from "./support/bundle-sizes.ts";
 const MAGIC = "AGFzb";
 const QR_READER = "windows-1256"; // from its table of character sets
 
+const QR_WRITER = "encoding cannot hold"; // from an encoder message
+
 const modules = (code: string) => code.split(MAGIC).length - 1;
 const use = (name: string, path: string) => `import { ${name} } from "@d4ario0/barcode${path}"; console.log(${name});`;
 
@@ -38,7 +40,7 @@ describe("bundles", () => {
     expect(modules(code)).toBe(1);
     expect(code).toContain(module);
     expect(code.includes(QR_READER)).toBe(module === qr);
-    expect(code).not.toContain("Qr.DataTooLong"); // no encoder
+    expect(code).not.toContain(QR_WRITER); // no encoder
   });
 
   it("the EAN and UPC readers share one module", async () => {
@@ -53,11 +55,11 @@ describe("bundles", () => {
     expect(chunks.filter(code => code.includes(ean))).toHaveLength(1);
     expect(chunks.filter(code => code.includes(qr))).toHaveLength(1);
     expect(chunks).toHaveLength(2);
-    expect(chunks.join()).not.toContain("Qr.DataTooLong"); // no encoder
+    expect(chunks.join()).not.toContain(QR_WRITER); // no encoder
   });
 
   it("the camera scanner has no QR encoder", async () => {
-    expect(await bundle(use("Reader, Scanner", "/browser"))).not.toContain("Qr.DataTooLong");
+    expect(await bundle(use("Reader, Scanner", "/browser"))).not.toContain(QR_WRITER);
   });
 
   it("one format does not bring another", async () => {

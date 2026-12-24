@@ -15,14 +15,16 @@ description: Make, draw, read and scan QR codes and barcodes with @d4ario0/barco
 import { Qr } from "@d4ario0/barcode";
 import { svg } from "@d4ario0/barcode/renderer";
 
-const image = Qr.make("https://example.com").flatMap(qr => qr.render(svg()));
-
-if (image.ok) document.body.innerHTML = image.value;
+document.body.innerHTML = Qr.make("https://example.com").render(svg());
 ```
 
 <Preview format="Qr" text="https://example.com" />
 
-`Qr.make` and `render` both return a `Result`: a text can be too long and an option can be wrong. Check `ok`, or chain as above. Nothing throws for an expected failure.
+<Callout type="warn" title="Long text is cut">
+  A QR code holds at most 2,331 bytes with the default options. See [size limit](/docs/making-codes#size-limit).
+</Callout>
+
+The barcode formats return a `Result`, because digits can be wrong: `Ean13.make("400638133393").map(code => code.render(svg()))`.
 
 ## Scan with a camera
 

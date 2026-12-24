@@ -10,7 +10,7 @@
  * import { Qr } from "@d4ario0/barcode";
  * import { svg } from "@d4ario0/barcode/renderer";
  *
- * const image = Qr.make("https://example.com").flatMap(qr => qr.render(svg()));
+ * const image = Qr.make("https://example.com").render(svg());
  * ```
  * @packageDocumentation
  */

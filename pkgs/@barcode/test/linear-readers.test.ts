@@ -108,7 +108,7 @@ describe("linear readers", () => {
     };
     const images = [
       image(300, 200, () => 255), image(300, 200, () => 0), image(300, 200, () => pick(256)), image(1, 1, () => 0), image(4096, 1, () => pick(256)),
-      photograph([Qr.make("https://example.com").getOrThrow().modules[10]!], { scale: 3 }),
+      photograph([Qr.make("https://example.com").modules[10]!], { scale: 3 }),
     ];
     for (let seed = 1; seed <= 200; seed++) {
       const runs = Array.from({ length: [43, 59, 49, 55][seed % 4]! }, () => 1 + pick(4));

@@ -9,14 +9,16 @@ A code has a `render` method that takes a renderer. The package has three, and y
 import { Qr } from "@d4ario0/barcode";
 import { png, svg, terminal } from "@d4ario0/barcode/renderer";
 
-const qr = Qr.make("https://example.com").getOrThrow();
+const qr = Qr.make("https://example.com");
 
 const text = qr.render(svg({ size: 200 })); // a string
-const bytes = await qr.render(png({ moduleSize: 8 })); // Uint8Array, without a canvas
-qr.render(terminal()).map(console.log); // block characters
+console.log(qr.render(terminal())); // block characters
+const bytes = await qr.render(png({ moduleSize: 8 })); // Result of the bytes, no canvas needed
 ```
 
-Each returns a `Result`. An option that cannot be drawn, such as a negative size, is `InvalidOptions` with the name of the `option`.
+`svg` and `terminal` return a string. `png` returns a `Result`, because a runtime can lack the compression it needs.
+
+An option that cannot be drawn, such as a negative size, is a mistake in the code, so it throws a `Panic`. If a user picks the size or the color, check it before you pass it.
 
 ## Options
 
@@ -40,13 +42,11 @@ Keep the quiet zone and a strong contrast. Scanners need both.
 import { Qr } from "@d4ario0/barcode";
 import { svg } from "@d4ario0/barcode/renderer";
 
-const image = Qr.make("https://example.com", { recovery: "Q" }).flatMap(qr =>
-  qr.render(svg({
-    dots: "round",
-    // A named corner overrides the style of all three.
-    corners: { shape: "round", topLeft: { shape: "round", color: "#c00" } },
-  })),
-);
+const image = Qr.make("https://example.com", { recovery: "Q" }).render(svg({
+  dots: "round",
+  // A named corner overrides the style of all three.
+  corners: { shape: "round", topLeft: { shape: "round", color: "#c00" } },
+}));
 ```
 
 <Preview format="Qr" text="https://example.com" caption="Default" />
@@ -57,11 +57,11 @@ Round dots cover less area than squares. Use `recovery: "Q"` or `"H"` with them,
 
 ## In a component
 
-`make` and `render` are synchronous for SVG, so your framework's own reactivity is enough. The SVG escapes titles, text and colors, so it is safe to insert as HTML.
+`Qr.make` and `render(svg())` are synchronous, so your framework's own reactivity is enough. The SVG escapes titles, text and colors, so it is safe to insert as HTML.
 
 ```tsx title="React"
 function QrCode({ url }: { url: string }) {
-  const html = Qr.make(url).flatMap(qr => qr.render(svg())).getOrDefault("");
+  const html = Qr.make(url).render(svg());
   return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }
 ```
@@ -69,7 +69,7 @@ function QrCode({ url }: { url: string }) {
 ```vue title="Vue"
 <script setup lang="ts">
 const props = defineProps<{ url: string }>();
-const html = computed(() => Qr.make(props.url).flatMap(qr => qr.render(svg())).getOrDefault(""));
+const html = computed(() => Qr.make(props.url).render(svg()));
 </script>
 
 <template><div v-html="html" /></template>
@@ -78,10 +78,10 @@ const html = computed(() => Qr.make(props.url).flatMap(qr => qr.render(svg())).g
 ```svelte title="Svelte"
 <script lang="ts">
   let { url }: { url: string } = $props();
-  let code = $derived(Qr.make(url).flatMap(qr => qr.render(svg())));
+  let html = $derived(Qr.make(url).render(svg()));
 </script>
 
-{#if code.ok}{@html code.value}{:else}<p>{code.error.message}</p>{/if}
+{@html html}
 ```
 
 ## Serve a PNG
@@ -95,9 +95,9 @@ import { png } from "@d4ario0/barcode/renderer";
 export async function GET(request: Request): Promise<Response> {
   const text = new URL(request.url).searchParams.get("text") ?? "";
   const qr = Qr.make(text);
-  if (!qr.ok) return new Response(qr.error.message, { status: 400 });
+  if (qr.text !== text) return new Response("The text is too long", { status: 400 });
 
-  const image = await qr.value.render(png({ moduleSize: 8 }));
+  const image = await qr.render(png({ moduleSize: 8 }));
   if (!image.ok) return new Response(image.error.message, { status: 500 });
   return new Response(image.value, { headers: { "content-type": "image/png" } });
 }
@@ -115,7 +115,7 @@ const ascii: Renderer<string> = {
   render: ({ modules }) => modules.map(row => row.map(dark => (dark ? "##" : "  ")).join("")).join("\n"),
 };
 
-const text = Qr.make("hi").map(qr => qr.render(ascii));
+const text = Qr.make("hi").render(ascii);
 ```
 
 A barcode has a single row of modules, and `text` says what to write under it. The quiet zone is up to you.

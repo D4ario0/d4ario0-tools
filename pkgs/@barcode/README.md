@@ -18,7 +18,7 @@ The root exports the writers, `Renderer` and `Base45`. It does not export the re
 
 Need another format (GS1-128, ITF, ITF-14, Code 39)? Use [etiket](https://github.com/productdevbook/etiket).
 
-Everything that can fail in an expected way, invalid options included, returns a `Result` with tagged errors.
+Everything that can fail in an expected way returns a `Result` with tagged errors. A wrong option is a mistake in the code and throws a `Panic`.
 
 ## Making codes
 
@@ -26,18 +26,18 @@ Everything that can fail in an expected way, invalid options included, returns a
 import { Ean13, Qr } from "@d4ario0/barcode";
 import { png, svg, terminal } from "@d4ario0/barcode/renderer";
 
-const image = Qr.make("https://example.com").flatMap(qr => qr.render(svg({ size: 200 }))); // Result<string, ...>
+const image = Qr.make("https://example.com").render(svg({ size: 200 })); // a string
 
-const qr = Qr.make("HELLO", { recovery: "H" }).getOrThrow();
+const qr = Qr.make("HELLO", { recovery: "H" });
 await qr.render(png({ moduleSize: 8 })); // Result of the PNG bytes; needs no canvas
-qr.render(terminal()).map(console.log);
+console.log(qr.render(terminal()));
 
 const code = Ean13.make("400638133393").getOrThrow();
 code.text; // "4006381333931", with the check digit
 code.render(svg({ barHeight: 60 }));
 ```
 
-`Qr.make(text, options)` returns the code, or `DataTooLong` or `InvalidInput`. A `Qr` has `text`, `modules` (without quiet zone), `version`, `recovery` and `mask`.
+`Qr.make(text, options)` returns the code. A `Qr` has `text`, `modules` (without quiet zone), `version`, `recovery` and `mask`.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -45,6 +45,15 @@ code.render(svg({ barHeight: 60 }));
 | `encoding` | smallest single mode | `numeric`, `alphanumeric`, `byte`, or `mixed` to split into the cheapest segments |
 | `version` | smallest that fits | Fix the symbol size, 1 to 40 |
 | `mask` | lowest penalty | Fix the mask pattern, 0 to 7 |
+
+**Size limit.** Longer text is cut to what fits, never inside a character. The code still scans, with the wrong content if it was a link, so compare `qr.text` with your text when it can be long. The most a code holds:
+
+| `recovery` | Bytes of UTF-8 | Alphanumeric characters | Digits |
+|---|---|---|---|
+| `L` | 2,953 | 4,296 | 7,089 |
+| `M` (default) | 2,331 | 3,391 | 5,596 |
+| `Q` | 1,663 | 2,420 | 3,993 |
+| `H` | 1,273 | 1,852 | 3,057 |
 
 `Ean13.make`, `Ean8.make` and `UpcA.make` take the digits with or without the check digit. A wrong one is `CheckDigitMismatch`; letters and other lengths are `InvalidInput`. `Code128.make` takes ASCII text, control characters included, and picks the shortest mix of its character sets. An empty text or a character above 127 is `InvalidInput`.
 
@@ -55,7 +64,7 @@ code.render(svg({ barHeight: 60 }));
 ```tsx
 // React
 function QrCode({ url }: { url: string }) {
-  const html = Qr.make(url).flatMap(qr => qr.render(svg())).getOrDefault("");
+  const html = Qr.make(url).render(svg());
   return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }
 ```
@@ -63,7 +72,7 @@ function QrCode({ url }: { url: string }) {
 ```vue
 <script setup lang="ts">
 const props = defineProps<{ url: string }>();
-const html = computed(() => Qr.make(props.url).flatMap(qr => qr.render(svg())).getOrDefault(""));
+const html = computed(() => Qr.make(props.url).render(svg()));
 </script>
 
 <template><div v-html="html" /></template>
@@ -72,10 +81,10 @@ const html = computed(() => Qr.make(props.url).flatMap(qr => qr.render(svg())).g
 ```svelte
 <script lang="ts">
   let { url }: { url: string } = $props();
-  let code = $derived(Qr.make(url).flatMap(qr => qr.render(svg())));
+  let html = $derived(Qr.make(url).render(svg()));
 </script>
 
-{#if code.ok}{@html code.value}{:else}<p>{code.error.message}</p>{/if}
+{@html html}
 ```
 
 ## Renderers
@@ -215,11 +224,11 @@ Measured with esbuild 0.28.2, minified, platform neutral, `@d4ario0/stdx` bundle
 
 | Import | Minified | Gzip |
 |---|---|---|
-| `Qr`, `svg` | 28.1 KB | 11.5 KB |
-| `Qr`, `png` | 28.5 KB | 11.7 KB |
-| `Qr`, `terminal` | 21.9 KB | 8.8 KB |
-| `Code128`, `svg` | 18.8 KB | 7.2 KB |
-| `Ean13`, `svg` (`Ean8` and `UpcA` are the same) | 17.9 KB | 6.8 KB |
+| `Qr`, `svg` | 27.9 KB | 11.4 KB |
+| `Qr`, `png` | 28.4 KB | 11.7 KB |
+| `Qr`, `terminal` | 13.0 KB | 6.2 KB |
+| `Code128`, `svg` | 18.5 KB | 7.1 KB |
+| `Ean13`, `svg` (`Ean8` and `UpcA` are the same) | 17.7 KB | 6.7 KB |
 | `code128Reader` | 19.0 KB | 8.3 KB |
 | `ean13Reader`, `ean8Reader`, `upcAReader`, or all three | 19.1 KB | 8.3 KB |
 | `qrReader` | 45.6 KB | 22.1 KB |

@@ -5,7 +5,8 @@
  * - {@link png}: bytes. Needs no canvas, so it also runs on the server. Asynchronous.
  * - {@link terminal}: block characters, for command-line output.
  *
- * Options that cannot be drawn are returned as {@link InvalidOptions}. For another output, write a
+ * An option that cannot be drawn, such as a negative size, throws a `Panic`: check values that come from
+ * users before you pass them. For another output, write a
  * {@link Renderer}: it receives the modules as plain data and can return anything.
  *
  * @example
@@ -13,10 +14,10 @@
  * import { Qr } from "@d4ario0/barcode";
  * import { png, svg, terminal } from "@d4ario0/barcode/renderer";
  *
- * const qr = Qr.make("https://example.com").getOrThrow();
- * qr.render(svg({ title: "Example link" })); // Result<string, InvalidOptions>
+ * const qr = Qr.make("https://example.com");
+ * qr.render(svg({ title: "Example link" })); // string
  * await qr.render(png({ moduleSize: 8 }));   // Result<Uint8Array, ...>
- * qr.render(terminal()).map(console.log);
+ * console.log(qr.render(terminal()));
  * ```
  * @module
  */
@@ -25,11 +26,10 @@ import { encodeIndexed, type Rgba } from "@d4ario0/stdx/png";
 import { Result } from "@d4ario0/stdx/result";
 import { Element } from "@d4ario0/stdx/xml";
 import {
-  ADVANCE, checkSymbol, defaultModuleSize, FONT_SIZE, geometry, GLYPH_H, GLYPH_W, InvalidOptions, invalid, isLinear, positive, textWidth,
+  ADVANCE, checkSymbol, defaultModuleSize, FONT_SIZE, geometry, GLYPH_H, GLYPH_W, invalid, isLinear, positive, printable, textWidth,
   type CornerName, type Drawing, type Finder, type LayoutOptions,
 } from "./_internal/drawing.ts";
 
-export { InvalidOptions };
 export type { CornerName, Drawing, Finder, LayoutOptions, Matrix, Range, TextSpan } from "./_internal/drawing.ts";
 
 /**
@@ -136,26 +136,25 @@ const isShape = (v: unknown) => v === undefined || v === "square" || v === "roun
 const inFinder = (finders: readonly Finder[], x: number, y: number) =>
   finders.some(f => x >= f.x && x < f.x + 7 && y >= f.y && y < f.y + 7);
 
-function checkShapes({ dots, corners }: SvgOptions): Result<void, InvalidOptions> {
-  if (!isShape(dots)) return invalid("dots", `dots must be "square" or "round", got ${dots}`);
+function checkShapes({ dots, corners }: SvgOptions): void {
+  if (!isShape(dots)) invalid(`dots must be "square" or "round", got ${dots}`);
   for (const style of [corners, corners?.topLeft, corners?.topRight, corners?.bottomLeft]) {
-    if (!isShape(style?.shape)) return invalid("corners", `corner shape must be "square" or "round", got ${style?.shape}`);
+    if (!isShape(style?.shape)) invalid(`corner shape must be "square" or "round", got ${style?.shape}`);
   }
-  return Result.ok();
 }
 
-const drawSvg = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Renderer.svg"))(function* (drawing: Drawing, options: SvgOptions) {
-  yield* checkShapes(options);
+function drawSvg(drawing: Drawing, options: SvgOptions): string {
+  checkShapes(options);
   const { corners, size } = options;
   const color = options.color ?? "#000";
   const roundDots = options.dots === "round" && !isLinear(drawing);
   // Unstyled corners stay in the main path, which merges runs of modules and is shorter.
   const finders = corners || roundDots ? drawing.finders : [];
-  const g = yield* geometry(drawing, options, (x, y) => inFinder(finders, x, y));
-  if (size !== undefined && options.moduleSize !== undefined) return yield* invalid("size", "Pass size or moduleSize, not both");
+  const g = geometry(drawing, options, (x, y) => inFinder(finders, x, y));
+  if (size !== undefined && options.moduleSize !== undefined) invalid("pass size or moduleSize, not both");
   const scale = size !== undefined
-    ? (yield* positive("size", size)) / g.width
-    : yield* positive("moduleSize", options.moduleSize ?? defaultModuleSize(drawing));
+    ? positive("size", size) / g.width
+    : positive("moduleSize", options.moduleSize ?? defaultModuleSize(drawing));
 
   const styles = finders.map(f => ({ f, shape: corners?.[f.corner]?.shape ?? corners?.shape ?? "square", color: corners?.[f.corner]?.color ?? corners?.color ?? color }));
   const out = new Element("svg")
@@ -165,7 +164,8 @@ const drawSvg = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Renderer.svg"))(func
   // Crisp edges keep squares sharp but make circles jagged.
   if (!roundDots && !styles.some(s => s.shape === "round")) out.attr("shape-rendering", "crispEdges");
   if (options.title !== undefined) {
-    out.attr("role", "img").attr("aria-label", options.title).add(Element.leaf("title", options.title));
+    const title = printable(options.title);
+    out.attr("role", "img").attr("aria-label", title).add(Element.leaf("title", title));
   }
   const background = options.background ?? "#fff";
   if (background !== "transparent") {
@@ -190,12 +190,12 @@ const drawSvg = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Renderer.svg"))(func
         .addText(t.text),
     );
   }
-  // Names are fixed above, so a failure means a caller's string has characters XML cannot hold.
-  const text = yield* out.canonical().mapError(error => new InvalidOptions({ option: "text", message: error.message }));
+  // Names are fixed and texts are printable, so a failure is a color or font XML cannot hold.
+  const text = out.canonical().getOrElse((error): string => invalid(error.message));
   // Xml's canonical writer has no default-namespace support, but standalone SVG (files, data URLs,
   // <img src>) needs xmlns. Canonical output always starts with "<svg ", so insert it there.
   return `<svg xmlns="http://www.w3.org/2000/svg"${text.slice(4)}`;
-});
+}
 
 /**
  * Render as an SVG string. Text and colors are escaped, so the output is safe to insert as HTML.
@@ -208,24 +208,24 @@ const drawSvg = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Renderer.svg"))(func
  * import { Qr } from "@d4ario0/barcode";
  * import { svg } from "@d4ario0/barcode/renderer";
  *
- * const styled = Qr.make("https://example.com", { recovery: "H" }).flatMap(qr => qr.render(svg({
+ * const styled = Qr.make("https://example.com", { recovery: "H" }).render(svg({
  *   size: 200,
  *   dots: "round",
  *   corners: { shape: "round", topLeft: { shape: "round", color: "#c00" } },
- * })));
+ * }));
  * ```
  * @category renderers
  */
-export const svg = (options: SvgOptions = {}): Renderer<Result<string, InvalidOptions>> =>
+export const svg = (options: SvgOptions = {}): Renderer<string> =>
   ({ render: drawing => drawSvg(drawing, options) });
 
-const parseColor = (option: string, value: string): Result<Rgba, InvalidOptions> => {
-  if (value === "transparent") return Result.ok([0, 0, 0, 0]);
+const parseColor = (option: string, value: string): Rgba => {
+  if (value === "transparent") return [0, 0, 0, 0];
   const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(value)?.[1];
-  if (hex === undefined) return invalid(option, `PNG ${option} must be #rgb, #rgba, #rrggbb, #rrggbbaa or transparent, got ${value}`);
+  if (hex === undefined) return invalid(`PNG ${option} must be #rgb, #rgba, #rrggbb, #rrggbbaa or transparent, got ${value}`);
   const full = hex.length <= 4 ? [...hex].map(c => c + c).join("") : hex;
   const channel = (i: number) => Number.parseInt(full.slice(i * 2, i * 2 + 2), 16);
-  return Result.ok([channel(0), channel(1), channel(2), full.length === 8 ? channel(3) : 255]);
+  return [channel(0), channel(1), channel(2), full.length === 8 ? channel(3) : 255];
 };
 
 /** 5x7 glyphs for ASCII 32 to 126. Each glyph is 7 rows, top first; each row is one base-32 digit whose 5 bits are the pixels, leftmost first. */
@@ -243,14 +243,14 @@ const glyph = (ch: string): string => {
 const MAX_SIDE = 16_384;
 
 const drawPng = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Renderer.png"))(async function* (drawing: Drawing, options: PngOptions) {
-  const g = yield* geometry(drawing, options);
-  const size = yield* positive("moduleSize", options.moduleSize ?? defaultModuleSize(drawing));
-  if (!Number.isInteger(size)) return yield* invalid("moduleSize", `PNG moduleSize must be an integer, got ${size}`);
-  const background = yield* parseColor("background", options.background ?? "#fff");
-  const color = yield* parseColor("color", options.color ?? "#000");
+  const g = geometry(drawing, options);
+  const size = positive("moduleSize", options.moduleSize ?? defaultModuleSize(drawing));
+  if (!Number.isInteger(size)) invalid(`PNG moduleSize must be an integer, got ${size}`);
+  const background = parseColor("background", options.background ?? "#fff");
+  const color = parseColor("color", options.color ?? "#000");
   const width = g.width * size;
   const height = g.height * size;
-  if (Math.max(width, height) > MAX_SIDE) return yield* invalid("moduleSize", `PNG would be ${width}x${height} px, the limit is ${MAX_SIDE} per side`);
+  if (Math.max(width, height) > MAX_SIDE) invalid(`PNG would be ${width}x${height} px, the limit is ${MAX_SIDE} per side`);
   const pixels = new Uint8Array(width * height);
   const fill = (x: number, y: number, w: number, h: number) => {
     for (let row = y; row < y + h; row++) pixels.fill(1, row * width + x, row * width + x + w);
@@ -287,11 +287,11 @@ const drawPng = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Renderer.png"))(asyn
 export const png = (options: PngOptions = {}): Renderer<ReturnType<typeof drawPng>> =>
   ({ render: drawing => drawPng(drawing, options) });
 
-const drawTerminal = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Renderer.terminal"))(function* (drawing: Drawing, options: TerminalOptions) {
-  const quiet = yield* checkSymbol(drawing, options.quietZone);
+function drawTerminal(drawing: Drawing, options: TerminalOptions): string {
+  const quiet = checkSymbol(drawing, options.quietZone);
   const linear = isLinear(drawing);
   const bars = linear ? options.barHeight ?? 16 : 1;
-  if (!Number.isInteger(bars) || bars < 1) return yield* invalid("barHeight", `barHeight must be a positive integer, got ${bars}`);
+  if (!Number.isInteger(bars) || bars < 1) invalid(`barHeight must be a positive integer, got ${bars}`);
   const { modules } = drawing;
   const width = modules[0]!.length + 2 * quiet;
   const height = modules.length * bars + 2 * quiet;
@@ -306,7 +306,7 @@ const drawTerminal = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Renderer.termin
     lines.push(line);
   }
   return lines.join("\n");
-});
+}
 
 /**
  * Render as block characters, two rows of modules per line, with no trailing line break. Made for
@@ -314,5 +314,5 @@ const drawTerminal = /* @__PURE__ */ (/* @__PURE__ */ Result.fn("Renderer.termin
  * not printed.
  * @category renderers
  */
-export const terminal = (options: TerminalOptions = {}): Renderer<Result<string, InvalidOptions>> =>
+export const terminal = (options: TerminalOptions = {}): Renderer<string> =>
   ({ render: drawing => drawTerminal(drawing, options) });

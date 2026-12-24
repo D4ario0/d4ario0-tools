@@ -35,7 +35,7 @@ describe.skipIf(!fetched)("python-qrcode vectors (pnpm vectors:qr)", () => {
       { text: string; ecc: keyof typeof levels; out: string }[];
     assert.equal(items.length, 9281);
     for (const [i, { text, ecc, out }] of items.entries()) {
-      const matrix = Qr.make(text, { recovery: levels[ecc] }).getOrThrow().modules;
+      const matrix = Qr.make(text, { recovery: levels[ecc] }).modules;
       const border = (out.indexOf("\n") - matrix.length) / 2;
       assert.equal(pythonAscii(matrix, border), out, `vector ${i}: ${JSON.stringify(text.slice(0, 40))} ${ecc}`);
     }

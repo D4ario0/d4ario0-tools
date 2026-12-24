@@ -23,7 +23,7 @@ import { Code128 } from "@d4ario0/barcode";
 import { Code128 } from "@d4ario0/barcode/code-128";
 import { svg } from "@d4ario0/barcode/renderer";
 
-const image = Code128.make("SN-20931").flatMap(code => code.render(svg({ barHeight: 40 })));
+const image = Code128.make("SN-20931").map(code => code.render(svg({ barHeight: 40 })));
 ```
 
 ## Functions

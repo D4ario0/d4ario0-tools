@@ -29,7 +29,7 @@ const draw = (modules: Matrix, scale = 4, margin = 4): Image => {
   const at = (i: number) => Math.floor(i / scale) - margin;
   return fill(side, side, i => (modules[at(Math.floor(i / side))]?.[at(i % side)] ? 0 : 255));
 };
-const good = draw(Qr.make("still works").getOrThrow().modules);
+const good = draw(Qr.make("still works").modules);
 
 describe("BoofCV decoding set (committed)", () => {
   const dir = here("./fixtures/qr-decoding/");
@@ -112,7 +112,7 @@ describe("segments", () => {
 
   it("reads the longest texts", () => {
     for (const text of ["7".repeat(7089), "A".repeat(4296), "x".repeat(2953)])
-      assert.equal(read(draw(Qr.make(text, { recovery: "L" }).getOrThrow().modules, 3)), text);
+      assert.equal(read(draw(Qr.make(text, { recovery: "L" }).modules, 3)), text);
   });
 });
 
@@ -167,7 +167,7 @@ describe("loading", () => {
 describe("options", () => {
   // A code whose decoy finders make the first attempts fail.
   const hard = (() => {
-    const { width, height, data } = draw(Qr.make("needs a retry").getOrThrow().modules, 6, 30);
+    const { width, height, data } = draw(Qr.make("needs a retry").modules, 6, 30);
     const pixels = data.slice();
     const finder = (left: number, top: number) => {
       for (let y = 0; y < 42; y++) for (let x = 0; x < 42; x++) {

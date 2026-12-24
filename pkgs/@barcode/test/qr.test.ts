@@ -1,9 +1,9 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { inflateSync } from "node:zlib";
-import { Url, type AsyncResult, type Compression, type Result } from "@d4ario0/stdx";
+import { Panic, Url, type AsyncResult, type Compression, type Result } from "@d4ario0/stdx";
 import { Base45, Code128, Qr, Renderer } from "@d4ario0/barcode";
-import { Qr as QrPath, qrReader, type DataTooLong, type Image, type InvalidInput, type Matrix } from "@d4ario0/barcode/qr";
-import { InvalidOptions, png, svg, terminal, type SvgOptions } from "@d4ario0/barcode/renderer";
+import { Qr as QrPath, qrReader, type Image, type Matrix } from "@d4ario0/barcode/qr";
+import { png, svg, terminal, type SvgOptions } from "@d4ario0/barcode/renderer";
 import { rasterizeSvg } from "./support/svg.ts";
 
 interface Decoded {
@@ -102,18 +102,18 @@ describe("Qr", () => {
   });
 
   it("encodes a version 1 symbol without quiet zone", () => {
-    const qr = unwrap(Qr.make("HELLO WORLD"));
+    const qr = Qr.make("HELLO WORLD");
     expect(qr).toMatchObject({ format: "qr_code", text: "HELLO WORLD", version: 1, recovery: "M" });
     expect(qr.modules).toHaveLength(21);
     expect(qr.modules.every(row => row.length === 21)).toBe(true);
     expect(qr.modules[0]!.slice(0, 8)).toEqual([true, true, true, true, true, true, true, false]);
-    expectTypeOf(Qr.make("x")).toEqualTypeOf<Result<Qr, DataTooLong | InvalidInput>>();
+    expectTypeOf(Qr.make("x")).toEqualTypeOf<Qr>();
   });
 
   it("reports the version and mask it used", () => {
-    expect(unwrap(Qr.make("x", { version: 7, mask: 3 }))).toMatchObject({ version: 7, mask: 3 });
-    const chosen = unwrap(Qr.make("https://example.com"));
-    expect(unwrap(Qr.make("https://example.com", { mask: chosen.mask as 0 })).modules).toEqual(chosen.modules);
+    expect(Qr.make("x", { version: 7, mask: 3 })).toMatchObject({ version: 7, mask: 3 });
+    const chosen = Qr.make("https://example.com");
+    expect(Qr.make("https://example.com", { mask: chosen.mask as 0 }).modules).toEqual(chosen.modules);
   });
 
   it.each([
@@ -121,14 +121,36 @@ describe("Qr", () => {
     ["Grüße, 你好 👋", { recovery: "H" }],
     [Base45.encode(new Uint8Array([0, 1, 2, 250, 251, 252])), { encoding: "alphanumeric" }],
   ] as const)("round-trips %s through decode", (text, options) => {
-    expect(unwrap(decode(rasterize(unwrap(Qr.make(text, options)).modules)))).toBe(text);
+    expect(unwrap(decode(rasterize(Qr.make(text, options).modules)))).toBe(text);
   });
 
-  it("reports DataTooLong and InvalidInput", () => {
-    expect(Qr.make("1".repeat(8000)).error?._tag).toBe("Qr.DataTooLong");
-    expect(Qr.make("x".repeat(100), { version: 1 }).error?._tag).toBe("Qr.DataTooLong");
-    expect(Qr.make("abc", { encoding: "numeric" }).error?._tag).toBe("Qr.InvalidInput");
-    expect(Qr.make("abc", { recovery: "X" as "L" }).error?._tag).toBe("Qr.InvalidInput");
+  it.each([
+    ["L", 2953, 4296, 7089], ["M", 2331, 3391, 5596], ["Q", 1663, 2420, 3993], ["H", 1273, 1852, 3057],
+  ] as const)("at %s holds %i bytes, %i alphanumeric characters or %i digits, and cuts the rest", (recovery, bytes, characters, digits) => {
+    for (const [letter, limit] of [["x", bytes], ["A", characters], ["7", digits]] as const) {
+      expect(Qr.make(letter.repeat(limit), { recovery }).text).toHaveLength(limit);
+      const cut = Qr.make(letter.repeat(limit + 1), { recovery });
+      expect(cut).toMatchObject({ text: letter.repeat(limit), version: 40 });
+    }
+  });
+
+  it("cuts to a fixed version, and the code holds what `text` says", () => {
+    const qr = Qr.make("https://example.com/a-long-path", { version: 1 });
+    expect(qr).toMatchObject({ text: "https://exampl", version: 1 });
+    expect(unwrap(decode(rasterize(qr.modules)))).toBe(qr.text);
+    expect(Qr.make("1".repeat(1_000_000)).text).toHaveLength(5596);
+    expect(Qr.make("order 12345678901234567890 ".repeat(200), { encoding: "mixed" }).text.length).toBeGreaterThan(2331);
+  });
+
+  it("never cuts inside a character", () => {
+    // Version 1-M holds 14 bytes: three emoji of four bytes, and half of the fourth.
+    expect(Qr.make("👋👋👋👋", { version: 1 }).text).toBe("👋👋👋");
+    expect(Qr.make("éééééééé", { version: 1 }).text).toBe("ééééééé");
+  });
+
+  it("throws a Panic for options that cannot be right", () => {
+    for (const options of [{ version: 0 }, { version: 1.5 }, { mask: 8 as 0 }, { recovery: "X" as "L" }, { encoding: "kanji" as "byte" }, { encoding: "numeric" }] as const)
+      expect(() => Qr.make("abc", options)).toThrow(Panic);
   });
 
   it("reports NotFound for a blank image and InvalidImage for a malformed one", () => {
@@ -137,16 +159,16 @@ describe("Qr", () => {
   });
 
   it("hands plain data to a custom renderer and returns what it returns", () => {
-    const corners = unwrap(Qr.make("HELLO")).render({ render: drawing => drawing.finders.map(f => [f.corner, f.x, f.y]) });
+    const corners = Qr.make("HELLO").render({ render: drawing => drawing.finders.map(f => [f.corner, f.x, f.y]) });
     expect(corners).toEqual([["topLeft", 0, 0], ["topRight", 14, 0], ["bottomLeft", 0, 14]]);
   });
 });
 
 describe("svg", () => {
-  const qr = unwrap(Qr.make("HELLO"));
+  const qr = Qr.make("HELLO");
 
   it("draws the quiet zone, an escaped title and no background when transparent", () => {
-    const text = unwrap(qr.render(svg({ moduleSize: 2, title: "a<b", background: "transparent" })));
+    const text = qr.render(svg({ moduleSize: 2, title: "a<b", background: "transparent" }));
     expect(text).toContain('viewBox="0 0 29 29"');
     expect(text).toContain('width="58"');
     expect(text).toContain("<title>a&lt;b</title>");
@@ -156,12 +178,12 @@ describe("svg", () => {
   });
 
   it("escapes attribute values", () => {
-    const text = unwrap(qr.render(svg({ color: '"><script>', corners: { color: '"><script>' } })));
+    const text = qr.render(svg({ color: '"><script>', corners: { color: '"><script>' } }));
     expect(text).not.toContain("<script>");
   });
 
   it("fits size, quiet zone included", () => {
-    const text = unwrap(qr.render(svg({ size: 200 })));
+    const text = qr.render(svg({ size: 200 }));
     expect(text).toContain('width="200"');
     expect(text).toContain('height="200"');
   });
@@ -175,42 +197,44 @@ describe("svg", () => {
   ];
   it.each(styles)("%s can be read back at every size", (_name, options) => {
     for (const [value, scale] of [["https://example.com", 8], ["https://example.com/" + "a".repeat(200), 6]] as const) {
-      const text = unwrap(unwrap(Qr.make(value, { recovery: "H" })).render(svg(options)));
+      const text = Qr.make(value, { recovery: "H" }).render(svg(options));
       expect(unwrap(decode(rasterizeSvg(text, scale), photo))).toBe(value);
     }
   });
 
   it("draws the same modules when only the corners are split off", () => {
-    const pixels = (options: SvgOptions) => rasterizeSvg(unwrap(qr.render(svg(options))), 2).data;
+    const pixels = (options: SvgOptions) => rasterizeSvg(qr.render(svg(options)), 2).data;
     expect(pixels({ corners: { shape: "square" } })).toEqual(pixels({}));
   });
 
   it("lets a named corner override the shared style", () => {
-    const text = unwrap(qr.render(svg({ corners: { color: "#00f", topRight: { color: "#f00" } } })));
+    const text = qr.render(svg({ corners: { color: "#00f", topRight: { color: "#f00" } } }));
     expect([...text.matchAll(/fill="(#[0-9a-f]+)" fill-rule/g)].map(m => m[1])).toEqual(["#00f", "#f00", "#00f"]);
   });
 
-  it("returns InvalidOptions instead of throwing", () => {
+  it("throws a Panic for options it cannot draw", () => {
     const cases: [SvgOptions, string][] = [
       [{ moduleSize: 0 }, "moduleSize"], [{ size: Number.NaN }, "size"], [{ size: 10, moduleSize: 1 }, "size"],
       [{ quietZone: -1 }, "quietZone"], [{ dots: "star" as "round" }, "dots"],
-      [{ corners: { topLeft: { shape: "star" as "round" } } }, "corners"],
+      [{ corners: { topLeft: { shape: "star" as "round" } } }, "corner"],
     ];
     for (const [options, option] of cases) {
-      const error = qr.render(svg(options)).error;
-      expect(error).toBeInstanceOf(InvalidOptions);
-      expect(error?.option).toBe(option);
+      expect(() => qr.render(svg(options))).toThrow(Panic);
+      expect(() => qr.render(svg(options))).toThrow(option);
     }
-    expect(qr.render(svg({ title: "\u0000" })).error?._tag).toBe("Renderer.InvalidOptions");
-    expect(svg().render({ ...dot, modules: [[true], [true, false]] }).error?.option).toBe("modules");
+    expect(() => svg().render({ ...dot, modules: [[true], [true, false]] })).toThrow("rectangle");
+  });
+
+  it("draws any title, since it can come from a user", () => {
+    expect(qr.render(svg({ title: "a\u0000b\ud800\uffff" }))).toContain("<title>a b\ufffd </title>");
   });
 });
 
 describe("png", () => {
   it("renders a 1-bit PNG that decodes back to the text", async () => {
-    const qr = unwrap(Qr.make("https://example.com/png"));
+    const qr = Qr.make("https://example.com/png");
     const r = qr.render(png({ moduleSize: 3 }));
-    expectTypeOf(r).toEqualTypeOf<AsyncResult<Uint8Array<ArrayBuffer>, InvalidOptions | Compression.UnsupportedFormatError>>();
+    expectTypeOf(r).toEqualTypeOf<AsyncResult<Uint8Array<ArrayBuffer>, Compression.UnsupportedFormatError>>();
     const out = await image(r);
     expect(out).toMatchObject({ width: (qr.modules.length + 8) * 3, depth: 1, colorType: 3 });
     expect(out.chunks).toEqual(["IHDR", "PLTE", "IDAT", "IEND"]);
@@ -225,18 +249,19 @@ describe("png", () => {
     expect([...half.alpha!]).toEqual([255, 0x80]);
   });
 
-  it("returns InvalidOptions for what it cannot draw", async () => {
+  it("rejects with a Panic for options it cannot draw", async () => {
     for (const [options, option] of [
-      [{ moduleSize: 2.5 }, "moduleSize"], [{ moduleSize: 1e6 }, "moduleSize"], [{ color: "red" }, "color"], [{ background: "rgb(0 0 0)" }, "background"],
+      [{ moduleSize: 2.5 }, "moduleSize"], [{ moduleSize: 1e6 }, "limit"], [{ color: "red" }, "color"], [{ background: "rgb(0 0 0)" }, "background"],
     ] as const) {
-      const error = (await png(options).render(dot)).error;
-      expect(error?._tag === "Renderer.InvalidOptions" && error.option).toBe(option);
+      const drawing = async () => png(options).render(dot);
+      await expect(drawing()).rejects.toThrow(Panic);
+      await expect(drawing()).rejects.toThrow(option);
     }
   });
 
   it("makes data URLs with std Url.dataUrl", async () => {
-    const qr = unwrap(Qr.make("x"));
-    expect(Url.dataUrl("image/svg+xml", unwrap(qr.render(svg())))).toMatch(/^data:image\/svg\+xml,%3Csvg%20xmlns/);
+    const qr = Qr.make("x");
+    expect(Url.dataUrl("image/svg+xml", qr.render(svg()))).toMatch(/^data:image\/svg\+xml,%3Csvg%20xmlns/);
     expect(Url.dataUrl("image/png", unwrap(await qr.render(png())))).toMatch(/^data:image\/png;base64,iVBORw0KGgo/);
   });
 });
@@ -249,19 +274,19 @@ describe("terminal", () => {
   ]);
 
   it("can be read back, on dark and light terminals", () => {
-    const qr = unwrap(Qr.make("https://example.com"));
-    const dark = unwrap(qr.render(terminal()));
+    const qr = Qr.make("https://example.com");
+    const dark = qr.render(terminal());
     expect(dark.split("\n")).toHaveLength(Math.ceil((qr.modules.length + 8) / 2));
     expect(unwrap(decode(rasterize(read(dark, false).slice(0, qr.modules.length + 8)), photo))).toBe("https://example.com");
-    expect(unwrap(decode(rasterize(read(unwrap(qr.render(terminal({ invert: true }))), true)), photo))).toBe("https://example.com");
+    expect(unwrap(decode(rasterize(read(qr.render(terminal({ invert: true })), true)), photo))).toBe("https://example.com");
   });
 
   it("draws barcodes as bars and reports invalid options", () => {
     const code = unwrap(Code128.make("Hello"));
-    const lines = unwrap(code.render(terminal({ barHeight: 4, quietZone: 0, invert: true }))).split("\n");
+    const lines = code.render(terminal({ barHeight: 4, quietZone: 0, invert: true })).split("\n");
     expect(lines).toHaveLength(2);
     expect([...lines[0]!].map(c => c === "█")).toEqual([...code.modules[0]!]);
-    expect(code.render(terminal({ barHeight: 0 })).error?.option).toBe("barHeight");
-    expect(code.render(terminal({ quietZone: 0.5 })).error?.option).toBe("quietZone");
+    expect(() => code.render(terminal({ barHeight: 0 }))).toThrow("barHeight");
+    expect(() => code.render(terminal({ quietZone: 0.5 }))).toThrow("quietZone");
   });
 });

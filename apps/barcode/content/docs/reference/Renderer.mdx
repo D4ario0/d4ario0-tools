@@ -9,7 +9,8 @@ Turn a `Qr`, `Ean13` or any other code into SVG, PNG or terminal text. Pass a re
 - `png`: bytes. Needs no canvas, so it also runs on the server. Asynchronous.
 - `terminal`: block characters, for command-line output.
 
-Options that cannot be drawn are returned as `InvalidOptions`. For another output, write a
+An option that cannot be drawn, such as a negative size, throws a `Panic`: check values that come from
+users before you pass them. For another output, write a
 `Renderer`: it receives the modules as plain data and can return anything.
 
 ## Import
@@ -24,10 +25,10 @@ import { svg, png, terminal } from "@d4ario0/barcode/renderer";
 import { Qr } from "@d4ario0/barcode";
 import { png, svg, terminal } from "@d4ario0/barcode/renderer";
 
-const qr = Qr.make("https://example.com").getOrThrow();
-qr.render(svg({ title: "Example link" })); // Result<string, InvalidOptions>
+const qr = Qr.make("https://example.com");
+qr.render(svg({ title: "Example link" })); // string
 await qr.render(png({ moduleSize: 8 }));   // Result<Uint8Array, ...>
-qr.render(terminal()).map(console.log);
+console.log(qr.render(terminal()));
 ```
 
 ## Functions
@@ -35,7 +36,7 @@ qr.render(terminal()).map(console.log);
 ### `svg`
 
 ```ts
-function svg(options?: SvgOptions): Renderer<Result<string, InvalidOptions>>
+function svg(options?: SvgOptions): Renderer<string>
 ```
 
 Render as an SVG string. Text and colors are escaped, so the output is safe to insert as HTML.
@@ -49,11 +50,11 @@ Round dots cover less area than squares and scan less reliably on small or worn 
 import { Qr } from "@d4ario0/barcode";
 import { svg } from "@d4ario0/barcode/renderer";
 
-const styled = Qr.make("https://example.com", { recovery: "H" }).flatMap(qr => qr.render(svg({
+const styled = Qr.make("https://example.com", { recovery: "H" }).render(svg({
   size: 200,
   dots: "round",
   corners: { shape: "round", topLeft: { shape: "round", color: "#c00" } },
-})));
+}));
 ```
 
 ### `png`
@@ -69,32 +70,12 @@ printable ASCII; other characters print as `?`.
 ### `terminal`
 
 ```ts
-function terminal(options?: TerminalOptions): Renderer<Result<string, InvalidOptions>>
+function terminal(options?: TerminalOptions): Renderer<string>
 ```
 
 Render as block characters, two rows of modules per line, with no trailing line break. Made for
 terminals with light text on a dark background; pass `invert` for the opposite. Barcode text is
 not printed.
-
-## Classes
-
-### `InvalidOptions`
-
-```ts
-class InvalidOptions extends TaggedError("Renderer.InvalidOptions")<{
-  option: string;
-  message: string;
-}>
-new (props: { option: string; message: string; })
-```
-
-| Member | Type | Description |
-| --- | --- | --- |
-| `_tag` | `"Renderer.InvalidOptions"` | The discriminant for `match`. |
-| `message` | `string` | A description of the failure. |
-| `option` | `string` |  |
-
-A renderer option is out of range, or the drawing is not a rectangle.
 
 ## Interfaces
 
@@ -140,6 +121,20 @@ interface Drawing
 
 An encoded symbol as plain data, ready to be drawn.
 
+### `LayoutOptions`
+
+```ts
+interface LayoutOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly quietZone?` | `number \| undefined` | Quiet zone around the symbol, in modules. Defaults to 4 for QR codes and 11 for barcodes (EAN's left margin). |
+| `readonly barHeight?` | `number \| undefined` | Barcodes only: bar height, in modules. Defaults to 50. |
+| `readonly showText?` | `boolean \| undefined` | Barcodes only: print the human-readable text under the bars. Defaults to `true`. EAN and UPC put the digits between extended guard bars, with the leading (and UPC-A trailing) digit in the quiet zone. |
+
+Layout options shared by the image renderers.
+
 ### `Renderer`
 
 ```ts
@@ -161,20 +156,6 @@ const ascii: Renderer<string> = {
   render: ({ modules }) => modules.map(row => row.map(dark => (dark ? "##" : "  ")).join("")).join("\n"),
 };
 ```
-
-### `LayoutOptions`
-
-```ts
-interface LayoutOptions
-```
-
-| Member | Type | Description |
-| --- | --- | --- |
-| `readonly quietZone?` | `number \| undefined` | Quiet zone around the symbol, in modules. Defaults to 4 for QR codes and 11 for barcodes (EAN's left margin). |
-| `readonly barHeight?` | `number \| undefined` | Barcodes only: bar height, in modules. Defaults to 50. |
-| `readonly showText?` | `boolean \| undefined` | Barcodes only: print the human-readable text under the bars. Defaults to `true`. EAN and UPC put the digits between extended guard bars, with the leading (and UPC-A trailing) digit in the quiet zone. |
-
-Layout options shared by the image renderers.
 
 ### `CornerStyle`
 

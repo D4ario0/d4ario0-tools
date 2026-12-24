@@ -7,7 +7,7 @@
  * import { Ean8 } from "@d4ario0/barcode/ean-8";
  * import { svg } from "@d4ario0/barcode/renderer";
  *
- * const image = Ean8.make("9638507").flatMap(code => code.render(svg())); // draws 96385074
+ * const image = Ean8.make("9638507").map(code => code.render(svg())); // draws 96385074
  * ```
  * @module
  */

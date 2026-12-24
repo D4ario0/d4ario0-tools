@@ -22,7 +22,7 @@ import { UpcA } from "@d4ario0/barcode";
 import { UpcA } from "@d4ario0/barcode/upc-a";
 import { svg } from "@d4ario0/barcode/renderer";
 
-const image = UpcA.make("03600029145").flatMap(code => code.render(svg())); // draws 036000291452
+const image = UpcA.make("03600029145").map(code => code.render(svg())); // draws 036000291452
 ```
 
 ## Functions
