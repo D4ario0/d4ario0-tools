@@ -1,6 +1,6 @@
 // The released @d4ario0 packages, listed in the package picker at the top of every docs site's
-// sidebar. Each site is its own deploy (stdx and pki to a GitHub Pages repo each,
-// see .github/workflows/docs.yml; barcode to this repo's Pages, see docs-barcode.yml), so the picker links between sites. Add a package here when it is
+// sidebar. Each site is its own deploy (one GitHub Pages repo per package, see
+// .github/workflows/docs.yml), so the picker links between sites. Add a package here when it is
 // first released.
 //
 // Data only, no imports: every app imports this file from outside its own folder.
@@ -31,6 +31,6 @@ export const packages: readonly DocsPackage[] = [
   {
     name: "@d4ario0/barcode",
     description: "QR codes and barcodes: write, draw, read, scan",
-    site: "https://d4ario0.github.io/d4ario0-tools/barcode/",
+    site: "https://d4ario0.github.io/d4ario0-barcode/",
   },
 ];
