@@ -1,0 +1,176 @@
+---
+title: Custom Renderers
+description: Draw a code in any format or on any device, with WebP images and LED panels as examples.
+---
+
+import { LedPreview } from '@/components/led-preview';
+
+A renderer is an object with a `render` method. It gets the code as plain data and returns whatever you want: a string, bytes, a promise. `code.render(yours)` returns the same thing, with its type.
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import type { Renderer } from "@d4ario0/barcode/renderer";
+
+const ascii: Renderer<string> = {
+  render: ({ modules }) => modules.map(row => row.map(dark => (dark ? "##" : "  ")).join("")).join("\n"),
+};
+
+const text = Qr.make("hi").render(ascii);
+```
+
+## What you get
+
+| Field | Value |
+| --- | --- |
+| `modules` | Rows of booleans, `true` for dark. A barcode has a single row |
+| `finders` | The three corner patterns of a QR code, if you want to draw them differently |
+| `text` | What to write under a barcode, and where |
+| `guards` | The bars of EAN and UPC codes that reach down into the text |
+
+Two things are up to you:
+
+- **The quiet zone.** `modules` has no margin. Leave 4 light modules around a QR code and 11 beside a barcode.
+- **The height of a barcode.** Repeat its single row, for example 50 times.
+
+## WebP on the server
+
+A renderer can use another one. This one lets `png` do the drawing and [sharp](https://sharp.pixelplumbing.com) do the conversion, so it takes the same options and works for barcodes too:
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import { png, type PngOptions, type Renderer } from "@d4ario0/barcode/renderer";
+import sharp from "sharp";
+
+const webp = (options?: PngOptions) => ({
+  render: drawing =>
+    png(options).render(drawing).map(bytes => sharp(bytes).webp({ lossless: true }).toBuffer()),
+}) satisfies Renderer<unknown>;
+
+const image = await Qr.make("https://example.com").render(webp({ moduleSize: 8 }));
+```
+
+`image` is a `Result`, like the one `png` returns. Use `lossless`: lossy compression blurs the edges, which a code consists of. At this size the file is 186 bytes, and the PNG 293.
+
+## WebP in the browser
+
+Here a canvas does the encoding:
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import type { Renderer } from "@d4ario0/barcode/renderer";
+
+const webp = (scale = 8): Renderer<Promise<Blob | undefined>> => ({
+  async render({ modules }) {
+    const barcode = modules.length === 1;
+    const quiet = barcode ? 11 : 4;
+    const height = barcode ? 50 : 1; // of one row, in modules
+
+    const canvas = new OffscreenCanvas(
+      (modules[0]!.length + 2 * quiet) * scale,
+      (modules.length * height + 2 * quiet) * scale,
+    );
+    const context = canvas.getContext("2d");
+    if (!context) return undefined;
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "#000";
+    modules.forEach((row, y) => row.forEach((dark, x) => {
+      if (dark) context.fillRect((quiet + x) * scale, (quiet + y * height) * scale, scale, height * scale);
+    }));
+
+    const blob = await canvas.convertToBlob({ type: "image/webp", quality: 1 });
+    return blob.type === "image/webp" ? blob : undefined;
+  },
+});
+
+const blob = await Qr.make("https://example.com").render(webp());
+```
+
+The last check matters: a browser that cannot write WebP returns a PNG without an error.
+
+<Callout type="info" title="Prefer PNG in the browser">
+  A canvas writes lossy WebP. In Chromium this code scans, but the file has 16 KB, against 293 bytes from [`png`](/docs/drawing-codes). Use it only where something asks for WebP.
+</Callout>
+
+## An LED panel
+
+A small display wants one bit per pixel. Two things are different from paper:
+
+- **LEDs give light.** The light modules are the ones to switch on, and so is the quiet zone. Without it the code runs into the dark panel.
+- **There are few pixels.** Every module needs the same whole number of them, or the code gets distorted. If it does not fit, the renderer has to say so.
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import type { Renderer } from "@d4ario0/barcode/renderer";
+
+const ledPanel = (width: number, height: number): Renderer<Uint8Array | undefined> => ({
+  render({ modules }) {
+    const quiet = 4;
+    const size = modules.length + 2 * quiet;
+    const scale = Math.floor(Math.min(width, height) / size); // pixels per module
+    if (scale < 1) return undefined;
+    const left = Math.floor((width - size * scale) / 2);
+    const top = Math.floor((height - size * scale) / 2);
+
+    const stride = Math.ceil(width / 8); // bytes per row
+    const bytes = new Uint8Array(stride * height);
+    for (let y = 0; y < size * scale; y++) {
+      for (let x = 0; x < size * scale; x++) {
+        const dark = modules[Math.floor(y / scale) - quiet]?.[Math.floor(x / scale) - quiet] ?? false;
+        if (!dark) bytes[(top + y) * stride + ((left + x) >> 3)]! |= 0x80 >> ((left + x) & 7);
+      }
+    }
+    return bytes;
+  },
+});
+
+const frame = Qr.make("https://a.co/x1", { recovery: "L" }).render(ledPanel(64, 64));
+```
+
+<LedPreview text="https://a.co/x1" size={64} />
+
+`frame` has 512 bytes, row by row, with the leftmost pixel in the highest bit. That is the layout `drawBitmap` of the Adafruit GFX library takes, so a microcontroller can show it as it arrives. This renderer is for QR codes: a barcode is too wide for most panels.
+
+A short text makes a small code, and a small code gets larger dots:
+
+| Panel | Largest QR code | Bytes it holds at `L` |
+| --- | --- | --- |
+| 32 x 32 | version 1, 1 pixel per module | 17 |
+| 64 x 64 | version 1, 2 pixels per module | 17 |
+| 64 x 64 | version 9, 1 pixel per module | 230 |
+
+Use `recovery: "L"` and a short link to stay in the first two rows. Then test it with a phone on the real panel: brightness, flicker and the gaps between LEDs all matter, and only the panel shows them.
+
+## Check your renderer
+
+Read the output back with [`qrReader`](/docs/reading-images) in a test. It catches a missing quiet zone, swapped colors and rows in the wrong order:
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import { qrReader } from "@d4ario0/barcode/qr";
+import type { Renderer } from "@d4ario0/barcode/renderer";
+// ---cut-start---
+declare const ledPanel: (width: number, height: number) => Renderer<Uint8Array | undefined>;
+declare const test: (name: string, run: () => Promise<void>) => void;
+declare const expect: (value: unknown) => { toBe(expected: unknown): void };
+// ---cut-end---
+
+test("the panel shows a code that scans", async () => {
+  const [side, zoom] = [64, 4]; // a reader needs more than one pixel per module
+  const frame = Qr.make("HELLO").render(ledPanel(side, side))!;
+
+  const data = new Uint8Array((side * zoom) ** 2 * 3);
+  for (let i = 0; i < data.length / 3; i++) {
+    const x = Math.floor((i % (side * zoom)) / zoom), y = Math.floor(i / (side * zoom) / zoom);
+    const on = (frame[y * (side / 8) + (x >> 3)]! >> (7 - (x & 7))) & 1;
+    data.fill(on * 255, 3 * i, 3 * i + 3);
+  }
+
+  const reader = (await qrReader()).getOrThrow();
+  expect(reader.scan({ width: side * zoom, height: side * zoom, data })).toBe("HELLO");
+});
+```
+
+## Reference
+
+[`Renderer`](/docs/reference/Renderer)

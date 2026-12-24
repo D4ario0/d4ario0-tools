@@ -5,7 +5,7 @@ description: Render a code as SVG, PNG or terminal text, style QR codes, and use
 
 import { Preview } from '@/components/preview';
 
-A code has a `render` method that takes a renderer. The package has three, and you can write your own.
+A code has a `render` method that takes a renderer. The package has three, and you can [write your own](/docs/custom-renderers).
 
 ```ts twoslash
 import { Qr } from "@d4ario0/barcode";
@@ -105,22 +105,9 @@ export async function GET(request: Request): Promise<Response> {
 }
 ```
 
-## Write a renderer
+## Something else
 
-A renderer is an object with a `render` method. It gets the modules as plain data and can return anything:
-
-```ts twoslash
-import { Qr } from "@d4ario0/barcode";
-import type { Renderer } from "@d4ario0/barcode/renderer";
-
-const ascii: Renderer<string> = {
-  render: ({ modules }) => modules.map(row => row.map(dark => (dark ? "##" : "  ")).join("")).join("\n"),
-};
-
-const text = Qr.make("hi").render(ascii);
-```
-
-A barcode has a single row of modules, and `text` says what to write under it. The quiet zone is up to you.
+For another format or a device, write a renderer yourself. It is one function that gets the modules as plain data. [Custom renderers](/docs/custom-renderers) has WebP images and an LED panel.
 
 ## Reference
 
