@@ -1,0 +1,98 @@
+---
+title: Making Codes
+description: Encode text as QR, Code 128, EAN-13, EAN-8 and UPC-A, with typed errors for text that does not fit.
+---
+
+Each format is a class with a static `make`. It returns the code, or the reason it cannot be made.
+
+## QR codes
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+
+const qr = Qr.make("HELLO", { recovery: "H" }).getOrThrow();
+
+qr.version; // 1: 21 x 21 modules
+qr.modules; // rows of booleans, true for dark, without quiet zone
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `recovery` | `"M"` | How much can be damaged and still be read: `L`, `M`, `Q` or `H` (about 7, 15, 25 and 30 %) |
+| `encoding` | smallest single mode | `numeric`, `alphanumeric`, `byte`, or `mixed` to split the text into the cheapest segments |
+| `version` | smallest that fits | Fix the symbol size, 1 to 40 |
+| `mask` | lowest penalty | Fix the mask pattern, 0 to 7 |
+
+A higher `recovery` makes a larger code. Use `Q` or `H` if the code is printed on something that wears, or drawn with round dots.
+
+### Bytes
+
+A QR code stores uppercase letters and digits more densely than bytes. Base45 (RFC 9285) turns bytes into those characters:
+
+```ts twoslash
+import { Base45, Qr } from "@d4ario0/barcode";
+
+const payload = Uint8Array.of(1, 2, 3, 250);
+const qr = Qr.make(Base45.encode(payload)); // alphanumeric mode, chosen from the text
+```
+
+`Base45.decode` turns the text a reader returns back into bytes.
+
+## EAN-13, EAN-8 and UPC-A
+
+Pass the digits with or without the check digit. Without it, `make` adds it:
+
+```ts twoslash
+import { Ean13, UpcA } from "@d4ario0/barcode";
+
+Ean13.make("400638133393").getOrThrow().text; // "4006381333931"
+UpcA.make("03600029145").getOrThrow().text; // "036000291452"
+```
+
+<Preview format="Ean13" text="400638133393" caption="EAN-13" />
+<Preview format="UpcA" text="03600029145" caption="UPC-A" />
+<Preview format="Ean8" text="9638507" caption="EAN-8" />
+
+## Code 128
+
+Code 128 holds any ASCII text, control characters included. `make` picks the shortest mix of its character sets:
+
+```ts twoslash
+import { Code128 } from "@d4ario0/barcode";
+
+const label = Code128.make("ORDER-20417");
+```
+
+<Preview format="Code128" text="ORDER-20417" />
+
+## Errors
+
+| Error | From | When |
+| --- | --- | --- |
+| `Qr.DataTooLong` | `Qr` | The text does not fit in version 40, or in the `version` you fixed |
+| `Qr.InvalidInput` | `Qr` | An option is out of range, or `encoding` cannot hold a character |
+| `Barcode.InvalidInput` | the others | A character or a length the format does not have |
+| `Barcode.CheckDigitMismatch` | `Ean13`, `Ean8`, `UpcA` | The check digit you passed is wrong |
+
+The names are the `_tag` of each error, so `match` can handle them one by one:
+
+```ts twoslash
+import { Ean13 } from "@d4ario0/barcode";
+
+const code = Ean13.make("4006381333932");
+
+if (!code.ok) {
+  const message = code.error.match({
+    "Barcode.CheckDigitMismatch": () => "One of the digits is wrong",
+    "Barcode.InvalidInput": error => error.message,
+  });
+}
+```
+
+## Other formats
+
+There is no GS1-128, ITF or Code 39 writer. Use [etiket](https://github.com/productdevbook/etiket) for those.
+
+## Reference
+
+[`Qr`](/docs/reference/Qr), [`Code128`](/docs/reference/Code128), [`Ean13`](/docs/reference/Ean13), [`Ean8`](/docs/reference/Ean8), [`UpcA`](/docs/reference/UpcA), [`Base45`](/docs/reference/Base45)

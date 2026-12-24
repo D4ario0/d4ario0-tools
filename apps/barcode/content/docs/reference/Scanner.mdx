@@ -1,0 +1,263 @@
+---
+title: "Scanner"
+description: "Read QR codes and barcodes from a playing `<video>`, usually one started with `Camera.start` from `@d4ario0/stdx/browser`."
+---
+
+Read QR codes and barcodes from a playing `<video>`, usually one started with `Camera.start`
+from `@d4ario0/stdx/browser`. `Reader` builds on this module and
+adds the camera, the torch, a duplicate window and pausing while the page is hidden; use it unless
+you need the parts separately.
+
+Detection goes through a `Detector`. `detector` picks the native `BarcodeDetector`
+when the browser supports the format of every reader you pass, and otherwise loads those readers
+and runs them on the main thread. Nothing here imports a reader, so a page ships only the ones it
+passes, and those from `@d4ario0/barcode/lazy` are not even downloaded until they are needed. Pass `region` and `maxSide` to crop and shrink the frame on the canvas before reading, and
+`maxScansPerSecond` to `watch` to throttle; both cut main-thread work on phones. A custom
+`Detector`, such as one that reads in a Web Worker, plugs into `watch` and `scan` the
+same way.
+
+## Import
+
+```ts
+import { Scanner } from "@d4ario0/barcode/browser";
+```
+
+## Example
+
+```ts twoslash
+import { Camera } from "@d4ario0/stdx/browser";
+import { Scanner } from "@d4ario0/barcode/browser";
+import { qrReader } from "@d4ario0/barcode/lazy";
+
+declare const video: HTMLVideoElement;
+const camera = await Camera.start(video);
+const detector = await Scanner.detector([qrReader]);
+if (camera.ok && detector.ok) {
+  const code = await Scanner.scan(video, detector.value, { signal: AbortSignal.timeout(30_000) });
+  camera.value.stop();
+}
+```
+
+## Functions
+
+### `frameGeometry`
+
+```ts
+function frameGeometry(videoWidth: number, videoHeight: number, { region, maxSide }?: FrameOptions): { sx: number; sy: number; sw: number; sh: number; dw: number; dh: number; }
+```
+
+The source rectangle and canvas size for one frame. Pure, so it is testable without a browser.
+
+### `readerDetector`
+
+```ts
+function readerDetector(readers: readonly ReaderLoader<ReadableFormat, unknown>[], options?: FrameOptions | undefined): AsyncResult<Detector, Unsupported>
+```
+
+The given readers on the main thread, all on the same frame. Fails when there is no canvas to read
+pixels from, or when a reader cannot be loaded.
+
+### `nativeDetector`
+
+```ts
+function nativeDetector(formats: readonly Format[], options?: NativeDetectorOptions | undefined): AsyncResult<Detector, Unsupported>
+```
+
+The browser's `BarcodeDetector`, when it supports every format in `formats`.
+
+### `detector`
+
+```ts
+function detector(readers: readonly ReaderLoader<ReadableFormat, unknown>[], options?: DetectorOptions | undefined): AsyncResult<Detector, Unsupported>
+```
+
+The best available detector: the native one if it supports the format of every reader, otherwise
+the readers. They are loaded only when needed. If the native detector throws "not implemented" or
+"service unavailable" while scanning, the readers take over for the rest of the detector's life.
+
+For formats without a reader here, such as `data_matrix`, use `nativeDetector`.
+
+### `supportedFormats`
+
+```ts
+function supportedFormats(readers?: readonly ReaderLoader[]): Promise<readonly Format[]>
+```
+
+Formats `detector` can read here with these readers: theirs if there is a canvas to read
+pixels from, plus the native ones, which `nativeDetector` reads without a reader.
+
+### `watch`
+
+```ts
+function watch(video: HTMLVideoElement, detector: Detector, options?: WatchOptions): Ref.ReadonlyRef<Result<Detected, Failed> | undefined>
+```
+
+Scan continuously: `undefined` until the first read, then the latest code or a `Failed`.
+Frames are processed only while the ref has subscribers, one at a time, and not while the page
+is hidden. Holding the same code in view does not notify again; a different code does.
+
+### `scan`
+
+```ts
+function scan(video: HTMLVideoElement, detector: Detector, options?: WatchOptions & { readonly signal?: AbortSignal; }): AsyncResult<Detected, Failed | Aborted>
+```
+
+Resolve with the first code read, then stop scanning.
+
+## Classes
+
+### `Unsupported`
+
+```ts
+class Unsupported extends TaggedError("Scanner.Unsupported")<{
+  formats: readonly Format[];
+  message: string;
+}>
+new (props: { formats: readonly Format[]; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Scanner.Unsupported"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `formats` | `readonly Format[]` |  |
+
+No detector can read the requested formats in this browser.
+
+### `Failed`
+
+```ts
+class Failed extends TaggedError("Scanner.Failed")<{ message: string; cause: unknown }>
+new (props: { message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Scanner.Failed"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The detector rejected. Scanning stops; start it again with a new subscription.
+
+### `Aborted`
+
+```ts
+class Aborted extends TaggedError("Scanner.Aborted")<{ reason: unknown }>
+new (props: { reason: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Scanner.Aborted"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `reason` | `unknown` |  |
+
+The `signal` passed to `scan` aborted before a code was read.
+
+## Interfaces
+
+### `Detected`
+
+```ts
+interface Detected
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly format` | `Format` |  |
+| `readonly value` | `string` |  |
+
+A code read from a frame.
+
+### `Detector`
+
+```ts
+interface Detector
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly formats` | `readonly Format[]` |  |
+| `detect` | `(video: HTMLVideoElement): Promise<readonly Detected[]>` |  |
+
+Finds codes in the current frame of a video. Resolves with an empty array on a miss; a
+rejection is reported as `Failed`.
+
+### `Region`
+
+```ts
+interface Region
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly x` | `number` |  |
+| `readonly y` | `number` |  |
+| `readonly width` | `number` |  |
+| `readonly height` | `number` |  |
+
+Part of the frame to decode, as fractions of the video size (0 to 1).
+
+### `FrameOptions`
+
+```ts
+interface FrameOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly region?` | `Region \| "center" \| undefined` | Decode only this part of the frame. `"center"` is a centered square of two thirds of the shorter side, which suits a viewfinder overlay. Defaults to the whole frame. |
+| `readonly maxSide?` | `number \| undefined` | Shrink the decoded area so its longer side is at most this many pixels. Never upscales. |
+
+Options for `readerDetector`.
+
+### `NativeDetectorOptions`
+
+```ts
+interface NativeDetectorOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly verify?` | `boolean \| undefined` | When `qr_code` is requested, decode a known QR code once first and report `Unsupported` if the browser cannot read it. Costs one detect at startup. |
+
+Options for `nativeDetector`.
+
+### `DetectorOptions`
+
+```ts
+interface DetectorOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly verify?` | `boolean \| undefined` | When `qr_code` is requested, decode a known QR code once first and report `Unsupported` if the browser cannot read it. Costs one detect at startup. |
+| `readonly region?` | `Region \| "center" \| undefined` | Decode only this part of the frame. `"center"` is a centered square of two thirds of the shorter side, which suits a viewfinder overlay. Defaults to the whole frame. |
+| `readonly maxSide?` | `number \| undefined` | Shrink the decoded area so its longer side is at most this many pixels. Never upscales. |
+
+Options for `detector`.
+
+### `WatchOptions`
+
+```ts
+interface WatchOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly maxScansPerSecond?` | `number \| undefined` | Limit detections per second to save battery. Defaults to one per video frame. |
+| `readonly distinct?` | `boolean \| undefined` | Notify only when the code differs from the previous one. Defaults to `true`; pass `false` to be told about every read, for example to apply your own duplicate window. |
+
+Options for `watch`.
+
+## Types
+
+### `Format`
+
+```ts
+type Format =
+  | "aztec" | "codabar" | "code_128" | "code_39" | "code_93" | "data_matrix" | "ean_13" | "ean_8"
+  | "itf" | "pdf417" | "qr_code" | "upc_a" | "upc_e";
+```
+
+Formats from the `BarcodeDetector` spec. Which ones work depends on the browser.

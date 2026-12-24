@@ -1,7 +1,7 @@
 /**
  * The same readers as in the subpath of each format, downloaded when they are first loaded. Use these
  * for camera scanning: `Scanner.detector` and `Reader` load readers only when the browser's own
- * `BarcodeDetector` lacks one of the formats, so most visitors never download them.
+ * `BarcodeDetector` lacks one of the formats, so visitors whose browser has them all download nothing.
  *
  * Your bundler has to support dynamic `import()` with code splitting. Without it the readers end up
  * in the main bundle.

@@ -1,0 +1,137 @@
+---
+title: Camera Scanning
+description: Build a scanner with your own UI. Reader handles the camera, the torch, duplicates and pausing.
+---
+
+`Reader` opens the camera into your `<video>`, scans it and tells you what it found. It has no markup and no styles.
+
+```ts twoslash
+import { Reader } from "@d4ario0/barcode/browser";
+import { ean13Reader, qrReader } from "@d4ario0/barcode/lazy";
+// ---cut-start---
+declare const video: HTMLVideoElement;
+// ---cut-end---
+
+const scanner = Reader.create(video, {
+  readers: [qrReader, ean13Reader],
+  onScan: ({ format, value }) => console.log(format, value),
+  region: "center",
+  maxSide: 480,
+  maxScansPerSecond: 8,
+});
+
+const started = await scanner.start();
+if (!started.ok) console.log(started.error.message);
+```
+
+Import readers from `/lazy` here, not from `/qr` or `/ean-13`. `Reader` uses the browser's `BarcodeDetector` if it supports every format you ask for. Only if not does it download the readers, and then it uses them for all the formats.
+
+Browsers give a page the camera only over HTTPS or on `localhost`. Call `start` from a click, so that the permission prompt makes sense to the visitor.
+
+## State
+
+State is in `Ref`s from `@d4ario0/stdx`. Read one with `get()`, or follow it with `subscribe`:
+
+| Ref | Value |
+| --- | --- |
+| `status` | `idle`, `starting`, `running`, `paused` (page hidden, camera released) or `error` |
+| `error` | Why the last `error` status happened |
+| `result` | The latest `{ format, value, at }` |
+| `flash` | `{ available, on }`. Known only while running |
+
+```ts twoslash
+import { Reader } from "@d4ario0/barcode/browser";
+import { qrReader } from "@d4ario0/barcode/lazy";
+// ---cut-start---
+declare const video: HTMLVideoElement;
+declare const label: HTMLElement;
+declare const torch: HTMLButtonElement;
+const scanner = Reader.create(video, { readers: [qrReader] });
+// ---cut-end---
+
+scanner.status.subscribe(status => {
+  label.textContent = status === "error" ? (scanner.error.get()?.message ?? "") : status;
+});
+scanner.flash.subscribe(({ available }) => (torch.hidden = !available));
+
+torch.onclick = () => void scanner.toggleFlash();
+```
+
+`stop()` releases the camera and is safe at any time. `dispose()` also removes the listeners; the scanner cannot be used after it.
+
+## In React
+
+```tsx title="scanner.tsx"
+import { useEffect, useRef } from "react";
+import { Reader } from "@d4ario0/barcode/browser";
+import { qrReader } from "@d4ario0/barcode/lazy";
+
+export function Scanner({ onCode }: { onCode: (text: string) => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const latest = useRef(onCode);
+  latest.current = onCode;
+
+  useEffect(() => {
+    const scanner = Reader.create(video.current!, {
+      readers: [qrReader],
+      onScan: ({ value }) => latest.current(value),
+    });
+    void scanner.start();
+    return () => scanner.dispose();
+  }, []);
+
+  return <video ref={video} muted playsInline />;
+}
+```
+
+## Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `readers` | required | What to read |
+| `onScan` | none | Called for every accepted code |
+| `region` | whole frame | `"center"`, a square of two thirds of the shorter side, or `{ x, y, width, height }` as fractions of the frame |
+| `maxSide` | native size | Shrink the area to read, so its longer side is at most this many pixels |
+| `maxScansPerSecond` | none | Read less often to save battery |
+| `duplicateWindowMs` | `1500` | The same code inside this window is reported once. `0` reports every read |
+| `pauseWhenHidden` | `true` | Release the camera while the page is hidden |
+| `facing`, `deviceId` | `environment` | Which camera. If `deviceId` is gone, `facing` decides, then any camera |
+| `verifyNative` | `false` | Test the browser's detector on a known QR code before trusting it |
+| `detector` | | Instead of `readers`: your own detector, for example one in a Web Worker |
+
+`region` and `maxSide` apply to our readers. The browser's detector gets the whole frame.
+
+## The parts
+
+`Scanner` has the pieces `Reader` is made of. With `Camera` from `@d4ario0/stdx/browser`, this reads a single code and closes the camera:
+
+```ts twoslash
+import { Scanner } from "@d4ario0/barcode/browser";
+import { qrReader } from "@d4ario0/barcode/lazy";
+import { Camera } from "@d4ario0/stdx/browser";
+// ---cut-start---
+declare const video: HTMLVideoElement;
+// ---cut-end---
+
+const camera = await Camera.start(video);
+const detector = await Scanner.detector([qrReader]);
+
+if (camera.ok && detector.ok) {
+  const code = await Scanner.scan(video, detector.value, { signal: AbortSignal.timeout(30_000) });
+  if (code.ok) console.log(code.value.value);
+}
+if (camera.ok) camera.value.stop();
+```
+
+- `Scanner.detector` picks the browser's detector or our readers.
+- `Scanner.readerDetector` always uses our readers.
+- `Scanner.nativeDetector` always uses the browser's, also for formats without a reader here, such as `data_matrix`.
+- `Scanner.watch` keeps scanning and gives you a `Ref`.
+
+<Callout type="info">
+  The torch and camera restarts are tested with mocks. Try them on the phones you support.
+</Callout>
+
+## Reference
+
+[`Reader`](/docs/reference/Reader), [`Scanner`](/docs/reference/Scanner), [`Lazy`](/docs/reference/Lazy)

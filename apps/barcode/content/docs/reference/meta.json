@@ -1,0 +1,15 @@
+{
+  "title": "API reference",
+  "pages": [
+    "Code128",
+    "Ean13",
+    "Ean8",
+    "Qr",
+    "UpcA",
+    "Lazy",
+    "Reader",
+    "Scanner",
+    "Base45",
+    "Renderer"
+  ]
+}

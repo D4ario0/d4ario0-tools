@@ -1,0 +1,102 @@
+---
+title: Reading Images
+description: Read QR codes and barcodes from photos, uploads and canvases.
+---
+
+A reader is a function you load once. After that, reading is synchronous:
+
+```ts twoslash
+import { qrReader } from "@d4ario0/barcode/qr";
+// ---cut-start---
+declare const context: CanvasRenderingContext2D;
+// ---cut-end---
+
+const reader = (await qrReader()).getOrThrow();
+
+const { width, height } = context.canvas;
+const found = reader.read(context.getImageData(0, 0, width, height));
+if (found.ok) console.log(found.value);
+```
+
+`read` returns the text of one code. The error is `Barcode.NotFound`, or `Barcode.InvalidImage` if the size and the data do not match. In a loop over frames use `scan`, which returns `undefined` for a miss instead of making an error.
+
+An image is `{ width, height, data }` with RGBA or RGB bytes, up to 4096 x 4096. `ImageData` fits. Alpha is ignored, so put a transparent image on white first.
+
+## Read an upload
+
+```ts twoslash
+import { qrReader } from "@d4ario0/barcode/qr";
+
+async function readUpload(file: File): Promise<string | undefined> {
+  const reader = await qrReader();
+  if (!reader.ok) return undefined;
+
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+  const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) return undefined;
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  return reader.value.read(image, { effort: Infinity, timeLimit: Infinity }).getOrDefault(undefined);
+}
+```
+
+## QR codes
+
+| Option of `read` | Default | Meaning |
+| --- | --- | --- |
+| `effort` | `1` | `1` makes only the first attempts. Larger numbers allow more retries, and `Infinity` tries everything |
+| `timeLimit` | about 16.7 ms | Milliseconds for the retries |
+
+Use the defaults for camera frames, where the next frame is another chance. For photos and uploads pass `Infinity` for both: there is only one image. With a time limit the result depends on the speed of the machine, so tests should use `Infinity` too.
+
+- Light codes on a dark background, mirrored and rotated codes are read.
+- One pixel per module is too small. Scale a tiny image up at least 2x.
+- Text in other character sets, such as Shift JIS or Latin-1, is decoded when the code names the set.
+
+## Barcodes
+
+```ts twoslash
+import { ean13Reader } from "@d4ario0/barcode/ean-13";
+// ---cut-start---
+declare const image: ImageData;
+// ---cut-end---
+
+const reader = (await ean13Reader()).getOrThrow();
+reader.read(image).map(console.log); // "4006381333931"
+```
+
+- One horizontal line has to cross every bar. Upside down and tilted codes are fine, sideways ones are not.
+- Bars must be dark on light, about 2 px per module or more, with a light margin of 5 modules on both sides.
+- A text is returned only if its check digit fits and two rows of the image agree. A miss is more likely than a wrong read.
+- `ean13Reader` returns a UPC-A code as EAN-13 with a leading zero. `upcAReader` reads only UPC-A, without the zero.
+- `code128Reader` also reads GS1-128. Its separators come back as `\x1d`.
+
+<Callout type="info">
+  The QR reader is tested on 536 photos. The barcode readers are tested on generated images with tilt, blur, noise and uneven light, not yet on real photos.
+</Callout>
+
+## Several formats at once
+
+Each reader looks for one format. Load the ones you need and try them in turn:
+
+```ts twoslash
+import { ean13Reader } from "@d4ario0/barcode/ean-13";
+import { qrReader } from "@d4ario0/barcode/qr";
+// ---cut-start---
+declare const image: ImageData;
+// ---cut-end---
+
+const readers = [(await qrReader()).getOrThrow(), (await ean13Reader()).getOrThrow()];
+
+for (const reader of readers) {
+  const text = reader.scan(image);
+  if (text !== undefined) console.log(reader.format, text);
+}
+```
+
+## Reference
+
+[`Qr`](/docs/reference/Qr), [`Code128`](/docs/reference/Code128), [`Ean13`](/docs/reference/Ean13), [`Ean8`](/docs/reference/Ean8), [`UpcA`](/docs/reference/UpcA)

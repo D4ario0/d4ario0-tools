@@ -1,0 +1,125 @@
+---
+title: Drawing Codes
+description: Render a code as SVG, PNG or terminal text, style QR codes, and use them in React, Vue and Svelte.
+---
+
+A code has a `render` method that takes a renderer. The package has three, and you can write your own.
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import { png, svg, terminal } from "@d4ario0/barcode/renderer";
+
+const qr = Qr.make("https://example.com").getOrThrow();
+
+const text = qr.render(svg({ size: 200 })); // a string
+const bytes = await qr.render(png({ moduleSize: 8 })); // Uint8Array, without a canvas
+qr.render(terminal()).map(console.log); // block characters
+```
+
+Each returns a `Result`. An option that cannot be drawn, such as a negative size, is `InvalidOptions` with the name of the `option`.
+
+## Options
+
+| Option | `svg` | `png` | `terminal` | Meaning |
+| --- | --- | --- | --- | --- |
+| `quietZone` | yes | yes | yes | Margin in modules: 4 for QR codes, 11 for barcodes |
+| `moduleSize` | yes | whole px | | Size of one module: 4 px for QR codes, 2 for barcodes |
+| `size` | yes | | | Width of the whole image in px, instead of `moduleSize` |
+| `color`, `background` | any CSS color | hex | | `#000` on `#fff`. `background` also takes `transparent` |
+| `title`, `fontFamily` | yes | | | Accessible name, and the font of the text under a barcode |
+| `dots`, `corners` | yes | | | QR code style |
+| `barHeight` | yes | yes | yes | Barcodes: height in modules, 50 (16 in the terminal) |
+| `showText` | yes | yes | | Barcodes: the text under the bars |
+| `invert` | | | yes | For terminals with dark text on a light background |
+
+Keep the quiet zone and a strong contrast. Scanners need both.
+
+## Style a QR code
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import { svg } from "@d4ario0/barcode/renderer";
+
+const image = Qr.make("https://example.com", { recovery: "Q" }).flatMap(qr =>
+  qr.render(svg({
+    dots: "round",
+    // A named corner overrides the style of all three.
+    corners: { shape: "round", topLeft: { shape: "round", color: "#c00" } },
+  })),
+);
+```
+
+<Preview format="Qr" text="https://example.com" caption="Default" />
+<Preview format="Qr" text="https://example.com" caption="Round dots" dots="round" />
+<Preview format="Qr" text="https://example.com" caption="Round, colored corner" dots="round" corners={{ shape: 'round', topLeft: { shape: 'round', color: '#c00' } }} />
+
+Round dots cover less area than squares. Use `recovery: "Q"` or `"H"` with them, and test a print with a phone.
+
+## In a component
+
+`make` and `render` are synchronous for SVG, so your framework's own reactivity is enough. The SVG escapes titles, text and colors, so it is safe to insert as HTML.
+
+```tsx title="React"
+function QrCode({ url }: { url: string }) {
+  const html = Qr.make(url).flatMap(qr => qr.render(svg())).getOrDefault("");
+  return <div dangerouslySetInnerHTML={{ __html: html }} />;
+}
+```
+
+```vue title="Vue"
+<script setup lang="ts">
+const props = defineProps<{ url: string }>();
+const html = computed(() => Qr.make(props.url).flatMap(qr => qr.render(svg())).getOrDefault(""));
+</script>
+
+<template><div v-html="html" /></template>
+```
+
+```svelte title="Svelte"
+<script lang="ts">
+  let { url }: { url: string } = $props();
+  let code = $derived(Qr.make(url).flatMap(qr => qr.render(svg())));
+</script>
+
+{#if code.ok}{@html code.value}{:else}<p>{code.error.message}</p>{/if}
+```
+
+## Serve a PNG
+
+`png` runs on the server too:
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import { png } from "@d4ario0/barcode/renderer";
+
+export async function GET(request: Request): Promise<Response> {
+  const text = new URL(request.url).searchParams.get("text") ?? "";
+  const qr = Qr.make(text);
+  if (!qr.ok) return new Response(qr.error.message, { status: 400 });
+
+  const image = await qr.value.render(png({ moduleSize: 8 }));
+  if (!image.ok) return new Response(image.error.message, { status: 500 });
+  return new Response(image.value, { headers: { "content-type": "image/png" } });
+}
+```
+
+## Write a renderer
+
+A renderer is an object with a `render` method. It gets the modules as plain data and can return anything:
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import type { Renderer } from "@d4ario0/barcode/renderer";
+
+const ascii: Renderer<string> = {
+  render: ({ modules }) => modules.map(row => row.map(dark => (dark ? "##" : "  ")).join("")).join("\n"),
+};
+
+const text = Qr.make("hi").map(qr => qr.render(ascii));
+```
+
+A barcode has a single row of modules, and `text` says what to write under it. The quiet zone is up to you.
+
+## Reference
+
+[`Renderer`](/docs/reference/Renderer)

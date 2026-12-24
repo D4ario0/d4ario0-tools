@@ -1,0 +1,265 @@
+---
+title: "Qr"
+description: "Encode text as a QR code."
+---
+
+Encode text as a QR code. `Qr.make` returns the code or the reason it cannot be made, and
+`render` draws it with a renderer from `@d4ario0/barcode/renderer`.
+
+Text is encoded as one segment in the smallest mode that fits (numeric, alphanumeric, or UTF-8
+bytes) unless `encoding` says otherwise. For binary data pass `Base45.encode(bytes)`: its output
+is alphanumeric, so it gets the denser mode automatically. To read codes, load `qrReader`.
+
+## Import
+
+```ts
+import { Qr, qrReader } from "@d4ario0/barcode/qr";
+// or the class alone
+import { Qr } from "@d4ario0/barcode";
+```
+
+## Example
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import { svg } from "@d4ario0/barcode/renderer";
+
+const image = Qr.make("https://example.com", { recovery: "Q" })
+  .flatMap(qr => qr.render(svg({ title: "Example link" })));
+```
+
+## Functions
+
+### `qrReader`
+
+```ts
+function qrReader(options?: LoadOptions): AsyncResult<ImageReader<"qr_code", ReadOptions>, Unsupported>
+```
+
+Load the QR code reader. Reading is synchronous and returns the first code in the image, light on
+dark ones included. For photos and uploads pass `{ effort: Infinity, timeLimit: Infinity }`.
+Images rendered at 1 px per module are too small; scale them up at least 2x.
+
+The WebAssembly module is compiled once and kept.
+
+**Example**
+
+```ts twoslash
+import { qrReader } from "@d4ario0/barcode/qr";
+
+declare const image: ImageData;
+const reader = await qrReader();
+if (reader.ok) reader.value.read(image, { effort: Infinity, timeLimit: Infinity }).map(console.log);
+```
+
+## Classes
+
+### `DataTooLong`
+
+```ts
+class DataTooLong extends TaggedError("Qr.DataTooLong")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Qr.DataTooLong"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The text does not fit in version 40, or in the fixed `version`, at this error correction level.
+
+### `InvalidInput`
+
+```ts
+class InvalidInput extends TaggedError("Qr.InvalidInput")<{ message: string; cause: unknown }>
+new (props: { message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Qr.InvalidInput"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+The text has characters the forced `encoding` cannot hold, or an option is out of range.
+
+### `NotFound`
+
+```ts
+class NotFound extends TaggedError("Barcode.NotFound")<{
+  format: ReadableFormat;
+  message: string;
+}>
+new (props: { format: ReadableFormat; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Barcode.NotFound"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `format` | `ReadableFormat` |  |
+
+No code of this format was found, or it could not be read. In a camera loop, treat this as a frame miss.
+
+### `InvalidImage`
+
+```ts
+class InvalidImage extends TaggedError("Barcode.InvalidImage")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Barcode.InvalidImage"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The image is malformed: zero or huge dimensions, or `data` does not match `width * height`.
+
+### `Unsupported`
+
+```ts
+class Unsupported extends TaggedError("Barcode.Unsupported")<{
+  format: ReadableFormat;
+  message: string;
+  cause: unknown;
+}>
+new (props: { format: ReadableFormat; message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Barcode.Unsupported"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `format` | `ReadableFormat` |  |
+| `cause` | `unknown` |  |
+
+The reader cannot be loaded. The runtime refuses to compile its WebAssembly: a content security policy without
+`wasm-unsafe-eval`, or Cloudflare Workers, where you pass a precompiled `module` instead. Or, for a reader from `@d4ario0/barcode/lazy`, its
+download failed.
+
+### `Qr`
+
+```ts
+class Qr
+new (text: string, recovery: Recovery, encoded: Encoded)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly format` | `"qr_code"` |  |
+| `readonly text` | `string` | The encoded text. |
+| `readonly modules` | `Matrix` | Modules without quiet zone: a square. |
+| `readonly version` | `number` | Symbol size, 1 (21x21 modules) to 40 (177x177). |
+| `readonly recovery` | `Recovery` | Error correction level. |
+| `readonly mask` | `number` | Mask pattern, 0 to 7. |
+| `render` | `<Out>(renderer: Renderer<Out>): Out` | Draw the code, for example with `svg()`. Returns whatever the renderer returns. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `make` | `(text: string, options?: Options): Result<Qr, DataTooLong \| InvalidInput>` | Encode text. |
+
+An encoded QR code. Create one with `Qr.make`.
+
+## Interfaces
+
+### `ReadOptions`
+
+```ts
+interface ReadOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly effort?` | `number \| undefined` | Retry effort: 1 (the default) does only mandatory work, `Infinity` tries every hypothesis. |
+| `readonly timeLimit?` | `number \| undefined` | Milliseconds for optional retries. Defaults to one 60 FPS frame, right for camera frames. |
+
+Options for reading with `qrReader`.
+
+### `Image`
+
+```ts
+interface Image
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly width` | `number` |  |
+| `readonly height` | `number` |  |
+| `readonly data` | `Uint8Array<ArrayBufferLike> \| Uint8ClampedArray<ArrayBufferLike>` |  |
+
+Pixels in the shape of `ImageData`: RGBA (or RGB) bytes, row-major, up to 4096 x 4096. Alpha is ignored.
+
+### `Options`
+
+```ts
+interface Options
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly recovery?` | `Recovery \| undefined` | Defaults to `"M"`. |
+| `readonly encoding?` | `"numeric" \| "alphanumeric" \| "byte" \| "mixed" \| undefined` | Force one mode, or `mixed` to split the text into the cheapest numeric, alphanumeric and byte segments. Defaults to the smallest single mode that holds every character. |
+| `readonly version?` | `number \| undefined` | Fix the version (1 to 40, the symbol size). Defaults to the smallest that fits. |
+| `readonly mask?` | `0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6 \| 7 \| undefined` | Fix the mask pattern (0 to 7). Defaults to the one with the lowest penalty score. |
+
+Options for `Qr.make`.
+
+### `ImageReader`
+
+```ts
+interface ImageReader<Format extends ReadableFormat = ReadableFormat, Options = unknown>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly format` | `Format` |  |
+| `read` | `(image: Image, options?: Options): Result<string, NotFound \| InvalidImage>` | The text of one code in the image. |
+| `scan` | `(image: Image, options?: Options): string \| undefined` | The same for frame loops, where a miss is the normal case: `undefined` instead of an error. |
+
+Reads codes of one format from pixels.
+
+### `LoadOptions`
+
+```ts
+interface LoadOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly module?` | `WebAssembly.Module \| undefined` | A compiled module to use instead of the built-in one, where compiling at runtime is not allowed. |
+
+Options for loading a reader.
+
+### `ReaderLoader`
+
+```ts
+interface ReaderLoader<Format extends ReadableFormat = ReadableFormat, Options = unknown>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly format` | `Format` |  |
+
+Loads a reader. `format` tells what it reads without loading it.
+
+## Types
+
+### `Matrix`
+
+```ts
+type Matrix = readonly (readonly boolean[])[];
+```
+
+Modules of a symbol, row-major: `matrix[y][x]` is `true` for a dark module. Linear barcodes are a
+single row. No quiet zone is included; renderers add it.
+
+### `Recovery`
+
+```ts
+type Recovery = "L" | "M" | "Q" | "H";
+```
+
+Error correction level: how much of the symbol can be damaged and still be read, about 7% (`L`),
+15% (`M`), 25% (`Q`) and 30% (`H`). Higher levels make larger codes.

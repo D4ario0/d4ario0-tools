@@ -18,6 +18,7 @@
  * import { Scanner } from "@d4ario0/barcode/browser";
  * import { qrReader } from "@d4ario0/barcode/lazy";
  *
+ * declare const video: HTMLVideoElement;
  * const camera = await Camera.start(video);
  * const detector = await Scanner.detector([qrReader]);
  * if (camera.ok && detector.ok) {

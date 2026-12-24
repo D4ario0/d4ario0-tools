@@ -18,7 +18,7 @@ import { pathToFileURL } from "node:url";
 const app = process.cwd();
 const ts = (await import(pathToFileURL(createRequire(join(app, "package.json")).resolve("ts6")).href)).default;
 const config0 = (await import(pathToFileURL(join(app, "reference.config.mjs")).href)).default;
-const { pkg, areaTitles, areaOrder, classify, areaModes = {}, notices = {}, plainFolders = [], flat: flatOutput = false, folderPath = folder => `${pkg}/${folder}` } = config0;
+const { pkg, areaTitles, areaOrder, classify, areaModes = {}, notices = {}, plainFolders = [], flat: flatOutput = false, folderPath = folder => `${pkg}/${folder}`, importsOf } = config0;
 const pkgDir = resolve(app, config0.dir);
 const src = join(pkgDir, "src");
 const out = join(app, "content/docs/reference");
@@ -422,6 +422,10 @@ for (const mod of modules) {
   } else if (mod.rel.includes("/") || !ns) {
     importLines.push(ns ? `// or from the subpath\nimport * as ${ns} from "${mod.importPath}";` : `import { ${exportsOf.slice(0, 3).map(e => e.name).join(", ")} } from "${mod.importPath}";`);
   } else importLines.push(`// or from the subpath\nimport * as ${ns} from "${mod.importPath}";`);
+
+  // An app can write the import block of a module itself.
+  const ownImports = importsOf?.(mod);
+  if (ownImports) importLines.splice(0, Infinity, ...ownImports);
 
   const moduleExampleIds = moduleExamples.map((code, i) => addExample(`${mod.slug}__module__${i}`, code, mod));
   ids.push(...moduleExampleIds);

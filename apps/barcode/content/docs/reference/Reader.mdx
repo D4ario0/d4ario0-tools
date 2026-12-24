@@ -1,0 +1,196 @@
+---
+title: "Reader"
+description: "A camera code reader without UI: it opens the camera into your `<video>`, scans it, and exposes its state as `Ref`s."
+---
+
+A camera code reader without UI: it opens the camera into your `<video>`, scans it, and exposes
+its state as `Ref`s. You render the layout, center zone and buttons; this holds the logic.
+
+It composes `Camera` (stream), `Scanner.detector` (native, or the readers you pass), the scan
+region, a scan-rate limit, a duplicate window, the torch, and pausing while the page is hidden.
+
+## Import
+
+```ts
+import { Reader } from "@d4ario0/barcode/browser";
+```
+
+## Example
+
+```ts twoslash
+import { Reader } from "@d4ario0/barcode/browser";
+import { ean13Reader, qrReader } from "@d4ario0/barcode/lazy";
+
+declare const video: HTMLVideoElement;
+declare const spinner: HTMLElement;
+const reader = Reader.create(video, {
+  readers: [qrReader, ean13Reader],
+  onScan: ({ format, value }) => console.log(format, value),
+  region: "center",
+  maxScansPerSecond: 8,
+});
+reader.status.subscribe(status => (spinner.hidden = status !== "starting"));
+await reader.start();
+// later
+reader.dispose();
+```
+
+## Functions
+
+### `isDuplicate`
+
+```ts
+function isDuplicate(last: Scan | undefined, next: Scanner.Detected, now: number, windowMs: number): boolean
+```
+
+Pure duplicate-window rule, exported for tests.
+
+### `create`
+
+```ts
+function create(video: HTMLVideoElement, options: ReaderOptions): Reader
+```
+
+Create a reader on a `<video>`. Nothing opens until `Reader.start`.
+
+## Classes
+
+### `FlashFailed`
+
+```ts
+class FlashFailed extends TaggedError("Reader.FlashFailed")<{ message: string; cause: unknown }>
+new (props: { message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Reader.FlashFailed"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `cause` | `unknown` |  |
+
+Toggling the torch failed, or this camera has none.
+
+## Interfaces
+
+### `Scan`
+
+```ts
+interface Scan
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly at` | `number` |  |
+| `readonly format` | `Scanner.Format` |  |
+| `readonly value` | `string` |  |
+
+A code that passed the duplicate window. `at` is `Date.now()` when it was accepted, so reading
+the same ticket twice is two different values.
+
+### `Flash`
+
+```ts
+interface Flash
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly available` | `boolean` | The camera reports torch support. Only known while running. |
+| `readonly on` | `boolean` |  |
+
+The torch of the running camera.
+
+### `CameraOptions`
+
+```ts
+interface CameraOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly onScan?` | `((scan: Scan) => void) \| undefined` | Called for every accepted code, as a subscriber of `result` would be. |
+| `readonly facing?` | `"environment" \| "user" \| undefined` |  |
+| `readonly deviceId?` | `string \| undefined` |  |
+| `readonly maxScansPerSecond?` | `number \| undefined` | Limit detections per second. Defaults to no limit. |
+| `readonly duplicateWindowMs?` | `number \| undefined` | The same value inside this window is reported once. Defaults to 1500 ms; 0 reports every read. |
+| `readonly pauseWhenHidden?` | `boolean \| undefined` | Release the camera while the page is hidden and reopen it after. Defaults to `true`. |
+| `readonly verifyNative?` | `boolean \| undefined` | Check the native detector against a known QR code before trusting it. See `Scanner.nativeDetector`. |
+| `readonly region?` | `Scanner.Region \| "center" \| undefined` | Decode only this part of the frame. `"center"` is a centered square of two thirds of the shorter side, which suits a viewfinder overlay. Defaults to the whole frame. |
+| `readonly maxSide?` | `number \| undefined` | Shrink the decoded area so its longer side is at most this many pixels. Never upscales. |
+
+The options of `create` besides what to read.
+
+### `Reader`
+
+```ts
+interface Reader
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly status` | `Ref.ReadonlyRef<Status>` |  |
+| `readonly error` | `Ref.ReadonlyRef<ReaderError \| undefined>` | The reason for the last `error` status; cleared when a start begins. |
+| `readonly result` | `Ref.ReadonlyRef<Scan \| undefined>` | The latest accepted code, `undefined` until the first one. |
+| `readonly flash` | `Ref.ReadonlyRef<Flash>` |  |
+| `start` | `(): AsyncResult<void, ReaderError>` | Open the camera and start scanning. Resolves when it runs or fails; also sets `status`. |
+| `stop` | `(): void` | Release the camera. Safe at any time, including while starting. |
+| `toggleFlash` | `(): AsyncResult<boolean, FlashFailed>` | Resolves with the new torch state. Turning it off may restart the camera on some devices. |
+| `dispose` | `(): void` | Stop and remove listeners. The reader cannot be used afterwards. |
+
+A running reader. Every field is stable for the reader's lifetime.
+
+## Types
+
+### `Status`
+
+```ts
+type Status = "idle" | "starting" | "running" | "paused" | "error";
+```
+
+Where the reader is. `paused` means the page is hidden and the camera is released until it
+is visible again.
+
+### `ReaderError`
+
+```ts
+type ReaderError = Camera.CameraError | Scanner.Unsupported | Scanner.Failed;
+```
+
+Why the reader is in the `error` state.
+
+### `ReaderOptions`
+
+```ts
+type ReaderOptions = CameraOptions & (
+  | {
+    /**
+     * What to read: `qrReader`, `ean13Reader` and so on. From `@d4ario0/barcode/lazy` they are
+     * downloaded only if the native detector lacks a format; from the subpath of their format they
+     * are part of your bundle.
+     */
+    readonly readers: readonly ReaderLoader[];
+    readonly detector?: undefined;
+  }
+  | {
+    readonly readers?: undefined;
+    /** A detector to use instead of `Scanner.detector(readers)`, for example one in a Web Worker. */
+    readonly detector: Scanner.Detector;
+  }
+);
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly onScan?` | `((scan: Scan) => void) \| undefined` | Called for every accepted code, as a subscriber of `result` would be. |
+| `readonly facing?` | `"environment" \| "user" \| undefined` |  |
+| `readonly deviceId?` | `string \| undefined` |  |
+| `readonly maxScansPerSecond?` | `number \| undefined` | Limit detections per second. Defaults to no limit. |
+| `readonly duplicateWindowMs?` | `number \| undefined` | The same value inside this window is reported once. Defaults to 1500 ms; 0 reports every read. |
+| `readonly pauseWhenHidden?` | `boolean \| undefined` | Release the camera while the page is hidden and reopen it after. Defaults to `true`. |
+| `readonly verifyNative?` | `boolean \| undefined` | Check the native detector against a known QR code before trusting it. See `Scanner.nativeDetector`. |
+| `readonly region?` | `Scanner.Region \| "center" \| undefined` | Decode only this part of the frame. `"center"` is a centered square of two thirds of the shorter side, which suits a viewfinder overlay. Defaults to the whole frame. |
+| `readonly maxSide?` | `number \| undefined` | Shrink the decoded area so its longer side is at most this many pixels. Never upscales. |
+| `readonly readers` | `readonly ReaderLoader<ReadableFormat, unknown>[]` | What to read: `qrReader`, `ean13Reader` and so on. From `@d4ario0/barcode/lazy` they are downloaded only if the native detector lacks a format; from the subpath of their format they are part of your bundle. |
+| `readonly detector?` | `undefined` |  |
+
+Options for `create`.

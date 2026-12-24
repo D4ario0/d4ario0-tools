@@ -1,0 +1,134 @@
+---
+title: "Base45"
+description: "Encode UTF-8 text or bytes for QR alphanumeric mode and decode Base45 (RFC 9285) back to bytes or text."
+---
+
+Encode UTF-8 text or bytes for QR alphanumeric mode and decode Base45
+(RFC 9285) back to bytes or text. Decoding is case-sensitive.
+
+Invalid Base45 returns a `DecodeError`. `decodeStr` also rejects
+bytes that are not valid UTF-8.
+
+## Import
+
+```ts
+import { Base45 } from "@d4ario0/barcode";
+// or from the subpath
+import * as Base45 from "@d4ario0/barcode/base45";
+```
+
+## Example
+
+```ts twoslash
+import { Base45 } from "@d4ario0/barcode";
+
+Base45.encode("Hello!!"); // "%69 VD92EX0"
+Base45.decodeStr("%69 VD92EX0").getOrThrow(); // "Hello!!"
+```
+
+## Functions
+
+### `encode`
+
+```ts
+function encode(v: string | Uint8Array): string
+```
+
+Encode text or bytes to base45.
+Each byte pair becomes three characters; a trailing odd byte becomes two.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | A string (encoded as UTF-8) or raw bytes. |
+
+**Returns** The base45 text.
+
+**Example**
+
+```ts twoslash
+import { Base45 } from "@d4ario0/barcode";
+// ---cut---
+Base45.encode("ietf!"); // "QED8WEX0"
+```
+
+### `decode`
+
+```ts
+function decode(v: string): Result<Uint8Array<ArrayBuffer>, DecodeError>
+```
+
+Decode base45 to bytes.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Base45 text. Length mod 3 must not be 1. |
+
+**Returns** `Ok` with the bytes, or `Err` with a `DecodeError` for a bad length, a character
+outside the alphabet, or a group that overflows its byte width (rejected, never truncated,
+so two encodings cannot mean one value).
+
+**Example**
+
+```ts twoslash
+import { Base45 } from "@d4ario0/barcode";
+// ---cut---
+Base45.decode("QED8WEX0").getOrThrow(); // bytes of "ietf!"
+Base45.decode("GGW"); // Err(DecodeError): 0x10000 overflows 16 bits
+```
+
+### `decodeStr`
+
+```ts
+function decodeStr(v: string): Result<string, DecodeError>
+```
+
+Decode base45 to a UTF-8 string.
+
+| Parameter | Description |
+| --- | --- |
+| `v` | Base45 text. |
+
+**Returns** `Ok` with the string, or `Err` with a `DecodeError` if the base45 is invalid or
+the bytes are not valid UTF-8.
+
+**Example**
+
+```ts twoslash
+import { Base45 } from "@d4ario0/barcode";
+// ---cut---
+Base45.decodeStr("QED8WEX0").getOrThrow(); // "ietf!"
+```
+
+## Classes
+
+### `DecodeError`
+
+```ts
+class DecodeError extends TaggedError("Base45.DecodeError")<{
+  /** Position of the offending group in the input, when known. */
+  position?: number;
+  cause?: unknown;
+  message: string;
+}>
+new (props: { position?: number; cause?: unknown; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Base45.DecodeError"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `position?` | `number \| undefined` | Position of the offending group in the input, when known. |
+| `position?` | `number \| undefined` | Position of the offending group in the input, when known. |
+| `cause?` | `unknown` |  |
+
+The input was not valid base45, or decoded to invalid UTF-8 (`decodeStr`).
+
+## Constants
+
+### `alphabet`
+
+```ts
+const alphabet: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
+```
+
+The RFC 9285 alphabet, indexed by base45 digit value (0..44).

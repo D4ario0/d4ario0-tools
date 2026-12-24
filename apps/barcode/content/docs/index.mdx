@@ -1,0 +1,71 @@
+---
+title: Get Started
+description: Make, draw, read and scan QR codes and barcodes with @d4ario0/barcode.
+---
+
+`@d4ario0/barcode` writes QR codes, Code 128, EAN-13, EAN-8 and UPC-A, reads them from pixels, and scans them with a camera in the browser. It depends on `@d4ario0/stdx` only.
+
+<Callout type="warn" title="Not on npm yet">
+  The package is an experiment inside the [d4ario0-tools](https://github.com/D4ario0/d4ario0-tools) workspace. Its API can change without notice.
+</Callout>
+
+## Make a code
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import { svg } from "@d4ario0/barcode/renderer";
+
+const image = Qr.make("https://example.com").flatMap(qr => qr.render(svg()));
+
+if (image.ok) document.body.innerHTML = image.value;
+```
+
+<Preview format="Qr" text="https://example.com" />
+
+`Qr.make` and `render` both return a `Result`: a text can be too long and an option can be wrong. Check `ok`, or chain as above. Nothing throws for an expected failure.
+
+## Scan with a camera
+
+`Reader` holds the logic of a scanner and draws nothing. You bring the `<video>`, the layout and the buttons:
+
+```ts twoslash
+import { Reader } from "@d4ario0/barcode/browser";
+import { qrReader } from "@d4ario0/barcode/lazy";
+// ---cut-start---
+declare const video: HTMLVideoElement;
+// ---cut-end---
+
+const scanner = Reader.create(video, {
+  readers: [qrReader],
+  onScan: ({ value }) => console.log(value),
+});
+
+await scanner.start();
+```
+
+It uses the browser's own `BarcodeDetector` if it can read the format, and downloads our reader if not.
+
+## Which import has what
+
+| Import | Writer | Reader | Format |
+| --- | --- | --- | --- |
+| `/qr` | `Qr` | `qrReader` | QR code |
+| `/code-128` | `Code128` | `code128Reader` | Code 128, any ASCII text |
+| `/ean-13` | `Ean13` | `ean13Reader` | EAN-13, retail |
+| `/ean-8` | `Ean8` | `ean8Reader` | EAN-8, small packages |
+| `/upc-a` | `UpcA` | `upcAReader` | UPC-A, retail in North America |
+| `/lazy` | | all five | The same readers, downloaded on first use |
+| `/renderer` | | | `svg`, `png`, `terminal`, or your own |
+| `/browser` | | | `Reader`, the camera scanner, and `Scanner`, the pieces under it |
+| `/base45` | | | Base45, for bytes in a QR code |
+
+The root exports the writers, `Renderer` and `Base45`. It has no readers, so it never adds one to your bundle.
+
+## Next
+
+<Cards>
+  <Card title="Making codes" href="/docs/making-codes">Formats, check digits, error correction and errors.</Card>
+  <Card title="Drawing codes" href="/docs/drawing-codes">SVG, PNG, terminal, styles, and React, Vue and Svelte.</Card>
+  <Card title="Reading images" href="/docs/reading-images">Photos, uploads and canvases.</Card>
+  <Card title="Camera scanning" href="/docs/camera-scanning">A scanner with your own UI.</Card>
+</Cards>

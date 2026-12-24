@@ -1,0 +1,221 @@
+---
+title: "Code128"
+description: "Code 128, the general-purpose barcode for ASCII text: logistics labels, serial numbers, tickets."
+---
+
+Code 128, the general-purpose barcode for ASCII text: logistics labels, serial numbers, tickets.
+`Code128.make` encodes the text in the fewest symbols and `render` draws it with a renderer from
+`@d4ario0/barcode/renderer`.
+
+GS1-128 (Code 128 with FNC1 and application identifiers) cannot be written, only read.
+
+## Import
+
+```ts
+import { Code128, code128Reader } from "@d4ario0/barcode/code-128";
+// or the class alone
+import { Code128 } from "@d4ario0/barcode";
+```
+
+## Example
+
+```ts twoslash
+import { Code128 } from "@d4ario0/barcode/code-128";
+import { svg } from "@d4ario0/barcode/renderer";
+
+const image = Code128.make("SN-20931").flatMap(code => code.render(svg({ barHeight: 40 })));
+```
+
+## Functions
+
+### `code128Reader`
+
+```ts
+function code128Reader(options?: LoadOptions): AsyncResult<ImageReader<"code_128", undefined>, Unsupported>
+```
+
+Load the Code 128 reader. Reads GS1-128 codes too: the leading FNC1 is dropped and later ones read as
+the group separator, `\x1d`. Codes with characters above 127 are not found.
+
+The WebAssembly module is compiled once and kept. Reading is synchronous. Codes may be upside
+down but not sideways, and bars must be dark on light.
+
+**Example**
+
+```ts twoslash
+import { code128Reader } from "@d4ario0/barcode/code-128";
+
+declare const image: ImageData;
+const reader = await code128Reader();
+if (reader.ok) reader.value.read(image).map(console.log);
+```
+
+## Classes
+
+### `InvalidInput`
+
+```ts
+class InvalidInput extends TaggedError("Barcode.InvalidInput")<{
+  format: LinearFormat;
+  message: string;
+}>
+new (props: { format: LinearFormat; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Barcode.InvalidInput"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `format` | `LinearFormat` |  |
+
+The value has characters or a length the format cannot encode.
+
+### `NotFound`
+
+```ts
+class NotFound extends TaggedError("Barcode.NotFound")<{
+  format: ReadableFormat;
+  message: string;
+}>
+new (props: { format: ReadableFormat; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Barcode.NotFound"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `format` | `ReadableFormat` |  |
+
+No code of this format was found, or it could not be read. In a camera loop, treat this as a frame miss.
+
+### `InvalidImage`
+
+```ts
+class InvalidImage extends TaggedError("Barcode.InvalidImage")<{ message: string }>
+new (props: { message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Barcode.InvalidImage"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+
+The image is malformed: zero or huge dimensions, or `data` does not match `width * height`.
+
+### `Code128`
+
+```ts
+class Code128 extends LinearBarcode<"code_128">
+new (encoded: Encoded)
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly format` | `"code_128"` |  |
+| `readonly modules` | `Matrix` | Modules without quiet zone: a single row. |
+| `readonly text` | `string` | Human-readable text, as printed under the bars. EAN and UPC include the check digit. |
+| `readonly guards` | `readonly Range[]` | Module ranges `[start, end)` of the EAN/UPC guard bars, which extend below the others. Empty for Code 128. |
+| `render` | `<Out>(renderer: Renderer<Out>): Out` | Draw the code, for example with `svg()`. Returns whatever the renderer returns. |
+
+**Static members**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `make` | `(text: string): Result<Code128, InvalidInput>` | Encode ASCII text, control characters included. |
+
+An encoded Code 128 barcode. Create one with `Code128.make`.
+
+### `Unsupported`
+
+```ts
+class Unsupported extends TaggedError("Barcode.Unsupported")<{
+  format: ReadableFormat;
+  message: string;
+  cause: unknown;
+}>
+new (props: { format: ReadableFormat; message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Barcode.Unsupported"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `format` | `ReadableFormat` |  |
+| `cause` | `unknown` |  |
+
+The reader cannot be loaded. The runtime refuses to compile its WebAssembly: a content security policy without
+`wasm-unsafe-eval`, or Cloudflare Workers, where you pass a precompiled `module` instead. Or, for a reader from `@d4ario0/barcode/lazy`, its
+download failed.
+
+## Interfaces
+
+### `Image`
+
+```ts
+interface Image
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly width` | `number` |  |
+| `readonly height` | `number` |  |
+| `readonly data` | `Uint8Array<ArrayBufferLike> \| Uint8ClampedArray<ArrayBufferLike>` |  |
+
+Pixels in the shape of `ImageData`: RGBA (or RGB) bytes, row-major, up to 4096 x 4096. Alpha is ignored.
+
+### `ImageReader`
+
+```ts
+interface ImageReader<Format extends ReadableFormat = ReadableFormat, Options = unknown>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly format` | `Format` |  |
+| `read` | `(image: Image, options?: Options): Result<string, NotFound \| InvalidImage>` | The text of one code in the image. |
+| `scan` | `(image: Image, options?: Options): string \| undefined` | The same for frame loops, where a miss is the normal case: `undefined` instead of an error. |
+
+Reads codes of one format from pixels.
+
+### `LoadOptions`
+
+```ts
+interface LoadOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly module?` | `WebAssembly.Module \| undefined` | A compiled module to use instead of the built-in one, where compiling at runtime is not allowed. |
+
+Options for loading a reader.
+
+### `ReaderLoader`
+
+```ts
+interface ReaderLoader<Format extends ReadableFormat = ReadableFormat, Options = unknown>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly format` | `Format` |  |
+
+Loads a reader. `format` tells what it reads without loading it.
+
+## Types
+
+### `Matrix`
+
+```ts
+type Matrix = readonly (readonly boolean[])[];
+```
+
+Modules of a symbol, row-major: `matrix[y][x]` is `true` for a dark module. Linear barcodes are a
+single row. No quiet zone is included; renderers add it.
+
+### `Range`
+
+```ts
+type Range = readonly [start: number, end: number];
+```
+
+A module range `[start, end)` of a linear symbol.

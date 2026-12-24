@@ -1,0 +1,136 @@
+---
+title: "Lazy"
+description: "The same readers as in the subpath of each format, downloaded when they are first loaded."
+---
+
+The same readers as in the subpath of each format, downloaded when they are first loaded. Use these
+for camera scanning: `Scanner.detector` and `Reader` load readers only when the browser's own
+`BarcodeDetector` lacks one of the formats, so visitors whose browser has them all download nothing.
+
+Your bundler has to support dynamic `import()` with code splitting. Without it the readers end up
+in the main bundle.
+
+## Import
+
+```ts
+import { qrReader, code128Reader, ean13Reader, ean8Reader, upcAReader } from "@d4ario0/barcode/lazy";
+```
+
+## Example
+
+```ts twoslash
+import { Reader } from "@d4ario0/barcode/browser";
+import { ean13Reader, qrReader } from "@d4ario0/barcode/lazy";
+
+declare const video: HTMLVideoElement;
+const reader = Reader.create(video, {
+  readers: [qrReader, ean13Reader],
+  onScan: ({ format, value }) => console.log(format, value),
+});
+```
+
+## Functions
+
+### `qrReader`
+
+```ts
+function qrReader(options?: LoadOptions): AsyncResult<ImageReader<"qr_code", ReadOptions>, Unsupported>
+```
+
+The QR code reader, downloaded on first use.
+
+### `code128Reader`
+
+```ts
+function code128Reader(options?: LoadOptions): AsyncResult<ImageReader<"code_128", undefined>, Unsupported>
+```
+
+The Code 128 reader, downloaded on first use.
+
+### `ean13Reader`
+
+```ts
+function ean13Reader(options?: LoadOptions): AsyncResult<ImageReader<"ean_13", undefined>, Unsupported>
+```
+
+The EAN-13 reader, downloaded on first use.
+
+### `ean8Reader`
+
+```ts
+function ean8Reader(options?: LoadOptions): AsyncResult<ImageReader<"ean_8", undefined>, Unsupported>
+```
+
+The EAN-8 reader, downloaded on first use.
+
+### `upcAReader`
+
+```ts
+function upcAReader(options?: LoadOptions): AsyncResult<ImageReader<"upc_a", undefined>, Unsupported>
+```
+
+The UPC-A reader, downloaded on first use.
+
+## Classes
+
+### `Unsupported`
+
+```ts
+class Unsupported extends TaggedError("Barcode.Unsupported")<{
+  format: ReadableFormat;
+  message: string;
+  cause: unknown;
+}>
+new (props: { format: ReadableFormat; message: string; cause: unknown; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Barcode.Unsupported"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `format` | `ReadableFormat` |  |
+| `cause` | `unknown` |  |
+
+The reader cannot be loaded. The runtime refuses to compile its WebAssembly: a content security policy without
+`wasm-unsafe-eval`, or Cloudflare Workers, where you pass a precompiled `module` instead. Or, for a reader from `@d4ario0/barcode/lazy`, its
+download failed.
+
+## Interfaces
+
+### `ImageReader`
+
+```ts
+interface ImageReader<Format extends ReadableFormat = ReadableFormat, Options = unknown>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly format` | `Format` |  |
+| `read` | `(image: Image, options?: Options): Result<string, NotFound \| InvalidImage>` | The text of one code in the image. |
+| `scan` | `(image: Image, options?: Options): string \| undefined` | The same for frame loops, where a miss is the normal case: `undefined` instead of an error. |
+
+Reads codes of one format from pixels.
+
+### `LoadOptions`
+
+```ts
+interface LoadOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly module?` | `WebAssembly.Module \| undefined` | A compiled module to use instead of the built-in one, where compiling at runtime is not allowed. |
+
+Options for loading a reader.
+
+### `ReaderLoader`
+
+```ts
+interface ReaderLoader<Format extends ReadableFormat = ReadableFormat, Options = unknown>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly format` | `Format` |  |
+
+Loads a reader. `format` tells what it reads without loading it.

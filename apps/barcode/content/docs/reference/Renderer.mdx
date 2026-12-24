@@ -1,0 +1,286 @@
+---
+title: "Renderer"
+description: "Turn a `Qr`, `Ean13` or any other code into SVG, PNG or terminal text."
+---
+
+Turn a `Qr`, `Ean13` or any other code into SVG, PNG or terminal text. Pass a renderer to its `render` method.
+
+- `svg`: a string, for the web. The only one that can style dots and corners.
+- `png`: bytes. Needs no canvas, so it also runs on the server. Asynchronous.
+- `terminal`: block characters, for command-line output.
+
+Options that cannot be drawn are returned as `InvalidOptions`. For another output, write a
+`Renderer`: it receives the modules as plain data and can return anything.
+
+## Import
+
+```ts
+import { svg, png, terminal } from "@d4ario0/barcode/renderer";
+```
+
+## Example
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import { png, svg, terminal } from "@d4ario0/barcode/renderer";
+
+const qr = Qr.make("https://example.com").getOrThrow();
+qr.render(svg({ title: "Example link" })); // Result<string, InvalidOptions>
+await qr.render(png({ moduleSize: 8 }));   // Result<Uint8Array, ...>
+qr.render(terminal()).map(console.log);
+```
+
+## Functions
+
+### `svg`
+
+```ts
+function svg(options?: SvgOptions): Renderer<Result<string, InvalidOptions>>
+```
+
+Render as an SVG string. Text and colors are escaped, so the output is safe to insert as HTML.
+
+Round dots cover less area than squares and scan less reliably on small or worn prints. Use
+`recovery: "Q"` or `"H"` with them.
+
+**Example**
+
+```ts twoslash
+import { Qr } from "@d4ario0/barcode";
+import { svg } from "@d4ario0/barcode/renderer";
+
+const styled = Qr.make("https://example.com", { recovery: "H" }).flatMap(qr => qr.render(svg({
+  size: 200,
+  dots: "round",
+  corners: { shape: "round", topLeft: { shape: "round", color: "#c00" } },
+})));
+```
+
+### `png`
+
+```ts
+function png(options?: PngOptions): Renderer<ReturnType<typeof drawPng>>
+```
+
+Render as PNG bytes at 1 bit per pixel. Pass them to `Url.dataUrl("image/png", bytes)` for an
+`<img src>`, or write them to a file. Barcode text uses a built-in 5x7 pixel font covering
+printable ASCII; other characters print as `?`.
+
+### `terminal`
+
+```ts
+function terminal(options?: TerminalOptions): Renderer<Result<string, InvalidOptions>>
+```
+
+Render as block characters, two rows of modules per line, with no trailing line break. Made for
+terminals with light text on a dark background; pass `invert` for the opposite. Barcode text is
+not printed.
+
+## Classes
+
+### `InvalidOptions`
+
+```ts
+class InvalidOptions extends TaggedError("Renderer.InvalidOptions")<{
+  option: string;
+  message: string;
+}>
+new (props: { option: string; message: string; })
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `_tag` | `"Renderer.InvalidOptions"` | The discriminant for `match`. |
+| `message` | `string` | A description of the failure. |
+| `option` | `string` |  |
+
+A renderer option is out of range, or the drawing is not a rectangle.
+
+## Interfaces
+
+### `TextSpan`
+
+```ts
+interface TextSpan
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly text` | `string` |  |
+| `readonly center` | `number` |  |
+
+Human-readable text centered at `center`, in modules from the symbol's left edge.
+
+### `Finder`
+
+```ts
+interface Finder
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly corner` | `CornerName` |  |
+| `readonly x` | `number` |  |
+| `readonly y` | `number` |  |
+
+A 7x7 finder pattern, by its top-left module.
+
+### `Drawing`
+
+```ts
+interface Drawing
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly modules` | `Matrix` |  |
+| `readonly finders` | `readonly Finder[]` | Finder patterns of a QR code. Empty for barcodes. |
+| `readonly guards` | `readonly Range[]` | Ranges whose bars extend into the text band (EAN/UPC guards). Empty for QR codes. |
+| `readonly text` | `readonly TextSpan[]` | Human-readable text of a barcode. Empty for QR codes. |
+
+An encoded symbol as plain data, ready to be drawn.
+
+### `Renderer`
+
+```ts
+interface Renderer<Out>
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `render` | `(drawing: Drawing): Out` |  |
+
+Draws a symbol. `Out` is whatever the renderer produces.
+
+**Example**
+
+```ts twoslash
+import type { Renderer } from "@d4ario0/barcode/renderer";
+
+const ascii: Renderer<string> = {
+  render: ({ modules }) => modules.map(row => row.map(dark => (dark ? "##" : "  ")).join("")).join("\n"),
+};
+```
+
+### `LayoutOptions`
+
+```ts
+interface LayoutOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly quietZone?` | `number \| undefined` | Quiet zone around the symbol, in modules. Defaults to 4 for QR codes and 11 for barcodes (EAN's left margin). |
+| `readonly barHeight?` | `number \| undefined` | Barcodes only: bar height, in modules. Defaults to 50. |
+| `readonly showText?` | `boolean \| undefined` | Barcodes only: print the human-readable text under the bars. Defaults to `true`. EAN and UPC put the digits between extended guard bars, with the leading (and UPC-A trailing) digit in the quiet zone. |
+
+Layout options shared by the image renderers.
+
+### `CornerStyle`
+
+```ts
+interface CornerStyle
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly shape?` | `"square" \| "round" \| undefined` | Defaults to `"square"`. |
+| `readonly color?` | `string \| undefined` | Any CSS color. Defaults to the code's `color`. |
+
+How one corner of a QR code looks.
+
+### `Corners`
+
+```ts
+interface Corners
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly topLeft?` | `CornerStyle \| undefined` |  |
+| `readonly topRight?` | `CornerStyle \| undefined` |  |
+| `readonly bottomLeft?` | `CornerStyle \| undefined` |  |
+| `readonly shape?` | `"square" \| "round" \| undefined` | Defaults to `"square"`. |
+| `readonly color?` | `string \| undefined` | Any CSS color. Defaults to the code's `color`. |
+
+Style of all three corners. A named corner overrides it for that corner.
+
+### `SvgOptions`
+
+```ts
+interface SvgOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly size?` | `number \| undefined` | Width of the whole image in px, quiet zone included. Use this or `moduleSize`. |
+| `readonly moduleSize?` | `number \| undefined` | Size of one module, in px. Defaults to 4 for QR codes and 2 for barcodes. |
+| `readonly color?` | `string \| undefined` | Any CSS color, so `currentColor` follows the surrounding text. Defaults to `#000`. |
+| `readonly background?` | `string \| undefined` | Any CSS color, or `transparent` for none. Defaults to `#fff`; scanners need contrast. |
+| `readonly title?` | `string \| undefined` | Accessible name, written as `\<title>` and `aria-label`. |
+| `readonly fontFamily?` | `string \| undefined` | Font of the human-readable text. Defaults to `monospace`. |
+| `readonly dots?` | `"square" \| "round" \| undefined` | QR codes only: shape of the modules outside the corners. Defaults to `"square"`. |
+| `readonly corners?` | `Corners \| undefined` | QR codes only: shape and color of the three corners. |
+| `readonly quietZone?` | `number \| undefined` | Quiet zone around the symbol, in modules. Defaults to 4 for QR codes and 11 for barcodes (EAN's left margin). |
+| `readonly barHeight?` | `number \| undefined` | Barcodes only: bar height, in modules. Defaults to 50. |
+| `readonly showText?` | `boolean \| undefined` | Barcodes only: print the human-readable text under the bars. Defaults to `true`. EAN and UPC put the digits between extended guard bars, with the leading (and UPC-A trailing) digit in the quiet zone. |
+
+Options for `svg`.
+
+### `PngOptions`
+
+```ts
+interface PngOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly moduleSize?` | `number \| undefined` | Size of one module, in whole px. Defaults to 4 for QR codes and 2 for barcodes. |
+| `readonly color?` | `string \| undefined` | `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`. Defaults to `#000`. |
+| `readonly background?` | `string \| undefined` | Same formats as `color`, or `transparent`. Defaults to `#fff`. |
+| `readonly quietZone?` | `number \| undefined` | Quiet zone around the symbol, in modules. Defaults to 4 for QR codes and 11 for barcodes (EAN's left margin). |
+| `readonly barHeight?` | `number \| undefined` | Barcodes only: bar height, in modules. Defaults to 50. |
+| `readonly showText?` | `boolean \| undefined` | Barcodes only: print the human-readable text under the bars. Defaults to `true`. EAN and UPC put the digits between extended guard bars, with the leading (and UPC-A trailing) digit in the quiet zone. |
+
+Options for `png`.
+
+### `TerminalOptions`
+
+```ts
+interface TerminalOptions
+```
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `readonly quietZone?` | `number \| undefined` | Quiet zone around the symbol, in modules. Defaults to 4 for QR codes and 11 for barcodes. |
+| `readonly barHeight?` | `number \| undefined` | Barcodes only: bar height, in modules. A line holds two. Defaults to 16. |
+| `readonly invert?` | `boolean \| undefined` | Set for terminals with dark text on a light background. |
+
+Options for `terminal`.
+
+## Types
+
+### `Matrix`
+
+```ts
+type Matrix = readonly (readonly boolean[])[];
+```
+
+Modules of a symbol, row-major: `matrix[y][x]` is `true` for a dark module. Linear barcodes are a
+single row. No quiet zone is included; renderers add it.
+
+### `Range`
+
+```ts
+type Range = readonly [start: number, end: number];
+```
+
+A module range `[start, end)` of a linear symbol.
+
+### `CornerName`
+
+```ts
+type CornerName = "topLeft" | "topRight" | "bottomLeft";
+```
+
+Which corner of a QR code a finder pattern is in.

@@ -10,9 +10,11 @@
  * import { Reader } from "@d4ario0/barcode/browser";
  * import { ean13Reader, qrReader } from "@d4ario0/barcode/lazy";
  *
+ * declare const video: HTMLVideoElement;
+ * declare const spinner: HTMLElement;
  * const reader = Reader.create(video, {
  *   readers: [qrReader, ean13Reader],
- *   onScan: ({ value }) => open(value),
+ *   onScan: ({ format, value }) => console.log(format, value),
  *   region: "center",
  *   maxScansPerSecond: 8,
  * });
