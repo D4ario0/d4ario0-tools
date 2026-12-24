@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       app:
-        description: Docs app under apps/ (stdx, pki or barcode).
+        description: Docs app under apps/ (stdx or pki).
         required: true
         type: string
   workflow_dispatch:
@@ -16,7 +16,7 @@ on:
         description: Docs app to deploy. Pick the release tag as the ref above.
         required: true
         type: choice
-        options: [stdx, pki, barcode]
+        options: [stdx, pki]
 
 permissions:
   contents: read
@@ -43,8 +43,8 @@ jobs:
       - name: Push apps/${{ inputs.app }}/dist to the gh-pages branch of D4ario0/d4ario0-${{ inputs.app }}
         env:
           # Private half of a deploy key with write access on the docs repo.
-          DEPLOY_KEY: ${{ inputs.app == 'stdx' && secrets.STDX_DOCS_DEPLOY_KEY || inputs.app == 'pki' && secrets.PKI_DOCS_DEPLOY_KEY || inputs.app == 'barcode' && secrets.BARCODE_DOCS_DEPLOY_KEY || '' }}
-          SECRET_NAME: ${{ inputs.app == 'stdx' && 'STDX_DOCS_DEPLOY_KEY' || inputs.app == 'pki' && 'PKI_DOCS_DEPLOY_KEY' || 'BARCODE_DOCS_DEPLOY_KEY' }}
+          DEPLOY_KEY: ${{ inputs.app == 'stdx' && secrets.STDX_DOCS_DEPLOY_KEY || secrets.PKI_DOCS_DEPLOY_KEY }}
+          SECRET_NAME: ${{ inputs.app == 'stdx' && 'STDX_DOCS_DEPLOY_KEY' || 'PKI_DOCS_DEPLOY_KEY' }}
         run: |
           if [ -z "$DEPLOY_KEY" ]; then
             echo "::error::Add the $SECRET_NAME secret (a deploy key with write access to $DOCS_REPO)"

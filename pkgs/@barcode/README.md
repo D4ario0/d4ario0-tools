@@ -6,7 +6,7 @@ QR codes and barcodes, one entrypoint per format: write them, draw them as SVG, 
 pnpm add @d4ario0/barcode @d4ario0/stdx
 ```
 
-Guides, a live camera demo and the API reference: [d4ario0.github.io/d4ario0-barcode](https://d4ario0.github.io/d4ario0-barcode/).
+Guides, a live camera demo and the API reference: [d4ario0.github.io/d4ario0-tools/barcode](https://d4ario0.github.io/d4ario0-tools/barcode/).
 
 | Import | Writer | Reader | Format |
 |---|---|---|---|
@@ -251,7 +251,7 @@ Most of a linear reader is `@d4ario0/stdx`, which an app shares between imports;
 
 A bundler cannot remove unused parts of a WebAssembly file, so a build of ZXing ships every format it reads. Here each format is its own import with its own small module: `qrReader` is 22 KB gzipped and `ean13Reader` 8 KB, against 428 KB for `zxing-wasm/reader` 3.1.9.
 
-ZXing reads more formats and more poor photos: 396 of our 536 difficult QR photos, against 326. Use it for those. [The comparison](https://d4ario0.github.io/d4ario0-barcode/docs/why-our-own-readers) has the rest.
+ZXing reads more formats and more poor photos: 396 of our 536 difficult QR photos, against 326. Use it for those. [The comparison](https://d4ario0.github.io/d4ario0-tools/barcode/docs/why-our-own-readers) has the rest.
 
 ## Where the code comes from
 

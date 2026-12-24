@@ -71,10 +71,9 @@ jobs:
   docs-barcode:
     needs: release
     if: needs.release.outputs.published == 'true' && contains(needs.release.outputs.packages, '"name":"@d4ario0/barcode"')
-    # A called workflow gets at most the calling job's permissions; docs.yml needs to read the repo.
+    # A called workflow gets at most the calling job's permissions; docs-barcode.yml deploys to Pages.
     permissions:
       contents: read
-    uses: ./.github/workflows/docs.yml
-    with:
-      app: barcode
-    secrets: inherit
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs-barcode.yml

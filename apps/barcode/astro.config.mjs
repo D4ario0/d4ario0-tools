@@ -16,9 +16,9 @@ const generator = createGenerator({
   cache: createFileSystemGeneratorCache('.cache/fumadocs-typescript'),
 });
 
-// Served from GitHub Pages at https://d4ario0.github.io/d4ario0-barcode/, so there is no root entry
+// Served from GitHub Pages at https://d4ario0.github.io/d4ario0-tools/barcode/, so there is no root entry
 // point: every URL carries the base path, and `/` redirects to the docs.
-const base = '/d4ario0-barcode';
+const base = '/d4ario0-tools/barcode';
 
 /**
  * The Markdown endpoints (`/docs/x.md`, `/llms.txt` pages) are written to `dist/<base>/`, but
@@ -34,7 +34,7 @@ const flattenBase = {
       const nested = join(root, base);
       if (existsSync(nested)) {
         await cp(nested, root, { recursive: true });
-        await rm(nested, { recursive: true });
+        await rm(join(root, base.split('/')[1]), { recursive: true });
       }
       const link = new RegExp(`\\]\\(/(?!/|${base.slice(1)}/)`, 'g');
       for (const file of await readdir(root, { recursive: true })) {

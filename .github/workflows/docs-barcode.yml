@@ -1,0 +1,44 @@
+name: Docs (barcode)
+
+# Builds the barcode docs and deploys them to this repo's own GitHub Pages, at
+# https://d4ario0.github.io/d4ario0-tools/barcode/. Needs no other repo and no secret, only Pages
+# enabled with "GitHub Actions" as its source. release.yml calls this after it publishes the package;
+# run it by hand from main to redeploy.
+#
+# A repo has one Pages site and every deploy replaces it: to add another package's docs, build them here
+# too, each into its own folder of `site`.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy barcode docs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://d4ario0.github.io/d4ario0-tools/barcode/
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+
+      # Regenerate the API reference from the checked-out source, then build the site.
+      - run: pnpm --filter ./apps/barcode run reference
+      - run: pnpm --filter ./apps/barcode run build
+      - run: mkdir site && mv apps/barcode/dist site/barcode
+
+      - uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5.0.1
